@@ -2,3 +2,4 @@
 /out/
 **/*.rs.bk
 *.pdb
+spikes/**/target/

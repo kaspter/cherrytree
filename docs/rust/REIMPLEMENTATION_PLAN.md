@@ -2,7 +2,8 @@
 
 > 计划对象：`kaspter/cherrytree` 分支 `RustCT`（空树起点 `60227de2`），上游基线 `giuspen/cherrytree` `master` @ `1d4923ea`（2026-12-24，最近 tag `v1.7.4`）
 > 版本：**v2.0（2026-12-26）**，替代 v1.0、v1.1；编排体系参考 `kaspter/bmlvoi` 仓库 `usound` 分支的 AI Agent 执行版计划（角色分工、AU 计量、任务卡与 handoff、status.json 单一进度源、Gate 自动判定、决策默认值）
-> 技术栈：Rust + GPUI 0.3.0 + gpui-rich 0.1.0-pre.3 + rusqlite 0.44.0；依赖版本见 §3.1，unsafe 禁令见 §3.2
+> 技术栈：Rust + GPUI（经 gpui-kit 0.10.0，内含 gpui-pre 0.3.12）+ gpui-rich 0.1.0-pre.3 + rusqlite 0.44.0；依赖版本见 §3.1，unsafe 禁令见 §3.2
+> 修订：2026-12-26 T0.3 spike 后将 §3.1 GPUI 依赖基线由 `gpui 0.3.0 + gpui-kit 1.1.0` 修正为 `gpui-kit 0.10.0（gpui-pre 0.3.12）+ gpui-rich 0.1.0-pre.3`（不直接依赖 gpui），证据见 `docs/rust/spikes/gpui-linux.md`
 > 执行主体：AI Agent（A0 编排、W1/W2 Worker、AV 独立验证）与人工审批者 AH
 > 计量单位：**AU（Agent 工作单元）**，共 **127 AU**（估算），关键路径 **28 AU**；不使用人天、人月或自然周
 
@@ -101,9 +102,8 @@ scripts/       check.sh、gate.sh、check_decisions.py、oracle/
 
 | crate | 版本 | 用途 | 落点 |
 | --- | --- | --- | --- |
-| `gpui` | 0.3.0 | 窗口、事件、渲染底座 | ct-ui、ct-editor |
-| `gpui-kit` | 1.1.0 | 树、面板、菜单、对话框等现成组件 | ct-ui |
-| `gpui-rich` | 0.1.0-pre.3 | 富文本文档模型、布局、编辑渲染 | ct-editor |
+| `gpui-kit` | 0.10.0（`default-features = false`；内含 `gpui-pre 0.3.12`） | 窗口、事件、渲染底座与树、面板、菜单、对话框等组件（经 `gpui_kit` 重导出使用 GPUI，**不直接依赖 `gpui`**） | ct-ui、ct-editor |
+| `gpui-rich` | 0.1.0-pre.3（`default-features = false, features = ["gpui"]`） | 富文本文档模型、布局、编辑渲染 | ct-editor |
 | `rusqlite` | 0.44.0（`bundled`） | `.ctb` 读写 | ct-storage |
 | `quick-xml` | 0.43.0 | `.ctd`、多文件 XML 读写 | ct-storage |
 | `sevenz-rust` 或 `sevenz-rust2` | 0.6.1 / 0.30.0 | `.ctx` / `.ctz` 的 7z AES 打包解包，选型由 T1.5 spike 定 | ct-storage |

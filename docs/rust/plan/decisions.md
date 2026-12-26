@@ -26,6 +26,7 @@
 - 结论: 锁定 0.1.0-pre.3（或 T0.3 spike 指定的 patch）；升级单独立任务，只改 ct-editor 与转换测试
 - 记录时间: 2026-12-26
 - 批准人: AH 未答复，按计划默认值执行（待确认）
+- 2026-12-26 T0.3 spike 结论补充: gpui-rich 0.1.0-pre.3 与 gpui-kit 0.10.0（传递 gpui-pre 0.3.12）组合可编译渲染；`gpui 0.3.0 + gpui-kit 1.1.0` 无法解析，已从基线移除。应用侧只依赖 gpui-kit，不直接依赖 gpui。证据 `docs/rust/spikes/gpui-linux.md`
 
 ## D5 — 许可证与上游代码来源
 - 状态: default-adopted
