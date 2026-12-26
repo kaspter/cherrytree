@@ -30,6 +30,13 @@ pub const LINK_TYPES: [&str; 4] = ["webs", "node", "fold", "file"];
 
 /// One property together with its legal enumeration token values.
 ///
+/// `values` lists the upstream canonical tokens; the parse side additionally
+/// tolerates `"1"` for `strikethrough`/`invisible` (case-insensitive `"true"`
+/// and `"1"`), and `invisible` additionally accepts the `h1`..`h6` heading
+/// tokens already listed below. A token absent from this table is not "illegal"
+/// at parse time: unknown values are tolerated and fall back to the default
+/// (see the markup normalization rules).
+///
 /// Free-form properties keep an empty `values` list:
 /// - `foreground` / `background`: a 12-hex-digit (`#rrrrrrrrrrrr`) or
 ///   6-hex-digit (`#rrggbb`) colour string, kept raw.
@@ -41,7 +48,9 @@ pub const LINK_TYPES: [&str; 4] = ["webs", "node", "fold", "file"];
 pub struct TokenDef {
     /// Property name as written in the markup.
     pub property: &'static str,
-    /// Legal enumeration token values; empty for free-form properties.
+    /// Upstream canonical enumeration token values; empty for free-form
+    /// properties. The parse side accepts the extra tolerances documented on
+    /// [`TokenDef`] above.
     pub values: &'static [&'static str],
 }
 

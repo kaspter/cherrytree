@@ -139,6 +139,11 @@ fn slot_text_stream(xml: &str) -> String {
 }
 
 /// Collect every `link` attribute value from a subtree, in document order.
+///
+/// The set spans the whole node subtree, including anchored elements such as
+/// `encoded_png`: in `test_документ.ctd` the sixth `webs` link comes from an
+/// `encoded_png` anchor rather than a `<rich_text>` slot. This is intentional,
+/// not a parsing bug.
 fn link_values(xml: &str) -> Vec<String> {
     let mut reader = Reader::from_str(xml);
     reader.config_mut().trim_text(false);

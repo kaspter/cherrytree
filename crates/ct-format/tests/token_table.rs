@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use ct_core::{FontFamily, Justification, TextScale, Weight};
 use ct_format::{LINK_TYPES, TAG_PROPERTIES, parse_node_markup, token_table};
 
 #[test]
@@ -62,7 +63,7 @@ fn token_definitions_match_upstream_values() {
 }
 
 #[test]
-fn every_enumeration_token_parses_to_non_default_field() {
+fn every_enumeration_token_parses_to_exact_field_value() {
     for def in token_table() {
         for value in def.values {
             let xml = format!(
@@ -70,24 +71,20 @@ fn every_enumeration_token_parses_to_non_default_field() {
                 prop = def.property
             );
             let content = parse_node_markup(&xml).expect("markup parses");
-            let span = &content.blocks[0].spans[0].style;
-            let non_default = match def.property {
-                "weight" => span.weight.is_some(),
-                "style" => span.italic,
-                "underline" => span.underline,
-                "strikethrough" => span.strikethrough,
-                "scale" => span.scale.is_some(),
-                "invisible" => span.invisible,
-                "family" => span.family.is_some(),
-                "justification" => content.blocks[0].justification.is_some(),
+            let block = &content.blocks[0];
+            let span = &block.spans[0].style;
+            match def.property {
+                "weight" => assert_eq!(span.weight, Some(Weight::Heavy)),
+                "style" => assert!(span.italic),
+                "underline" => assert!(span.underline),
+                "strikethrough" => assert!(span.strikethrough),
+                "scale" => assert_eq!(span.scale, TextScale::parse(value)),
+                "invisible" => assert!(span.invisible),
+                "family" => assert_eq!(span.family, Some(FontFamily::Monospace)),
+                "justification" => assert_eq!(block.justification, Justification::parse(value)),
                 "foreground" | "background" | "link" | "indent" => unreachable!(),
                 _ => unreachable!(),
-            };
-            assert!(
-                non_default,
-                "property `{}` value `{}` should map to a non-default field",
-                def.property, value
-            );
+            }
         }
     }
 }
