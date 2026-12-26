@@ -1,6 +1,7 @@
-# 备份与恢复规格（T2.5，v1.0，A 阶段冻结）
+# 备份与恢复规格（T2.5，v1.1，A 阶段冻结 + C 审查补充）
 
-> 状态：**spec v1.0**（T2.5 A 阶段，2026-12-27）。本文件只冻结契约与规则，不含实现代码；B 阶段按本文件在 `crates/ct-storage/src/backup*.rs` 实现。
+> 状态：**spec v1.1**（T2.5 A 阶段 2026-12-27；C 审查 M1–M5 收口补充）。本文件只冻结契约与规则，不含实现代码；B 阶段按本文件在 `crates/ct-storage/src/backup*.rs` 实现。
+> **A0 复核登记（2026-12-27，C 审查 M3）**：v1.1 仅在 §2.2 新增公开常量 `MAX_KEEP`、在 §3.3 补保留数量上界、在 §2.3/§3.2 明确恢复槽位 basename 与目标文档绑定；未改既有函数签名、字段、错误变体，API 向后兼容。
 > 上游基线：`giuspen/cherrytree` `master @ 1d4923ea`（v1.7.4 时代）；所有上游断言以仓库内 `git show master:src/ct/...` / `git grep master -- src/ct/...` 取证。
 > 共享契约：模型字段以 `core-model.md` v1.0 为准；单文件写出原子落盘口径见 `ctb-write.md` §8 / `ctd-write.md` §8；多文件目录布局见 `multifile-schema.md`；已知差异处置见 `known-diffs.md`（**KD-14**：读路径不做备份搜索/不写盘）。本规格不修改 `ct-core`/`ct-format`/既有读侧与写侧契约。
 
@@ -107,6 +108,8 @@ pub struct BackupPolicy {
 impl BackupPolicy {
     /// Upstream default: keep 3 slots, backup next to the document.
     pub const DEFAULT_KEEP: u32 = 3;
+    /// Retention ceiling accepted by the primitives (v1.1 supplement, §3.3).
+    pub const MAX_KEEP: u32 = 255;
     pub fn disabled() -> Self;
     pub fn with_keep(keep: u32, backup_dir: Option<PathBuf>) -> Self;
 }
@@ -169,9 +172,10 @@ pub fn rotate_backups(
 
 /// Restore `backup` over `target` atomically.
 ///
-/// The backup is validated (regular entry, not a symlink, matches the slot
-/// scheme under the resolved backup directory), then copied to a same-directory
-/// temporary entry, synchronized, and renamed over `target`. On failure the
+/// The backup is validated (regular entry, not a symlink, located in the
+/// resolved backup directory, and its slot basename matches the target
+/// document basename per §3.2), then copied to a same-directory temporary
+/// entry, synchronized, and renamed over `target`. On failure the
 /// pre-existing target (if any) is left byte-identical and the staging entry
 /// is removed. This call never renames the bad target to `_BAD.xml` and never
 /// searches the backup location on its own (KD-14).
@@ -242,6 +246,7 @@ pub enum BackupError {
 
 - 单文件槽位文件名：`.{source_name}` + `~` 重复 `slot` 次。例：`note.ctd` → 槽 1 `.note.ctd~`、槽 2 `.note.ctd~~`。
 - 目录槽位：槽位目录名 `.{source_name}~`、`.{source_name}~~` …，目录内为被备份目录的完整内容（递归复制）。
+- 恢复绑定时：槽位 basename 必须与目标文档 basename 一致（`.{target_basename}~` 方案）；属于另一文档的槽位（如 `.other.ctd~` 恢复到 `note.ctd`）按 `InvalidBackup` 拒绝。
 - 暂存条目：`tempfile` 在备份目录内生成（前缀 `.ct-backup-`，后缀 `.tmp` / 临时目录），轮转后移入槽位；暂存名不进入 `list_backups` 结果。
 - 不使用 `.bak`、`.before`、`_BAD.xml` 作为槽位后缀；`.before.<uuid>.before` 仅出现在 T2.3 节点级流程（§4.2）。
 
@@ -251,6 +256,7 @@ pub enum BackupError {
 - 移位方向：槽 `k-1` → 槽 `k`（`k` 从 `keep` 到 2）；目标已存在则覆盖；超出 `keep` 的最旧槽位丢弃。
 - `keep == 0`：`create_backup` 返回 `Ok(None)`，不创建、不移位、不删除任何既有文件。
 - `keep == 1`：不移位；槽 1 被新备份直接覆盖。
+- 保留数量上界（v1.1 补充）：`keep > MAX_KEEP`（255）在四个公开入口（`create_backup`/`list_backups`/`rotate_backups`/`restore_backup`）在碰盘前返回既有 `InvalidPath`，不新增错误变体。理由：上游 `backupNum` 为 `int`（默认 3），槽位名尾波浪号串与轮转循环随 `keep` 线性增长；255 是远高于任何现实保留策略的保守上界，避免无界波浪号串分配与超长轮转循环。`keep == 0` 仍合法（禁用），不受此上界影响。
 - 轮转只按槽位命名（尾波浪号计数）判定新旧，不读取 mtime；列表排序 = 槽位号升序（新→旧）。
 
 ### 3.4 失败语义
