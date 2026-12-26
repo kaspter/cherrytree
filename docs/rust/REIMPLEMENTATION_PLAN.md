@@ -73,11 +73,89 @@ docs/rust/     计划、契约、spike 报告
 scripts/       check.sh 等门禁脚本
 ```
 
-依赖只能自上而下：`ct-core` 最底，其次 `ct-format`、`ct-storage`、`ct-search`、`ct-export`、`ct-import`，再上是 `ct-cli` 与 `ct-ui`，`ct-editor` 只被 `ct-ui` 依赖。三条硬规则写进 `scripts/check.sh` 自动检查：
+依赖只能自上而下：`ct-core` 最底，其次 `ct-format`、`ct-storage`、`ct-search`、`ct-export`、`ct-import`，再上是 `ct-cli` 与 `ct-ui`，`ct-editor` 只被 `ct-ui` 依赖。三条依赖硬规则与 unsafe 禁令写进 `scripts/check.sh` 自动检查：
 
 1. 只有 `ct-editor` 与 `ct-ui` 的 `Cargo.toml` 可以出现 `gpui`、`gpui-kit`、`gpui-rich`；其他 crate 出现即判失败。
 2. `ct-core` 不依赖 `rusqlite`、`quick-xml`、`gpui*`、文件系统 IO、系统时间；时间戳和路径由调用方传入。
 3. gpui-rich 的类型不得越过 ct-editor 边界。`ct-core` 有自己的 `Document` 模型，`ct-editor` 负责 `Document` 与 gpui-rich 模型互转；上游 API 变动只改 `ct-editor` 与转换测试，不渗透到数据层。
+
+### 3.1 三方依赖基线
+
+版本按 crates.io 最新查证（2026-12-26）。新增或升级依赖由 C2 登记许可证并核对 GPL-3.0 兼容性，不许随手加库。
+
+主干依赖在 M0 进 `Cargo.toml`：
+
+| crate | 版本 | 用途 | 落点 |
+| --- | --- | --- | --- |
+| `gpui` | 0.3.0 | 窗口、事件、渲染底座 | ct-ui、ct-editor |
+| `gpui-kit` | 1.1.0 | 树、面板、菜单、对话框等现成组件 | ct-ui |
+| `gpui-rich` | 0.1.0-pre.3 | 富文本文档模型、布局、编辑渲染 | ct-editor |
+| `rusqlite` | 0.44.0（`bundled`） | `.ctb` 读写 | ct-storage |
+| `quick-xml` | 0.43.0 | `.ctd`、多文件 XML 读写 | ct-storage |
+| `sevenz-rust` 或 `sevenz-rust2` | 0.6.1 / 0.30.0 | `.ctx` / `.ctz` 的 7z AES 打包解包，选型由 T1.5 spike 定 | ct-storage |
+| `bitflags` | 2.13.2 | `is_ro`、`is_richtxt`、`level` 位域 | ct-core |
+| `thiserror` | 2.0.24 | 库层错误类型 | 各库 crate |
+| `serde`、`serde_json` | 1.0.230 / 1.0.157 | canonical dump、测试快照 | ct-testkit |
+| `clap` | 4.6.10 | CLI 选项，对齐 `ct_app.cc` | ct-cli |
+| `tracing`、`tracing-subscriber` | 0.1.45 / 0.3.24 | 日志，替代 spdlog | 全部 |
+| `base64` | 0.23.1 | `.ctd` 中 PNG 的 base64 编解码 | ct-storage |
+| `sha2` | 0.11.3 | 多文件 blob 命名、比对指纹 | ct-storage、ct-testkit |
+| `tempfile` | 3.27.0 | 原子写、解包临时目录 | ct-storage |
+| `chrono` | 0.4.46 | 时间戳解析格式化，`ct-core` 只收传入值 | ct-core、ct-ui |
+| `indexmap` | 2.15.0 | 保序映射，保持子节点顺序 | ct-core |
+
+编辑器相关，M5 前 spike 后锁定：
+
+| crate | 版本 | 用途 | 备注 |
+| --- | --- | --- | --- |
+| `arboard` | 3.7.0 | 系统剪贴板 | 公开 API 有 `set_html`；RTF 不在公开 API，T5.9 需自实现或走 X11/Wayland 选区私有格式 |
+| `syntect`、`two-face` | 5.3.0 / 0.5.3 | 代码框与节点语法高亮 | 上游用 GtkSourceView 语言定义，需要语言名到 Syntect 语法的映射表 |
+| `zspell` 或 `hunspell-rs` | 0.5.5 / 0.4.0 | 拼写检查 | T5.10 二选一，`zspell` 纯 Rust，`hunspell-rs` 绑系统库 |
+| `image`、`png` | 0.25.10 / 0.18.1 | 图片解码与 PNG 字节无损存取 | blob 必须原样字节，不能解码后重编码 |
+| `rfd` | 0.18.0 | 文件打开保存对话框 | Linux 走 xdg-desktop-portal，避开 GTK |
+| `open` | 5.4.5 | 调用系统默认程序打开链接和文件 | |
+| `unicode-segmentation`、`unicode-width`、`unicode-bidi` | 1.14.0 / 0.2.3 / 0.3.18 | 光标选区与双向文本 | gpui-rich 布局层已覆盖的部分不重复引 |
+| `notify` | 9.0.1 | 外部修改检测 | 可选，先按原版轮询行为实现 |
+
+导出、导入、配置与终端：
+
+| crate | 版本 | 用途 | 取舍 |
+| --- | --- | --- | --- |
+| `scraper` 或 `html5ever` | 0.29.0 / 0.40.1 | HTML 导入，含 RedNotebook、NoteCase | 二选一 |
+| `pulldown-cmark` | 0.13.6 | Markdown 导入 | |
+| `encoding_rs` | 0.8.44 | 非 UTF-8 文本导入 | 上游有 BOM 系列测试 |
+| `cairo-rs`、`pango`、`pangocairo` | 0.22.11 / 0.22.9 | PDF 导出与打印排版，贴近上游 Pango/Cairo 路径 | 引系统库，不引 GTK，T3.4 spike 对比 |
+| `printpdf` 或 `typst` | 0.14.0 / 0.15.1 | 纯 Rust PDF 备选 | 中文排版与分页质量要实测 |
+| `rust-ini` | 0.21.3 | `config.cfg`、`print.cfg` 的 GKeyFile 解析 | Glib KeyFile 转义语义与普通 INI 有差异，需核对或自写子集 |
+| `gettext-rs` | 0.9.0 | 复用 `po/` 40 个语言文件 | 依赖系统 gettext，T6.5 评估 |
+| `vt100`、`portable-pty` | 0.18.1 / 0.9.0 | VTE 等价终端面板 | 仅 T6.4 引入 |
+
+测试与工程配套，按需作 dev-dependencies 或 xtask 依赖：
+
+| crate | 版本 | 用途 |
+| --- | --- | --- |
+| `insta` | 1.49.0 | canonical dump 快照 |
+| `proptest` | 1.12.0 | 读写往返属性测试 |
+| `criterion` | 0.8.2 | 性能基准 |
+| `assert_cmd` | 2.2.2 | CLI 集成测试 |
+| `walkdir` | 3.1.1 | fixture 遍历 |
+| `anyhow` | 1.0.105 | 仅 ct-cli 与 xtask 的错误汇总，库 crate 不用 |
+| `rayon` | 1.12.0 | 可选，批量搜索 |
+| `resvg` | 0.51.0 | 仅需要渲染 SVG 时 |
+
+明确不引入：GTK 与 glib 的 GTK 绑定、libxml（用 quick-xml 替）、spdlog、googletest、外部 7z 可执行文件（优先纯 Rust，不行走决策门）、gspell。许可证方面 gpui 系列是 Apache-2.0，与 GPL-3.0 兼容；其余新增依赖逐个由 C2 记录许可证，重点核对 typst（MPL-2.0）、hunspell 系、gettext-rs（系统库）。
+
+### 3.2 unsafe 禁令
+
+全部自有 crate 在 crate 根写 `#![forbid(unsafe_code)]`，`unsafe` 块、`unsafe fn`、`unsafe impl`、`unsafe trait`、`#[no_mangle]` 一律不允许出现在 RustCT 分支的代码里。
+
+这条约束覆盖从 ct-core 到 xtask 的所有 crate，也包括 tests、benches、examples 里的代码，不允许以测试方便为由破例。
+
+门禁脚本 `scripts/check.sh` 检查两项：所有自有 crate 源文件必须带 `forbid(unsafe_code)`；源码扫描不得出现实际使用的 unsafe 关键字（用 `syn` 解析或 `cargo geiger` 判定，注释和字符串里的词不算），命中即失败。T0.2 的验收要覆盖这条：故意写一个 `unsafe` 块时脚本必须报错。
+
+三方依赖内部自带的 unsafe 不算违反，但 C2 在依赖登记表里记录每个依赖是否含 unsafe 及其用途。如果某项能力非得靠 unsafe 才能做，不得在本项目里手写 unsafe，只能换 safe 的上游 crate，或者提交 A1 评审走决策门，评审不通过就不做。
+
+unsafe 同时是审查一票否决项：C1 的正确性审查和 C2 的独立复核都把 unsafe 当否决条件。
 
 ## 4. 先冻结的核心契约
 
@@ -169,7 +247,7 @@ Task ID: T1.2
 | ID | 任务 | 负责 | 产出 | 验收 |
 | --- | --- | --- | --- | --- |
 | T0.1 | cargo workspace 骨架：10 个 crate、`rust-toolchain.toml` 锁版本、`.gitignore`、根 README | B1 | `Cargo.toml`、各 crate 空 lib | `cargo test --workspace` 通过 |
-| T0.2 | 门禁脚本 `scripts/check.sh`：fmt、clippy、单测、gpui 依赖守卫、ct-core 依赖守卫 | B1 | 脚本 | 脚本退出码 0；故意引入 gpui 到 ct-core 时报错 |
+| T0.2 | 门禁脚本 `scripts/check.sh`：fmt、clippy、单测、gpui 依赖守卫、ct-core 依赖守卫、unsafe 禁令检查（见 3.2） | B1 | 脚本 | 脚本退出码 0；故意引入 gpui 到 ct-core 时报错；故意写 `unsafe` 时报错 |
 | T0.3 | GPUI 栈 spike：gpui 0.3、gpui-rich 0.1.0-pre.3、gpui-kit 1.1.0 在 Linux 沙箱编译，最小窗口渲染一段富文本，记录 X11/Wayland 与无显示环境可用性 | B2 | `docs/rust/spikes/gpui-linux.md` | 报告含编译日志、截图或失败原文、结论 |
 | T0.4 | Oracle 构建：按 `BUILDING.md` 在沙箱构建原版 C++，记录依赖、命令、产物路径 | B1 | `docs/rust/oracle.md`、可执行文件 | 原版 CLI 能对 fixture 导出一份 HTML |
 | T0.5 | `ct-testkit` 雏形：fixtures 拷贝、canonical dump 格式定义、sha256 工具 | B1 | `ct-testkit` crate | `cargo run -p ct-testkit -- list` 列出全部 fixture |
