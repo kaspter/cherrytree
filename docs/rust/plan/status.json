@@ -111,15 +111,19 @@
     },
     "T1.2": {
       "milestone": "M1",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T1.2",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 3,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T1.2.md",
       "report": "docs/rust/reports/T1.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-storage ctb_read --offline --locked && cargo run -q -p ct-testkit --offline --locked -- compare --fixture test_документ.ctb && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T1.2.md"
+      },
       "blocker": null
     },
     "T1.3": {
