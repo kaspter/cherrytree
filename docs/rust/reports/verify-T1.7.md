@@ -1,6 +1,6 @@
-# T1.7 验证记录（本地 B2 门禁；独立 C2/AV 复核待安排）
+# T1.7 验证记录（本地 B2 门禁 + 独立 C2/AV 复核）
 
-- 结论：**本地 PASS**（无 Blocker / Major / Minor 代码问题；独立干净 worktree 复核由 C2 另行执行）
+- 结论：**PASS with minors**（本地无 Blocker / Major / Minor 代码问题；独立 C2/AV 复核 §5 结论 PASS with minors，无 BLOCKER、无 MAJOR，可合并）
 - 被验分支：`agent/T1.7`（rebase 到 `reimpl` @ `0f7d2140`）
 - 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true` 等价环境；复核日期 2026-12-27
 - 复核范围：`crates/ct-testkit/**`、`crates/ct-testkit/Cargo.toml`、`Cargo.lock`；未改 `ct-core`/`ct-format`/`ct-storage`/fixtures/门禁脚本
