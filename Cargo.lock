@@ -267,6 +267,7 @@ dependencies = [
  "quick-xml",
  "rusqlite",
  "sevenz-rust2",
+ "sha2",
  "tempfile",
  "thiserror",
 ]
