@@ -9,6 +9,13 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod compare;
+pub mod compare_crypt;
+pub mod compare_ctb;
+pub mod compare_ctd;
+pub mod compare_multi;
+pub mod unify;
+
 /// Current canonical dump schema version.
 pub const CANONICAL_DUMP_SCHEMA_VERSION: u32 = 1;
 
@@ -49,12 +56,12 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<String>) -> io::Result<(
     Ok(())
 }
 
-/// Resolves a fixture name: an existing path is used as-is, otherwise it is
-/// looked up relative to the fixtures directory.
+/// Resolves a fixture name: an existing file or directory is used as-is,
+/// otherwise it is looked up relative to the fixtures directory.
 #[must_use]
 pub fn resolve_fixture(name: &str) -> PathBuf {
     let direct = PathBuf::from(name);
-    if direct.is_file() {
+    if direct.is_file() || direct.is_dir() {
         direct
     } else {
         fixtures_dir().join(name)
