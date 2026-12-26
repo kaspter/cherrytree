@@ -57,6 +57,7 @@ pub(crate) fn validate_content(content: &NodeContent, node_id: i64) -> Result<()
             }
             AnchoredObject::TableHeavy(table) | AnchoredObject::TableLight(table) => {
                 validate_table_snippet(node_id, offset, table)?;
+                check_control_char(node_id, &table.text)?;
             }
             AnchoredObject::ImagePng(image) => {
                 check_control_char(node_id, &image.link)?;

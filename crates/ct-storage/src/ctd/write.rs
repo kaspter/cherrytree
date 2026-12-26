@@ -223,6 +223,9 @@ fn validate(document: &Document) -> Result<(), CtdWriteError> {
         if entry.shared_master_id.is_some() {
             continue;
         }
+        check_control_char(id.raw(), &entry.data.name)?;
+        check_control_char(id.raw(), &entry.data.tags)?;
+        check_control_char(id.raw(), &entry.data.syntax)?;
         write_anchors::validate_content(&entry.content, id.raw())?;
     }
     Ok(())

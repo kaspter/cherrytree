@@ -718,6 +718,128 @@ fn ctd_write_rejects_illegal_control_character() {
     ));
 }
 
+#[test]
+fn ctd_write_rejects_control_char_in_node_name() {
+    let mut doc = Document::new();
+    let data = NodeData::new("bad \u{000B} name");
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(data, NodeContent::from_plain_text("t")),
+    );
+    let err = render_ctd(&doc).expect_err("name control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x0B
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_rejects_control_char_in_node_tags() {
+    let mut doc = Document::new();
+    let mut data = plain_data("t");
+    data.tags = "bad \u{0001} tag".to_owned();
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(data, NodeContent::from_plain_text("t")),
+    );
+    let err = render_ctd(&doc).expect_err("tags control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x01
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_rejects_control_char_in_node_syntax() {
+    let mut doc = Document::new();
+    let mut data = plain_data("t");
+    data.syntax = "bad \u{000B}".to_owned();
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(data, NodeContent::from_plain_text("t")),
+    );
+    let err = render_ctd(&doc).expect_err("syntax control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x0B
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_rejects_control_char_in_table_cell() {
+    let mut doc = Document::new();
+    let snippet =
+        "<table col_min=\"60\" col_max=\"60\"><row><cell>bad \u{0001} cell</cell></row></table>"
+            .to_owned();
+    let table = AnchoredObject::TableHeavy(Table {
+        char_offset: 0,
+        justification: Justification::Left,
+        text: snippet,
+        col_min: 60,
+        col_max: 60,
+    });
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![TextSpan::plain("t")])],
+        vec![table],
+    );
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(plain_data("t"), content),
+    );
+    let err = render_ctd(&doc).expect_err("table cell control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x01
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_allows_tab_cr_lf_and_multibyte_in_text_and_attributes() {
+    let mut doc = Document::new();
+    let mut data = plain_data("中文 α β \t \n \r");
+    data.tags = "tag\t中文".to_owned();
+    data.syntax = RICH_TEXT_SYNTAX.to_owned();
+    let table = AnchoredObject::TableLight(Table {
+        char_offset: 0,
+        justification: Justification::Left,
+        text: "<table col_min=\"60\" col_max=\"60\"><row><cell>中文 \t 单元格\n换行</cell></row></table>".to_owned(),
+        col_min: 60,
+        col_max: 60,
+    });
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![TextSpan::plain("正文 文本")])],
+        vec![table],
+    );
+    insert(&mut doc, NodeId::ROOT, 1, NodeEntry::new(data, content));
+    let xml = render_ctd(&doc).expect("allowed chars render");
+    assert!(xml.contains("中文"));
+    assert!(xml.contains("&#9;"));
+    assert!(xml.contains("&#10;"));
+    assert!(xml.contains("&#13;"));
+    let reloaded = parse_ctd_str(&xml).expect("parses").document;
+    assert_semantic_roundtrip(&doc, &reloaded);
+}
+
 // ---------------------------------------------------------------------------
 // 6. Atomic save: invalid path leaves any existing file untouched.
 // ---------------------------------------------------------------------------
