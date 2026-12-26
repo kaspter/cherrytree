@@ -70,7 +70,7 @@ T1.2 过渡实现把 `.ctb` 读取器留作占位（`canonical-dump.md` §5/§6 
 | 6 | `cargo run -p ct-testkit --offline --locked -- compare --with-timestamps` | 0 | 10/10 exact，0 diff |
 | 7 | `bash scripts/check.sh` | 0 | `[check] all checks passed`（依赖守卫、unsafe 守卫、fmt、clippy `-D warnings`、workspace 全量测试） |
 
-workspace 全量测试计数：`ct-core` 35、`ct-format` 18、`ct-storage` 194、`ct-export` 4、`ct-import` 5、`ct-testkit` 17，全部 0 failed。
+workspace 全量测试计数：`ct-core` 35、`ct-format` 18（含集成测试 `fixture_roundtrip` 4、`token_table` 5）、`ct-storage` 194、`ct-export` 0、`ct-import` 0、`ct-testkit` 17，全部 0 failed。
 
 compare 10 个 fixture：`7zr.ctz`、`MULTI_NODE_TEST_FIXTURE.ctd`、`SourCherry`、`mimetype_ctb.ctb`、`test_pdf_unicode_link.ctd`、`test_документ.ctb`、`test_документ.ctd`、`test_документ.ctx`、`test_документ.ctz`、`test_папка`，全部 exact / 0 difference。
 
@@ -149,3 +149,12 @@ compare 10 个 fixture：`7zr.ctz`、`MULTI_NODE_TEST_FIXTURE.ctd`、`SourCherry
 - 代码提交：`e1f2c33f` `fix(ct-storage): normalize ctb reader content and anchor offsets`（2 files changed, 382 insertions, 157 deletions）。
 - 文档提交：见本报告与 `verify-T2.1.md` 追加记录（docs commit）。
 - 推送：`origin agent/fix-ctb-norm`；不合并 reimpl，等待 A0 独立 C 审查后处理。
+
+## 9. 独立 C 审查结论（回填）
+
+- 审查对象：`agent/fix-ctb-norm @ bbcad3b4`（代码 `e1f2c33f`），隔离 worktree `/tmp/ct-av-fix-ctb`，`--offline --locked` 独立复跑。
+- 结论：**PASS with minors**（可合并，无 BLOCKER/无 MAJOR）；报告 `/tmp/ct-fix-ctb-c-review.md`（237 行）。
+- C 独立复跑：ct-storage 194 passed、ct-testkit 17 passed、compare / `--with-timestamps` 10/10 exact、`check.sh` exit 0；T2.4+fix 临时副本 `roundtrip --all` exit 0（9 passed / 1 excluded / 0 failed、`errors=[]`、property 100/100、`test_документ.ctx` exact）；独立探针确认 F-01 P1/P2 与 F-02 已消除。
+- C findings（不阻断）：MINOR-1 本报告原 §4 测试计数标签误标（本提交已订正）；MINOR-2 ctb 负 raw 拒绝与 ctd 非负钳到 0 口径差异建议规格层后续统一；OBS-1 `CtbWriteError::Markup` 生产不可达；OBS-2 逆变换 `R=O+k` 可后续改 `checked_add`；OBS-3 reader 逐节点全表扫描；OBS-4 纯函数辅助 `unwrap_or(i64::MAX)`。
+- C 核查通过：reader 富文本/纯文本/空内容分支、markup 错误映射、三表 `(raw, priority)` 稳定合并、平票优先级、`O=max(0,R-k)`、归一化后校验、最终稳定排序、`RawTables` 原样；writer 两处桥接 grep 无残留；写域干净、无 unsafe/新依赖、提交信息全英文、旧测试 hunk 无削弱/放宽断言。
+- 后续动作：T2.4 B 翻转 3 个旧缺陷探针断言后复跑；MINOR-2/OBS 挂入后续硬化清单（A0 在 known-diffs / Gate 记录）。
