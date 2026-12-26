@@ -1,14 +1,14 @@
 # T2.2 验证记录（本地 B2 门禁 + 规格对照 + Oracle 互读 + C 复核收口）
 
-- 结论：**本地 PASS；独立 C 复核 PASS with minors**（无 BLOCKER/MAJOR；两项 MINOR 已在 `e4b9338b` 修复并复跑全绿；oracle 三份 ctd 互读 exit 0、HTML 导出零差异）
-- 被验分支：`agent/T2.2`（基线 `reimpl` @ `ac7ad834`；代码提交 `2ba7b9a8`，C 复核 MINOR 修复提交 `e4b9338b`，docs 提交见本批次收尾）
+- 结论：**本地 PASS；R1/R2 独立 C 复核均 PASS with minors**（无 BLOCKER/MAJOR；R1 MINOR-1/2 在 `e4b9338b` 关闭，R2 MINOR-R2-1 在 `99a3ff3b` 关闭，复跑全绿；oracle 三份 ctd 互读 exit 0、HTML 导出零差异）
+- 被验分支：`agent/T2.2`（基线 `reimpl` @ `ac7ad834`；代码提交 `2ba7b9a8`；R1 修复 `e4b9338b`；R2 修复 `99a3ff3b`；docs 提交见本批次收尾）
 - 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；cargo/rustc 1.101.0；复核日期 2026-12-27
 - 复核范围：`crates/ct-storage/src/ctd/write.rs`、`write_anchors.rs`、`write_tests.rs`、`ctd/mod.rs`、`crates/ct-storage/Cargo.toml`、`Cargo.lock` 单条 path 边；未改 `read.rs`、ctb/crypt/multifile、ct-core、ct-format、ct-testkit、fixtures、门禁脚本、`status.json`、`known-diffs.md`。
 
-## 0. C 复核结论（独立复核报告 `/tmp/ct-t22-c-review.md`）
+## 0. C 复核结论（R1 `/tmp/ct-t22-c-review.md`；R2 `/tmp/ct-t22-c-review-r2.md`）
 
-- 复核对象：`agent/T2.2` @ `417f6363`；隔离 worktree `/tmp/ct-av-t22`、独立 target；16 个对抗探针 + 原版 oracle 互读。
-- 结论：**PASS with minors**，无 BLOCKER / MAJOR。MINOR-1（节点 name/tags/prog_lang 未扫 C0）、MINOR-2（保留表格片段未扫 C0）已在 `e4b9338b` 补齐扫描并补负向/边界单测；OBS-1 自闭合形式、OBS-2 core 先拒、OBS-3 故障注入、OBS-4 畸形片段、OBS-5 边界上限、OBS-6 子串检查、OBS-7 书签存在性/`..` 均按既有口径保留为后续硬化项。
+- R1 复核对象：`agent/T2.2` @ `417f6363`；隔离 worktree `/tmp/ct-av-t22`、独立 target；16 个对抗探针 + 原版 oracle 互读。R2 复核对象：增量 `417f6363..b3791f24`，隔离 worktree `/tmp/ct-av-t22-r2`、独立 target `/tmp/ct-av-t22-target`；探针 `av_r2_*`。
+- 结论：两轮均 **PASS with minors**，无 BLOCKER / MAJOR。MINOR-1（节点 name/tags/prog_lang 未扫 C0）、MINOR-2（保留表格片段未扫 C0）已在 `e4b9338b` 关闭；MINOR-R2-1（`SpanStyle.foreground`/`background` 自由串未扫）已在 `99a3ff3b` 关闭并补负向/hex 放行单测；OBS-1 自闭合形式、OBS-2 core 先拒、OBS-3 故障注入、OBS-4 畸形片段、OBS-5 边界上限、OBS-6 子串检查、OBS-7 书签存在性/`..` 均按既有口径保留为后续硬化项。
 
 ## 1. 写域与合规
 
@@ -21,8 +21,8 @@
 
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-storage ctd_write --offline --locked` | 0 | **19 passed, 0 failed, 0 ignored**（`e4b9338b` 后复跑） |
-| 2 | `cargo test -p ct-storage --offline --locked` | 0 | **73 passed, 0 failed**（读侧既有 54 个测试无回归） |
+| 1 | `cargo test -p ct-storage ctd_write --offline --locked` | 0 | **22 passed, 0 failed, 0 ignored**（`99a3ff3b` 后复跑） |
+| 2 | `cargo test -p ct-storage --offline --locked` | 0 | **76 passed, 0 failed**（读侧既有 54 个测试无回归） |
 | 3 | `cargo run -p ct-testkit --offline --locked -- compare` | 0 | `fixture_count=10, exact=true, difference_count=0` |
 | 4 | `cargo run -p ct-testkit --offline --locked -- compare --with-timestamps` | 0 | 10 个 fixture 全部 exact，`difference_count=0` |
 | 5 | `bash scripts/check.sh` | 0 | `[check] all checks passed`：依赖守卫 OK、unsafe 守卫 OK、fmt OK、clippy `-D warnings` OK、全 workspace 测试绿 |
@@ -31,7 +31,7 @@
 
 | 检查项 | 规格（ctd-write.md） | 实现位置 | 实测 |
 | --- | --- | --- | --- |
-| 公共 API | §1.1：`render_ctd`/`save_ctd` 签名、导出在 `ct_storage::ctd` | `write.rs` 108/128；`ctd/mod.rs` 导出 | 签名与规格一致；19 个单测经公开 API 调用 |
+| 公共 API | §1.1：`render_ctd`/`save_ctd` 签名、导出在 `ct_storage::ctd` | `write.rs` 108/128；`ctd/mod.rs` 导出 | 签名与规格一致；22 个单测经公开 API 调用 |
 | 错误变体 | §1.3：Io/InvalidPath/InvalidDocument/MissingMaster/SharedMasterCycle/InvalidAnchorOffset/InvalidTable/Unsupported/InvalidControlChar/Core | `write.rs` 23–101 | 变体一一对应；thiserror；`Core` 由 `#[from] ct_core::CoreError` 兼容 |
 | XML 外壳 | §3.1：无 BOM 声明、`<cherrytree>` 根、`<bookmarks>` 在节点前、前序递归 | `write.rs` `render_ctd`/`write_node` | 空文档断言无 `<node`；bookmarks 标签先于节点；合成树层级往返相等 |
 | 16 项节点属性 | §3.2：顺序、`master_id="0"`、bool `1/0`、十进制 icon、`#rrggbb`、空串恒写 | `write.rs` 324–347 | fixture 严格往返相等；合成文档字段语义比对通过 |
@@ -41,14 +41,14 @@
 | CodeBox | §4.4：8 项属性、空语法 `plain-text`、文本转义 | `render_codebox` | 合成 codebox 往返；空语法单测经 escape 路径覆盖 |
 | 表格 | §4.5：重建开标签、`col_widths` 回读、`<row>/<cell>` 逐字复制、无 row/cell → `InvalidTable` | `render_table`/`extract_col_widths`/`table_inner`/`validate_table_snippet` |  fixture 表格往返相等；`<table/>` 负向用例 → `InvalidTable` |
 | encoded_png | §4.6：anchor 仅 Collapsed 写 `state="coll"`；PNG link 恒写；LaTeX `__ct_special.tex`；embfile 文件名/time/blob | `render_png`/`render_anchor`/`render_latex`/`render_embfile` | 合成文档四类往返；base64 单行；无 `sha256sum` 残留 |
-| 转义 | §6.1–6.3：文本 `& < >`；属性 `"` 与换行/回车/tab 数字引用；C0/0x7F 拒绝 | `escape_text`/`escape_attr`/`check_control_char` | 转义单测覆盖 name/tags/link/text；U+0001 → `InvalidControlChar` |
+| 转义 | §6.1–6.3：文本 `& < >`；属性 `"` 与换行/回车/tab 数字引用；C0/0x7F 拒绝 | `escape_text`/`escape_attr`/`check_control_char` | 转义单测覆盖 name/tags/syntax/link/foreground/background/text/table cell；U+0001/U+000B/U+007F → `InvalidControlChar` |
 | 原子落盘 | §7.2：内存渲染 → 同目录临时文件 → flush/sync_all → rename；失败清理临时文件、原文件不变；无备份 | `save_ctd` | 成功往返字节可读；父目录缺失/父为文件 → `InvalidPath` 且种子文件不变 |
 | 校验顺序 | §7.1：id/链 → offset → 表格 → 类别 → 控制字符 | `validate` 顺序实现 | 各负向用例落到对应变体 |
 
 ## 4. Oracle 互读证据（[O]）
 
 - Oracle 二进制：`/home/user/Doubao/chats/38461984709403650/cherrytree/out/oracle-src/build/cherrytree`（CherryTree 1.7.4，由 `CT_ORACLE_BIN` 覆盖脚本默认路径；脚本默认路径在本工作树 `out/` 下不存在）。
-- 往返样例：三份 ctd fixture 分别 `load_ctd → save_ctd` 写出（`test_документ.ctd` 10,871 字节、`MULTI_NODE_TEST_FIXTURE.ctd` 86,735 字节、`test_pdf_unicode_link.ctd` 817 字节）。
+- 往返样例：三份 ctd fixture 分别 `load_ctd → save_ctd` 写出（R2 样本 `/tmp/ct-t22-oracle/v3/`：`test_документ.ctd` 10,871 字节、`MULTI_NODE_TEST_FIXTURE.ctd` 86,735 字节、`test_pdf_unicode_link.ctd` 817 字节）。
 - 命令（原版读往返样例导出 HTML）：
   ```
   CT_ORACLE_BIN=.../cherrytree bash scripts/oracle/cherrytree.sh \
@@ -90,4 +90,4 @@
 - 是否有任何对 `read.rs` 读取语义、ct-core/ct-format 模型或 fixtures 的隐式依赖/修改；锁文件 diff 是否仅一条 path 边。
 - 转义与控制字符边界是否与 §6.3 区间完全对齐；空串属性是否全部恒写。
 - 单测独立性：临时目录清理、无环境依赖、不依赖系统时钟；负向用例断言的变体字段是否正确。
-- **复核收口**：MINOR-1（节点 `name`/`tags`/`prog_lang` 漏扫 C0）、MINOR-2（保留表格片段 `Table.text` 漏扫 C0）已在 `e4b9338b` 修复；全量属性/文本路径自查通过（span 文本/link、codebox 文本/语法、PNG link、anchor 名、LaTeX 源码、embfile 文件名此前已扫；书签 id、枚举、justification、base64 blob 由 XML 构造安全，不在扫描范围）。
+- **复核收口**：MINOR-1（节点 `name`/`tags`/`prog_lang` 漏扫 C0）、MINOR-2（保留表格片段 `Table.text` 漏扫 C0）已在 `e4b9338b` 修复；MINOR-R2-1（span `foreground`/`background` 漏扫 C0）已在 `99a3ff3b` 修复。全量字段穷举自查清单见 `reports/T2.2.md` §5：span 文本/link/foreground/background、codebox 文本/语法、PNG link、anchor 名、LaTeX 源码、embfile 文件名均已扫；书签 id、枚举、justification、Rgb24 hex、base64 blob、固定 token/常量由 XML 构造安全，不在扫描范围。
