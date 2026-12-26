@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26T22:08:42+08:00",
+  "updated_at": "2026-12-26T22:18:06+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -26,15 +26,19 @@
     },
     "T0.2": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.2",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.2.md",
       "report": "docs/rust/reports/T0.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh && bash scripts/test_checks.sh && python3 scripts/check_decisions.py --require D1,D2,D3,D4,D5,D6",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.2.md"
+      },
       "blocker": null
     },
     "T0.3": {
