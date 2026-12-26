@@ -211,7 +211,7 @@
 
 ### 5.2 记号
 
-对节点 `n`，按源文档顺序枚举锚定控件 `E_0, E_1, …, E_{m-1}`：XML 来源（`.ctd`/多文件）按 XML 子元素文档顺序；SQLite 来源（`.ctb`/`.ctx`）按 `codebox`→`grid`→`image` 三表合并序列、组内 offset 升序。
+对节点 `n`，枚举锚定控件 `E_0, E_1, …, E_{m-1}`：XML 来源（`.ctd`/多文件）按 XML 子元素文档顺序；SQLite 来源（`.ctb`/`.ctx`）把该节点在 `codebox`/`grid`/`image` 三表中的全部锚定行先按**原始 offset ASC 稳定排序**，同 offset 再按 `codebox`→`grid`→`image` 表优先级打破平票（表内保持原行序），枚举序号 `k` 即扣除占位用的 `A_k`。
 
 - `A_k` = 排在 `E_k` 之前的锚定控件数量（`anchor_count`，`A_0 = 0`）；
 - `T_k` = `E_k` 之前全部 `rich_text` 文本槽累计的 scalar 字符数（空槽贡献 0）；
@@ -228,7 +228,7 @@
 
 **SQLite 来源（`.ctb`；`.ctx` 内层 `.ctb` 同法）**：
 
-- `.ctb` 的 `node.txt` 富文本子树只含 `rich_text` 槽（实测 fixture 中不含内联 `codebox`/`table`/`encoded_png` 元素）；锚定控件集合 = `codebox` / `grid` / `image` 表中归属该节点的行，上游 buffer 顺序为 codebox→grid→image 组间顺序、组内 offset 升序（ctb-schema §4.3）。`A_k` = 该节点在上述合并锚定行序列中排在 `E_k` 之前的行数（即 `k`，0-based），由 ct-testkit 真值侧从三表独立计数，不由 ct-storage 读取器派生；
+- `.ctb` 的 `node.txt` 富文本子树只含 `rich_text` 槽（实测 fixture 中不含内联 `codebox`/`table`/`encoded_png` 元素）；锚定控件集合 = `codebox` / `grid` / `image` 表中归属该节点的全部行。枚举（扣除占位）顺序：先按**原始 offset ASC 稳定排序**，同 offset 按 `codebox`→`grid`→`image` 表优先级打破平票（对应 ctb-schema §4.3「组间按 codebox→grid→image 追加后对 char_offset 稳定排序」：表优先级只是平票次序，**不是**主排序键）。`A_k` = 该枚举序列中排在 `E_k` 之前的行数（即 `k`，0-based），由 ct-testkit 真值侧从三表独立计数，不由 ct-storage 读取器派生；
 - `T_k` = `node.txt` 解析前全部 `rich_text` 槽累计 scalar 字符数；
 - `R_k`：`offset` 列整数；NULL/缺列/非法文本 → `0`（数值解码列，沿用 `cell_int` 语义，不归入 §4.5 的 NULL 透传）；
 - `O_k = max(0, R_k - A_k)`；
@@ -240,10 +240,11 @@
 
 ### 5.4 实测证据（既有 fixture，ctd-schema §4.4.1）
 
-| fixture / 节点 | 原始 offset（文档顺序） | prior anchors | 归一化 offset | 文本长度 |
+| fixture / 节点 | 原始 offset（枚举顺序） | prior anchors `k` | 归一化 offset | 文本长度 |
 | --- | --- | --- | --- | --- |
-| `test_документ.ctd` node5 | 28, 39, 49, 51, 61, 79, 98 | 0,1,2,3,4,5,6 | 28, 38, 47, 48, 57, 74, 92 | 201 |
-| `MULTI_NODE_TEST_FIXTURE.ctd` node2 | 18, 28, 38 | 0,1,2 | 18, 27, 36 | 37 |
+| `test_документ.ctd` node5 | 28, 39, 49, 51, 61, 79, 98（XML 文档顺序） | 0,1,2,3,4,5,6 | 28, 38, 47, 48, 57, 74, 92 | 201 |
+| `MULTI_NODE_TEST_FIXTURE.ctd` node2 | 18, 28, 38（XML 文档顺序） | 0,1,2 | 18, 27, 36 | 37 |
+| `test_документ.ctb` node5 | 28(codebox), 39(image), 49(grid), 51(grid), 61(image), 79(image), 98(image)（三表按 raw offset ASC 合并；同 offset 表优先级 codebox→grid→image） | 0,1,2,3,4,5,6 | 28, 38, 47, 48, 57, 74, 92 | 201 |
 
 逆变换（T2.2 写路径）：第 `k` 个锚定对象写出时 `char_offset = O_k + k`；canonical compare 不涉及。
 
@@ -376,6 +377,6 @@
 ## 12. 风险与未决项（交 A0 / B2 注意）
 
 - **目录哈希无既有实现**：§8.2 为本提案，B2 落地后须补已知向量单测（空目录哈希、条目排序、分隔符字节）；若后续与上游 oracle 哈希口径冲突，按 `decisions.md` 流程修订。
-- **`.ctb` anchor 计数来源**：`A_k` 须由该节点在 `codebox`/`grid`/`image` 三表合并序列中的前置行数计数（`node.txt` 内联不含锚点元素）；若 truth/loaded 两侧计数口径不一致会产生 offset diff，需在负向单测中覆盖。
+- **`.ctb` anchor 计数来源**：`A_k` 须由该节点三表锚定行按 raw offset ASC 稳定排序（同 offset 表优先级 codebox→grid→image）后的枚举序号计数（`node.txt` 内联不含锚点元素）；若 truth/loaded 两侧排序/计数口径不一致会产生 offset diff，需在负向单测中覆盖。
 - **多文件共享节点**：clone 内容一致性与去重口径依赖 T1.6 接口冻结；T1.6 未合并前不得在报告声称 multifile 全绿（T1.7 任务卡并行约定）。
 - **`SourCherry` 兜底**：canonical 投影必须体现 header-only 兜底结果（readonly=1、`PARSING ERROR` 纯文本），不得尝试备份恢复或完整解析。

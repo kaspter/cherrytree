@@ -45,11 +45,22 @@
 - 多文件真值不调用 `ct_storage::multifile`：目录索引、书签、节点 XML、blob 哈希均由 walker 独立解析；篡改副本测试中真值读原始目录、加载侧读篡改副本，差异可复现。
 - `.ctx` 内层 SQLite 暂存文件由 `ScratchGuard` 离开作用域删除；无归档条目名落盘。
 
-## 5. Findings
+## 5. 独立 C2/AV 复核（2026-12-27）
+
+- 被验提交：`agent/T1.7` @ `cdf964b3`（基于 `reimpl` @ `0f7d2140`）；代码提交 `98195ec5`。
+- 环境：干净 detached worktree `/tmp/ct-av-t17` @ `cdf964b3` + 全新 `CARGO_TARGET_DIR=/tmp/ct-av-t17-target`，`CARGO_NET_OFFLINE=true`，cargo/rustc 1.101.0，全部 `--offline --locked`。
+- 验收复现（exit 均 0）：`cargo test -p ct-testkit --offline --locked` **17 passed / 0 failed**；`cargo run -p ct-testkit --offline --locked -- compare` **fixture_count=10, exact=true, difference_count=0**；`--with-timestamps` 全量 0 diff；10 个单 fixture 全 exit 0；`bash scripts/check.sh` `[check] all checks passed`。
+- 独立验证：Python 直读 SQLite/XML 复核 `master_id` NULL 映射（8 行→`null`、node5→0、node10→5）、anchor 归一化向量（ctb node5 `28,38,47,48,57,74,92`；MULTI node2 `18,27,36`）、blob/bookmark；探针副本负向用例（master_id null、blob sha/len、offset、is_light、bookmark 缺失）全 PASS；真值独立性、写域、依赖、安全边界均通过。
+- 结论：**PASS with minors（无 BLOCKER、无 MAJOR），可合并**。
+- C2 findings（MINOR/OBS，不阻塞，记入后续跟踪）：M-1 单 fixture 加载错误未产出带 `error` 的 CompareReport JSON（stderr 裸串）；M-2 负向单测仅固化 `/name` 篡改，blob/offset/is_light/bookmark/clone/ctd/ctx/ctz 篡改未固化；M-3 ctb 真值 `is_light` 未识别 `"true"`、justification 空值未回退 `left`（当前 fixtures 未触发）；M-4 路径归一化 `<TMP>`/`<ABS>` 未实现（当前 fixtures 无绝对路径）；M-5 折叠 anchor 的 `link` 未输出 `"state:coll"`（无 fixture）；M-6 目录列表哈希/`CanonicalDump` 信封未接入 compare（spec §8.1/§12 已标未决）；M-7 旧 `list`/`hash` CLI 子命令移除（无内部调用方）；M-8 模型投影 `master_id None→0`（模型层不区分 NULL/0，无 diff）；O-1 status.json 由 A0 合并后置 done。
+- 详情：`/tmp/ct-t17-c2-review.md`。
+- 后续文档提交仅修正 `canonical-dump.md` §5.2/§5.3 SQLite 锚点排序表述（按原始 offset ASC 稳定排序，同 offset 再按 codebox→grid→image 优先级，与实现/实测一致）并回填本复核记录，未改代码/测试。
+
+## 5.1 Findings
 
 - Blocker：无。
 - Major：无。
-- Minor：无。
+- Minor：见 C2 M-1～M-8（不阻塞合并）。
 - 说明（非缺陷）：
   1. `source_sha256` 目录列表哈希（§8.2）属 `CanonicalDump` 信封口径，未回填 `CompareReport`（§8.1/§9.1 明确不强制）。
   2. 多文件外部 blob 真值按 64 hex 哈希在节点目录定位，与 T1.6 加载器同口径；锚点/LaTeX 忽略 `sha256sum`。
