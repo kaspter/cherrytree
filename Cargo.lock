@@ -53,6 +53,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "base64"
+version = "0.23.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -189,7 +195,9 @@ version = "0.1.0"
 name = "ct-storage"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ct-core",
+ "quick-xml",
  "rusqlite",
  "thiserror",
 ]
@@ -198,8 +206,11 @@ dependencies = [
 name = "ct-testkit"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "clap",
+ "ct-core",
  "ct-storage",
+ "quick-xml",
  "rusqlite",
  "serde",
  "serde_json",
@@ -333,6 +344,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "34611df00ec4384840ce3db3961b9140195898b223594a99760834a95c39a2b0"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

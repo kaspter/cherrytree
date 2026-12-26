@@ -33,7 +33,7 @@ enum Commands {
         /// Fixture name or file path.
         fixture: String,
     },
-    /// Compare a .ctb fixture against its SQLite table truth (T1.2 minimal harness).
+    /// Compare a .ctb/.ctd fixture against independent storage truth (T1.2/T1.3 minimal harness).
     Compare {
         /// Fixture name or file path (relative names resolve under fixtures/).
         #[arg(long)]

@@ -11,6 +11,8 @@ publish = false
 workspace = true
 
 [dependencies]
+base64 = { workspace = true }
 ct-core = { path = "../ct-core" }
+quick-xml = { workspace = true }
 rusqlite = { workspace = true }
 thiserror = { workspace = true }
