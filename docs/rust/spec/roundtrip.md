@@ -98,7 +98,8 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
       "bookmarks": 0,
       "unicode_cases": 0,
       "empty_docs": 0
-    }
+    },
+    "failures": []
   },
   "fixtures": [
     {
@@ -131,6 +132,7 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
 | `property.failed` | usize | property 失败用例数；失败条目带 case 序号与重现参数（§5.2.1）。 |
 | `property.generator` | string | 生成器/PRNG 算法版本标识，固定 `splitmix64-v1`（§5.2.1）；字段存在即表明仓内手写 PRNG，无外部随机依赖。 |
 | `property.coverage` | object | 全量用例分类计数（§5.2.2），字段顺序冻结；用于核验 ≥100 例覆盖不流于形式。 |
+| `property.failures` | Vec<PropertyFailure> | 失败用例明细（§5.2.1），全过时为空数组；每项含 `case`、`seed`、`target`、`storage_kind`、`differences[]`（逐 Pointer 差异），供 `--seed/--cases` 复跑定位。 |
 | `fixtures[]` | Vec | 各 fixture 报告（§2.2），稳定字节序。 |
 | `errors[]` | Vec<string> | 顶层 harness 错误（发现/装配/临时目录失败等）；不与单 fixture `error` 重复。 |
 

@@ -7,9 +7,10 @@
 //! reloaded, and the two model snapshots (preorder, bookmark count, per-node
 //! anchor count) are compared. Saved bytes are never compared.
 //!
-//! The encrypted `.ctx` fixture carries the known F-02 offset drift blocker
-//! (spec §6.2); it is asserted by the testkit harness and recorded in
-//! `reports/T2.4.md`, not re-asserted here to avoid masking the blocker.
+//! The full fixture matrix (including the encrypted `.ctx` fixture and its
+//! normalized anchor offsets) is asserted by the `ct-testkit roundtrip`
+//! harness; this file covers representative direct-API fixtures (ctb/ctd/ctz/
+//! multifile).
 
 #![forbid(unsafe_code)]
 

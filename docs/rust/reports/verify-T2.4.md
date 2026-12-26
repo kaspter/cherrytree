@@ -1,8 +1,8 @@
 # T2.4 验证报告 — roundtrip harness、生成器与 compare 加固
 
-- 分支：`agent/T2.4`（基线 `d9fe0039`；已合并 reimpl `f9c05d77`，含 ctb 归一化根因修复；A 规格 `docs/rust/spec/roundtrip.md` v1.0 @ `eda04d27`）
+- 分支：`agent/T2.4`（基线 `d9fe0039`；合并 reimpl `f9c05d77` 后经独立 C 审查，最终合并 reimpl `c6e2bf87`；A 规格 `docs/rust/spec/roundtrip.md` v1.0 @ `eda04d27`，A0 审查后补登 `property.failures` 字段）
 - 验证时间：2026-12-27；环境：Linux，`CARGO_NET_OFFLINE=true`，所有 cargo 命令 `--offline --locked`
-- 结论：**本地 PASS（harness/生成器/加固/负向契约全绿；既有 compare 10 fixtures 无回归；`roundtrip --all` exit 0，9 passed / 1 excluded / 0 failed）。F-01/F-02 临时 blocker 已由 A0 跨切面修复 `fix-ctb-norm` 关闭；T2.4 自身尚未经独立 C 复核（本报告不填写 C PASS 结论）**。
+- 结论：**本地 PASS；独立 C 审查 PASS with minors，可合并（0 BLOCKER / 0 MAJOR），已合并 reimpl `c6e2bf87`。harness/生成器/加固/负向契约全绿；既有 compare 10 fixtures 无回归；`roundtrip --all` exit 0，9 passed / 1 excluded / 0 failed。F-01/F-02 临时 blocker 已由 A0 跨切面修复 `fix-ctb-norm` 关闭，历史证据留档于 §4。**
 
 ## 1. 规格对照（冻结契约 vs 实现）
 
@@ -93,7 +93,7 @@ git diff --name-only（相对 eda04d27，本分支跟踪文件）
 - 合并自 reimpl 的 `ctb/read.rs`、`ctb/write.rs`、`fix-ctb-normalization.md`、`verify-T2.1.md` 属修复任务产物，非本分支新增改动。
 - 未引入 proptest/rand/getrandom/quickcheck 等随机或测试框架 crate；无 `unsafe`；无外部 7z/7za 子进程；临时目录由 `std::env::temp_dir()` 自管理（testkit lib 目标不可用 dev-dep `tempfile`；ct-storage 测试用既有 regular dep `tempfile`）。
 
-## 6. 残余风险（交 C 复核）
+## 6. 残余风险（C 复核已登记，不阻断合并）
 
 1. OBS-3：无系统级 rename/sync/编码器故障注入。
 2. OBS-4/6：表格片段不做良构解析，仅 row/cell 子串 + C0 扫描。
@@ -105,4 +105,18 @@ git diff --name-only（相对 eda04d27，本分支跟踪文件）
 
 ## 7. 独立 C 复核结论（A0 回填）
 
-- 待 C1/C2 隔离 worktree 复跑 §2 命令并核对 §1 对照表、§5 依赖证据、§4 历史 blocker 关闭证据；本分支不合并回 reimpl（A0 将建独立 C 审查 T2.4 后再合并），不改 status/known-diffs/fixtures/Cargo.*。
+- 审查对象：`agent/T2.4 @ 0eabe7ec`（最终合并 reimpl `c6e2bf87`）；隔离 detached worktree `/tmp/ct-av-t24` + 独立 target，`--offline --locked` 独立复跑；完整报告 `/tmp/ct-t24-c-review.md`（约 40 KB，含 schema 实测表、fixture 矩阵、coverage 实测、H 加固表、写域 diff 核查与复现命令）。
+- **最终结论：PASS with minors，可合并（0 BLOCKER / 0 MAJOR / 9 MINOR / 7 OBS）**。
+- 独立复跑（非引用 B 报告）：`cargo test -p ct-storage --offline --locked` → 205 passed（194 lib + 4 roundtrip + 7 negatives）；`cargo test -p ct-testkit --offline --locked` → 39 passed；`compare` 与 `--with-timestamps` → 10/10 exact、0 diff；`roundtrip --all`（seed 20261227/cases 100）→ exit 0，`passed=9, failed=0, excluded_count=1, exact=true, errors=[]`，property 100/100、`generator="splitmix64-v1"`，coverage 14 项与 §3 逐项一致；`roundtrip --fixture test_папка` → exit 0；`bash scripts/check.sh` → exit 0，workspace 306 passed。
+- 独立探针：`--seed 0` 两次字节一致（nodes 350）；`--seed 42` 覆盖不同（nodes 336）；`--cases 200/1000` 分别 200/1000 通过（1000 例 nodes 3426，无 OOM）；`--cases 99/10001/0` 均 exit 1 并返回 JSON 错误；缺失路径/不支持扩展名/损坏 XML/格式不相容四类错误路径均输出结构化 JSON、exit 1；默认 seed 三次运行字节一致；N1/N3/N5 探针经临时探针核实非空泛（验毕已删）。
+- 核查通过：写域仅 `ct-testkit/**`、`ct-storage/tests/roundtrip*.rs`、docs；三个 Cargo.toml 与 `Cargo.lock` 零改动；无 unsafe/子进程/baseline 外随机或测试框架 crate；fixtures/scripts/status/known-diffs/ct-core/ct-format 零改动；提交信息全英文；翻转提交 `137e2679..b01c069d` 仅 3 处断言翻转（未删用例、未放宽其他断言，P2 反补 reload 回读校验）；HEAD 的 ctb 产品代码与 fix `e1f2c33f` 逐字节等价；F-01/F-02 历史 blocker 归属 `fix-ctb-norm`（PASS with minors 见 `/tmp/ct-fix-ctb-c-review.md`），T2.4 未冒称通过 C。
+- C MINOR 清单（不阻断合并；A0 登记，部分已在本提交后文档/注释清理）：
+  - M1 `PropertySummary` 额外序列化 `property.failures` 字段，原 §2.1 冻结 schema/报告未登记 → **A0 已补登 `roundtrip.md` §2.1 示例与字段表**（`Vec<PropertyFailure>`，含 `case/seed/target/storage_kind/differences`），仅文档对齐，无代码行为变更。
+  - M2 property 计数回路仅同来源同格式，G11 跨来源组合由 F-02 探针覆盖，矩阵窄于规格 → 后续下迭代补强。
+  - M3 ctb/ctx 目标生成器保持纯文本，富 IR 经 ctb 的面靠 3 探针；旧注释“过渡态”已随 fix 过时 → 下迭代评估放开富文本生成。
+  - M4 N1/N3/N5 early-return 守卫在锚点缺失时静默通过（当前 fixtures 非空泛）；后续改先断言锚点存在。
+  - M5a/b/c：`--all` 与 `--fixture` 同传未互斥报错；非数字 seed/cases 走 clap stderr 裸串 exit 2；excluded 单例退出 1 → 后续硬化。
+  - M6 `tests/roundtrip.rs:10-12` 过时注释仍称 F-02 open blocker → **A0 已更新为当前 harness 覆盖说明**（纯注释）。
+  - M7 生成器仅前向共享引用、无悬空书签 → 后续下迭代补 G7/G8。
+- C OBS（不阻断）：失败提取/repro 细节、性能、临时目录并发等按报告登记；残余风险 §6 七项与 C 复核一致。
+- 合并与归属：审查通过后 A0 以 `--no-ff` 合并 `agent/T2.4` 至 reimpl（merge `c6e2bf87`）；A0 后置清理仅 docs（本回填、spec §2.1 补登、known-diffs/status/gate-M2）与测试注释 M6，未改代码行为，随后复跑门禁。
