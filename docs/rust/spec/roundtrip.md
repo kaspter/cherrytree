@@ -10,7 +10,7 @@
 ### 0.1 范围
 
 - **两条往返回路**：
-  1. **Property 回路（随机文档）**：proptest 生成满足 core 不变量的随机 `Document`，保存到目标格式后读回，与源文档 canonical 投影语义相等（`read(save(doc)) == doc`），≥100 例，固定 seed 可复现。
+  1. **Property 回路（随机文档）**：仓内手写确定性 PRNG 生成满足 core 不变量的随机 `Document`，保存到目标格式后读回，与源文档 canonical 投影语义相等（`read(save(doc)) == doc`），≥100 例，固定 seed 可复现（§5、§8）。
   2. **Fixture 回路（既有文档）**：对可往返的 fixtures 执行 `load → save(同格式) → load`，前后两份模型 canonical 投影语义相等；不做原始字节比对，不用同一函数自证。
 - **加固项**：H-01（单 fixture 错误产出带 `error` 字段的 JSON）、H-02（负向真值/篡改检出单测补齐）、H-03（`.ctb` 真值 `is_light` 接受 `"true"`、`justification` 缺省归 `"left"`）。
 - **CLI**：`ct-testkit roundtrip` 子命令，与既有 `compare` 子命令并存，不破坏 `compare` 既有行为与输出。
@@ -48,8 +48,8 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
 | `--all` | flag | — | 跑全部可往返 fixture + property 回路。与 `--fixture` 互斥。 |
 | `--fixture <name>` | 字符串 | — | 单 fixture 模式：按 fixtures 目录名或显式路径解析（复用 `resolve_fixture`）；只跑该 fixture 的往返回路，输出单条报告 JSON。 |
 | `--format <ctb|ctd|ctx|ctz|multifile>` | 枚举 | 按路径推断 | 限定 fixture 回路的目标格式；显式指定时校验与源格式相容。 |
-| `--seed <u64>` | 整数 | `20261227` | property 回路随机种子；同一 seed + 同一 cases 必须得到同一用例序列。 |
-| `--cases <usize>` | 整数 | `100` | property 回路用例数（≥100，验收阈值见 `acceptance.md` L1）。 |
+| `--seed <u64>` | 整数 | `20261227` | property 回路随机种子；同一 seed + 同一 cases 必须得到同一用例序列；`0` 合法，非 u64 解析失败即退出非 0。 |
+| `--cases <usize>` | 整数 | `100` | property 回路用例数；下限 `100`（acceptance L1 阈值），上限在生成器规模上界内固化（§5.2.1）；越界即报错退出，不静默截断。 |
 | `--with-timestamps` | flag | 关 | 与 `compare` 对齐：保留原始时间戳原值；默认时间戳归一化为 `<TS>`（§3.2）。 |
 
 ### 1.2 退出码
@@ -81,7 +81,24 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
     "seed": 20261227,
     "cases": 100,
     "passed": 100,
-    "failed": 0
+    "failed": 0,
+    "generator": "splitmix64-v1",
+    "coverage": {
+      "nodes_total": 0,
+      "anchors_total": 0,
+      "shared_count": 0,
+      "images_png": 0,
+      "images_anchor": 0,
+      "images_latex": 0,
+      "images_embfile": 0,
+      "rich_text_span_count": 0,
+      "tables": 0,
+      "codeboxes": 0,
+      "embedded_files": 0,
+      "bookmarks": 0,
+      "unicode_cases": 0,
+      "empty_docs": 0
+    }
   },
   "fixtures": [
     {
@@ -109,9 +126,11 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
 | `failed` | usize | `status == "failed"` 条目数；property 失败另计于 `property.failed`。 |
 | `exact` | bool | 全部在回路 fixture 且 property 全部通过时为 `true`；任一失败/错误为 `false`。 |
 | `property.seed` | u64 | property 回路实际使用的种子。 |
-| `property.cases` | usize | property 回路实际用例数。 |
+| `property.cases` | usize | property 回路实际用例数（≥100）。 |
 | `property.passed` | usize | property 通过用例数。 |
-| `property.failed` | usize | property 失败用例数（含被 proptest 收缩后的最小反例）。 |
+| `property.failed` | usize | property 失败用例数；失败条目带 case 序号与重现参数（§5.2.1）。 |
+| `property.generator` | string | 生成器/PRNG 算法版本标识，固定 `splitmix64-v1`（§5.2.1）；字段存在即表明仓内手写 PRNG，无外部随机依赖。 |
+| `property.coverage` | object | 全量用例分类计数（§5.2.2），字段顺序冻结；用于核验 ≥100 例覆盖不流于形式。 |
 | `fixtures[]` | Vec | 各 fixture 报告（§2.2），稳定字节序。 |
 | `errors[]` | Vec<string> | 顶层 harness 错误（发现/装配/临时目录失败等）；不与单 fixture `error` 重复。 |
 
@@ -167,7 +186,7 @@ cargo run -p ct-testkit --offline --locked -- roundtrip --all
 ### 3.4 不通过的处置
 
 - 任一投影差异记录 `pointer/truth/loaded`，进入 `differences`；CLI 输出完整 JSON 后非零退出。
-- Property 失败：proptest 收缩到最小反例；报告中记录收缩后用例的种子、格式、关键字段（树/锚点/文本摘要），不打印整段 blob。
+- Property 失败：记录失败 case 序号、seed、目标格式、关键字段（树/锚点/文本摘要）；不打印整段 blob；提供 `--seed` + `--cases` 复跑路径（§5.2.1）。
 - 暴露的产品侧缺陷（丢字、offset 漂移、Markup 错误、非法 XML 等）按 §6 登记 stop-the-line 项，**不在测试内过滤、重写用例或强制 `storage_kind` 规避**。
 
 ## 4. Fixture 覆盖矩阵与排除项
@@ -237,16 +256,38 @@ fixture 发现规则沿用 `unify::discover_fixtures`：扩展名 `ctb|ctd|ctx|c
 | G10 | 目标格式轮换 | 生成文档按轮换取目标格式 `.ctb`/`.ctd`/`.ctx`/`.ctz`/multifile；加密回路用 `7zr`。 |
 | G11 | 跨来源（F-02） | 文档 `storage_kind` 分别取 Ctb/Ctd/Ctx/Ctz/MultiFile/None，与目标格式组合出「同来源同格式」与「跨来源写目标格式」两组（§6.2）。 |
 
-### 5.2.1 确定性与最小化
+### 5.2.1 确定性 PRNG 与可复现性
 
-- `ProptestConfig::with_cases(cases)`，`seed` 来自 CLI/环境变量透传；同一 seed 复现同一序列。
-- 失败用例由 proptest 收缩；报告记录收缩后最小反例与重现命令（`--seed`/`--cases`/`--fixture`/`--format`）。
-- 用例规模受控：节点数/锚点数/文本长度/Blob 大小设上界（对齐 T2.2 OBS-5：递归深度与 offset+k 不得无界）；生成器不在测试路径做 OOM 式缓冲。
+- **PRNG 选型（冻结）**：仓内自实现确定性 PRNG，算法固定为 **SplitMix64**（`generator` 标识 `splitmix64-v1`）：64 位状态，固定黄金分割倍增器 `0x9E3779B97F4A7C15` 与混合常量；不引入 `rand`/`proptest` 或任何外部随机 crate。
+- **种子派生**：根 seed 来自 CLI `--seed`（默认 `20261227`）；第 `i` 个 case（0 起）的 PRNG 状态由 `mix(seed, i)` 派生（SplitMix64 一次暖机 + case 序号混合），用例内各取值（节点数/类型/offset/文本/样式等）顺序消耗 PRNG 流。同一 seed、同一 cases、同一代码基线必须复现同一用例序列与同一结论。
+- **用例规模上界（冻结）**：节点数、锚点数、文本长度、Blob 大小、嵌套深度均设上界（对齐 T2.2 OBS-5：递归深度与 offset+k 不得无界）；生成器不在测试路径做 OOM 式缓冲。`--cases` 下限 100，上限随规模上界固化，CLI 越界校验报错。
+- **失败可复现**：无需 shrink（不做反例最小化）；失败条目记录 `seed`、case 序号、目标格式与 `storage_kind`；复跑命令 `roundtrip --all --seed <seed> --cases <cases>`（单 case 定位可用后续 `--case <index>` 扩展，B 实现时一并登记；未实现前以 seed+cases 全量复跑为准）。
+- **测试侧一致性**：ct-testkit CLI、ct-testkit 单测、ct-storage 集成测试复用同一 PRNG 算法与同一派生规则；不依赖系统熵源（`rand`/`getrandom`/时间）。
+
+### 5.2.2 覆盖统计口径（`property.coverage`）
+
+全量用例跑完后聚合分类计数写入 `property.coverage`，字段顺序冻结如下；计数为累计值（非占比），空集允许为 0，但各 G 类（§5.2）在默认 seed=20261227/cases=100 下应被实际触达，C 审查据此核验随机性不流于形式：
+
+| 字段 | 口径 |
+| --- | --- |
+| `nodes_total` | 全部用例节点数累计（含根以外节点）。 |
+| `anchors_total` | 全部用例锚定对象数累计（CodeBox/Table/四类图片合计）。 |
+| `shared_count` | 共享条目（`master_id` 非空）累计数。 |
+| `images_png` / `images_anchor` / `images_latex` / `images_embfile` | 四类图片锚点各自累计数（G5）。 |
+| `rich_text_span_count` | 富文本 span 累计数（G4）。 |
+| `tables` | `TableHeavy`/`TableLight` 累计数。 |
+| `codeboxes` | CodeBox 累计数。 |
+| `embedded_files` | `ImageEmbFile` 累计数。 |
+| `bookmarks` | 书签条目累计数（G8）。 |
+| `unicode_cases` | 含非 ASCII（俄文/中文/emoji 等多字节）文本的用例数（G2）。 |
+| `empty_docs` | 零节点/零书签空文档用例数（G1）。 |
+
+B 在 `reports/T2.4.md` 记录默认 seed 下各计数实测值；若某 G 类计数为 0，须说明原因或调整生成策略，不得靠删用例让覆盖表好看。
 
 ### 5.3 回路驱动位置
 
-- Property 生成器与策略放 `ct-testkit` 内（允许写域 `crates/ct-testkit/**`），经公开模块供 CLI 与集成测试复用；ct-core 公共 API 构造 `Document`。
-- Rust 集成测试 `crates/ct-storage/tests/roundtrip.rs`（及 `roundtrip_*.rs`）承载 fixture 回路语义断言与负向契约测试，调用 ct-storage 公开读/写 API；proptest 依赖边落在实际使用该策略的 crate（见 §8.3）。
+- 仓内手写 PRNG 与 `Document` 生成器放 `ct-testkit` 内（允许写域 `crates/ct-testkit/**`），经公开模块供 CLI 与 ct-testkit 单测复用；ct-core 公共 API 构造 `Document`。
+- Rust 集成测试 `crates/ct-storage/tests/roundtrip.rs`（及 `roundtrip_*.rs`）承载 fixture 回路语义断言与负向契约测试，调用 ct-storage 公开读/写 API；如该测试文件内需要构造随机用例，使用同一 SplitMix64 派生规则的测试侧实现，不引入外部随机 crate（§8）。
 - 集成测试文件必须带 `#![forbid(unsafe_code)]`（`scripts/check.sh` unsafe 守卫扫描 `tests/` 目录）。
 
 ## 6. T2.1/T2.2/T2.3 前置风险处置（必须显式覆盖，不得静默跳过）
@@ -320,7 +361,7 @@ fixture 发现规则沿用 `unify::discover_fixtures`：扩展名 `ctb|ctd|ctx|c
 
 - H-04（路径归一化 `<TMP>`/`<ABS>`）、H-05（折叠 anchor `state:coll`）、H-06（目录哈希信封）、H-07（旧 CLI 子命令）、H-08（NULL/0 模型层限制）不在本任务关闭；沿用既有处置。
 
-## 8. 离线依赖核查与 R3 门
+## 8. 离线依赖核查与 A0 R3 决策（冻结：无新增依赖）
 
 ### 8.1 A 阶段实测证据（2026-12-27，`CARGO_NET_OFFLINE=true`）
 
@@ -341,17 +382,20 @@ fixture 发现规则沿用 `unify::discover_fixtures`：扩展名 `ctb|ctd|ctx|c
 
 - ct-testkit 现有依赖：`base64`、`clap`、`ct-core`、`ct-format`、`ct-storage`、`quick-xml`、`rusqlite`、`serde`、`serde_json`、`sha256`；dev 依赖 `tempfile`。
 - ct-storage 现有依赖：`base64`、`ct-core`、`ct-format`、`quick-xml`、`rusqlite`、`sevenz-rust2`、`sha2`、`tempfile`、`thiserror`。
-- Fixture 回路与负向契约测试只使用上述既有依赖；不新增三方 crate。
+- Fixture 回路、负向契约测试与 property 生成器只使用上述既有依赖；不新增三方 crate。
 
-### 8.3 R3 决策门（B 不得绕过）
+### 8.3 A0 R3 决策（已冻结，B 不得绕过）
 
-- **现状判定：R3 阻断项待 A0 决策**。离线缓存当前缺 proptest 树，`--offline --locked` 解析失败。
-- A0 三选一（决策记入 `decisions.md`）：
-  1. **一次性在线拉取**：在本环境允许联网执行一次 `cargo fetch` 补齐本地缓存与 `Cargo.lock`，随后重新跑 `cargo metadata --offline --locked` 与全量离线构建确认；锁定 proptest 1.12.0 及其传递版本。
-  2. **去 proptest 化**：A0 批准以手写确定性种子生成器（固定 seed 驱动的随机策略 + 上界）替代 proptest，落到 ct-storage/ct-testkit 测试内；不引入新 crate。
-  3. **延期**：property 回路随基线依赖就绪后补；本任务先交付 fixture 回路与 H 加固，在 verify 明确 property 覆盖缺口。
-- 在 A0 决策落地前，B 不得擅自把 proptest 写进任何 `Cargo.toml` 或尝试联网绕过离线门禁。
-- 允许的依赖边（决策后）：`proptest = { workspace = true }` 仅作为 dev/测试依赖；`Cargo.lock` 仅新增对应 dev 边；不新增 baseline 外三方 crate，不引入 `unsafe`。
+- **决策：采用方案②——去 proptest 化，仓内手写固定种子 PRNG 随机 `Document` 生成器**（§5.2.1）；不延期 property 回路。
+- **依据**：
+  1. 离线 `--offline --locked` 是硬约束；根 `[workspace.dependencies]` 未登记 proptest，`Cargo.lock` 与本地缓存均缺 proptest 树（§8.1 实测 exit 101）。
+  2. 新增 proptest 依赖越出 T2.4 写域（§10），且需联网 `cargo fetch` 补齐缓存，与离线门禁冲突。
+- **冻结的依赖边界**：
+  - `crates/ct-storage/Cargo.toml` **零改动**：不写 proptest dev-dep，不新增任何 dev-dependency；如需 `tempfile` 等既有测试依赖，沿用现有边，不新增。
+  - `crates/ct-testkit/Cargo.toml` **零改动**：仅使用既有 workspace 本地 path/依赖边；不新增依赖。
+  - **`Cargo.lock` 零改动**（无新依赖边入库）。
+  - 不执行联网 `cargo fetch`；不引入 `rand`/`getrandom`/`proptest`/`quickcheck` 等任何随机或测试框架 crate；不引入 `unsafe`。
+- 若 B 实现中发现必须新增依赖才能满足回路，按 stop-the-line 报 A0，不得自行加边。
 
 ## 9. 测试矩阵与验收命令
 
@@ -359,18 +403,19 @@ fixture 发现规则沿用 `unify::discover_fixtures`：扩展名 `ctb|ctd|ctx|c
 
 | # | 命令 | 预期 exit | 预期结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-storage roundtrip --offline --locked` | 0 | fixture 回路语义断言 + 负向契约测试全绿；无 panic。 |
-| 2 | `cargo test -p ct-testkit --offline --locked` | 0 | 既有 17 测试 + 新增 H-01/H-02/H-03 与 roundtrip harness 测试全绿，0 failed。 |
+| 1 | `cargo test -p ct-storage roundtrip --offline --locked` | 0 | fixture 回路语义断言 + 负向契约测试全绿；无 panic；`ct-storage/Cargo.toml` 与 `Cargo.lock` 零改动。 |
+| 2 | `cargo test -p ct-testkit --offline --locked` | 0 | 既有 17 测试 + 新增 H-01/H-02/H-03、SplitMix64 生成器与 roundtrip harness 测试全绿，0 failed。 |
 | 3 | `cargo run -p ct-testkit --offline --locked -- compare` | 0 | 既有 10 fixtures 仍 `exact=true`，`difference_count=0`（不回归）。 |
 | 4 | `cargo run -p ct-testkit --offline --locked -- compare --with-timestamps` | 0 | 10 fixtures exact，0 diff。 |
-| 5 | `cargo run -p ct-testkit --offline --locked -- roundtrip --all` | 0 | `failed=0`、`errors=[]`；`excluded_count=1`；property `failed=0`（seed/cases 与 §2.1 一致）。 |
+| 5 | `cargo run -p ct-testkit --offline --locked -- roundtrip --all` | 0 | `failed=0`、`errors=[]`；`excluded_count=1`；property `failed=0`、`generator="splitmix64-v1"`、`coverage` 各分类计数已填（seed/cases 与 §2.1 一致）。 |
 | 6 | `cargo run -p ct-testkit --offline --locked -- roundtrip --fixture test_папка` | 0 | 单 fixture 报告 JSON，`status=passed`。 |
 | 7 | `bash scripts/check.sh` | 0 | 依赖守卫、unsafe 守卫、fmt、clippy `-D warnings`、workspace 全量测试全绿。 |
 
 ### 9.2 计数与可复现性
 
-- Property 默认 `seed=20261227`、`cases=100`（≥100 满足 acceptance L1 阈值）；`--seed`/`--cases` 可覆盖。
-- 同 seed、同 cases、同代码基线必须复现同一通过/失败结论；失败反例记录收缩后最小形态与重现命令。
+- Property 默认 `seed=20261227`、`cases=100`（≥100 满足 acceptance L1 阈值）；`--seed`/`--cases` 可覆盖，越界校验报错。
+- 同 seed、同 cases、同代码基线必须复现同一通过/失败结论；失败反例记录 case 序号与 seed/cases，按 §5.2.1 复跑；无 shrink 步骤。
+- `property.coverage` 累计分类计数随默认 seed 跑一次写入报告（§5.2.2）。
 - 既有 `compare` 计数基线：`fixture_count=10`、`exact=true`、`difference_count=0`（T1.7 冻结）。
 
 ### 9.3 报告留存
@@ -382,9 +427,9 @@ B 阶段 `reports/T2.4.md` 与 `verify-T2.4.md` 记录：各命令真实 exit、
 ### 10.1 允许改动
 
 - `crates/ct-storage/tests/roundtrip.rs`（及 `tests/roundtrip_*.rs`）。
-- `crates/ct-storage/Cargo.toml`：仅 `[dev-dependencies]` 新增 proptest（经 §8.3 决策后）；其他既有 dev 依赖如需使用须逐项列出。
-- `Cargo.lock`：仅 dev/测试依赖边。
-- `crates/ct-testkit/**`：roundtrip 子命令、compare 加固、相关单测；`Cargo.toml` 仅必要的既有 workspace 依赖与本地 path。
+- `crates/ct-testkit/**`：roundtrip 子命令、compare 加固、SplitMix64 生成器、相关单测。
+- **`crates/ct-storage/Cargo.toml`：零改动**；**`crates/ct-testkit/Cargo.toml`：零改动**（仅沿用既有 workspace 本地 path/依赖边；如认为必须改，先报 A0，见 §8.3）。
+- **`Cargo.lock`：零改动**（无新依赖边入库）。
 - `docs/rust/spec/roundtrip.md`（A 规格）、`docs/rust/plan/handoff/T2.4.md`、`docs/rust/reports/T2.4.md`、`docs/rust/reports/verify-T2.4.md`。
 
 ### 10.2 禁止改动
@@ -401,20 +446,20 @@ B 阶段 `reports/T2.4.md` 与 `verify-T2.4.md` 记录：各命令真实 exit、
 
 ## 11. 给 B 的实现步骤（建议顺序）
 
-1. **对齐规格**：核对 §1 CLI、§2 schema、§3 口径、§4 矩阵；确认 §8.3 R3 门结论（proptest 可用性已决策）。
-2. **依赖边**：按决策结果在指定 crate 的 `[dev-dependencies]` 登记 proptest（或落手写生成器）；`cargo metadata --offline --locked` 解析通过。
-3. **Fixture 回路 harness**：在 ct-testkit 实现 `roundtrip` 子命令（`--all`/`--fixture`/`--format`/`--seed`/`--cases`/`--with-timestamps`）；复用 `resolve_fixture`、`project_document`、`diff_values`；加密回路用 `TEST_PASSWORD`；临时目录用 `tempfile`；实现 §2 JSON。
+1. **对齐规格**：核对 §1 CLI、§2 schema、§3 口径、§4 矩阵；确认 §8.3 A0 R3 决策（方案②：仓内手写 PRNG，无新增依赖）。
+2. **依赖边界自检**：不改任何 `Cargo.toml`、不动 `Cargo.lock`；`cargo metadata --offline --locked` 与既有构建解析通过；不引入随机/测试框架 crate。
+3. **Fixture 回路 harness**：在 ct-testkit 实现 `roundtrip` 子命令（`--all`/`--fixture`/`--format`/`--seed`/`--cases`/`--with-timestamps`）；复用 `resolve_fixture`、`project_document`、`diff_values`；加密回路用 `TEST_PASSWORD`；临时目录用既有 `tempfile`；实现 §2 JSON。
 4. **ct-storage 集成测试**：`tests/roundtrip.rs` 写 fixture 回路语义断言（§4.3）与 §7.2 负向写入契约；文件带 `#![forbid(unsafe_code)]`。
-5. **Property 生成器**：按 §5.1 不变量与 §5.2 覆盖项落地策略；G1–G11 逐条有对应用例；规模上界；固定 seed 与收缩记录。
+5. **手写 PRNG 与生成器**：按 §5.2.1 落地 SplitMix64（`splitmix64-v1`）、seed/case 派生与规模上界；按 §5.1 不变量与 §5.2 覆盖项生成完整 `Document`；G1–G11 逐条有对应用例；按 §5.2.2 聚合计数填入 `property.coverage`；失败记录 case 序号与重现参数。
 6. **F-01/F-02 探测**：G3/G4/G11 用例显式覆盖 §6.1/§6.2 场景；失败即登记 blocker，不绕过。
 7. **H 加固**：§7.1 错误 JSON、§7.2 负向单测、§7.3 真值归一化与回归测试。
 8. **门禁回归**：先跑 §9.1 第 1/2 项，再跑既有 compare（第 3/4 项），再 roundtrip（第 5/6 项），最后 `check.sh`；失败先于门禁阻断。
-9. **文档**：`handoff/T2.4.md`、`reports/T2.4.md`、`verify-T2.4.md`；英文提交；按 A0 指令再 push。
+9. **文档**：`handoff/T2.4.md`、`reports/T2.4.md`、`verify-T2.4.md`（含 coverage 实测计数、Cargo.toml/Lock 零改动证据）；英文提交；按 A0 指令再 push。
 
 ### 11.1 文件/函数建议（B 可微调命名，语义不变）
 
 - `crates/ct-testkit/src/roundtrip/mod.rs`：CLI 入口、fixture 回路编排、报告聚合。
-- `crates/ct-testkit/src/roundtrip/generator.rs`：`Document` 生成器与策略（去 proptest 化时为手写确定性生成器）。
+- `crates/ct-testkit/src/roundtrip/generator.rs`：SplitMix64 PRNG、seed/case 派生与 `Document` 生成器（仓内手写，无外部随机依赖）。
 - `crates/ct-testkit/src/roundtrip/compare.rs`：投影差异装配（复用 `compare::Difference`）。
 - `crates/ct-storage/tests/roundtrip.rs`：fixture 回路 + 负向契约；调用 `ct_storage::ctb/ctd/crypt/multifile` 公开 API。
 - 临时路径：`tempfile::tempdir()` 下按目标格式落盘；加密临时容器条目名/路径不泄漏到报告。
@@ -424,15 +469,15 @@ B 阶段 `reports/T2.4.md` 与 `verify-T2.4.md` 记录：各命令真实 exit、
 - **CLI/schema**：子命令与 §1 参数一致；退出码口径正确；JSON 字段顺序/类型/空值形态符合 §2；既有 `compare` 行为与字段未回归。
 - **比较口径**：回路为模型投影语义比较，未做字节比对；归一化 N1–N7 落实；豁免项（§3.3）未被误判为失败；未用同一函数自证。
 - **Fixture 矩阵**：9 纳入 + 1 排除与 §4.1 一致；`SourCherry` 排除原因登记正确；口令未入报告/不落盘；其他导入素材未误入回路。
-- **生成器**：§5.1 不变量全部保证；G1–G11 覆盖可追溯；规模上界存在；seed 确定性与收缩记录成立；不产生 KD-05/06 不可表达语义。
+- **生成器**：§5.1 不变量全部保证；G1–G11 覆盖可追溯；规模上界存在；SplitMix64 seed/case 派生确定性可复现，无系统熵源依赖；`property.coverage` 计数与默认 seed 实测一致；不产生 KD-05/06 不可表达语义。
 - **风险处置**：F-01 单 span/纯文本/特殊字符用例可达；F-02 跨来源×目标格式组合可达；暴露问题是否如实登记 blocker，无测试内绕过；OBS-3/4/5/6、MINOR-1/2 边界记录完整。
 - **H 加固**：H-01 错误 JSON 结构化；H-02 负向点 N1–N8 有可检出断言；H-03 `is_light="true"` 与 justification 缺省归一化有回归向量。
-- **离线依赖**：§8.1 证据与实际 Cargo.toml/Lock 一致；proptest 仅按 A0 决策落地；无 baseline 外 crate、无 unsafe、无外部子进程。
+- **离线依赖**：§8.1 证据与实际 Cargo.toml/Lock 一致；`ct-storage/Cargo.toml`、`ct-testkit/Cargo.toml`、`Cargo.lock` 零改动；无 baseline 外 crate、无 `rand`/随机框架、无 unsafe、无外部子进程。
 - **写域合规**：§10.2 禁止路径零改动；`status.json`/`known-diffs.md`/fixtures/scripts 未变；报告计数与实测一致。
 
 ## 13. 未决项与风险
 
-1. **R3 依赖门**：proptest 离线可用性未决（§8.3）；property 回路交付形态随 A0 决策。
+1. **R3 依赖门（已关闭）**：A0 决策方案②，仓内手写 SplitMix64 PRNG，无新增依赖、`Cargo.lock` 不变（§8.3）；property 回路不延期。
 2. **F-01/F-02 latent 缺陷**：当前管线不可达，但生成器回路可达；一旦复现即升级 blocker，根治归后续读取器加固任务。
 3. **MINOR-1 双份原语漂移**：multifile/ctd 渲染等价性依赖人工对照，后续需上提共享原语。
 4. **表格片段良构性**：沿用子串检查口径；极端畸形片段不做良构解析（OBS-6）。
