@@ -1258,6 +1258,7 @@ mystery=value 123
             "x\\y".into(),
             "has space".into(),
             "line1\nline2".into(),
+            "tab\tmid".into(),
             "".into(),
             " lead".into(),
             "trail ".into(),
