@@ -54,5 +54,5 @@
 - `bash scripts/gate.sh M2`（干净工作树 @ `cc47f380` 后执行）→ **exit 0**：
   - `PASS M2: 6 个任务均 done 且检查通过`
   - `GATE M2: PASS`
-- 未决事项：仅剩 **AH/北仑人工确认 M2 Gate**。确认前不执行 `reimpl → RustCT` 合并、不创建/推送 tag `m2`、不 push `RustCT`；`reimpl` 已推送远端。
-- 人工确认：**待确认**（`status.json` `gates.M2.state=pending`；确认后更新为 `passed` / `approved_by`，并另立收口提交执行 `RustCT` 合并与 tag `m2`）。
+- 人工确认：**AH/北仑已确认（2026-12-27）** —— 北仑明确回复「已明确放行 M2 Gate，请继续收口并进入 M3」，授权：更新 `status.json` `gates.M2 = passed / approved_by: AH`；合并 `reimpl → RustCT`；创建 annotated tag `m2` 并推送 `RustCT`/`m2`/`reimpl`；同步飞书在线文档；按计划启动 M3（T3.1–T3.6）。
+- 结论：**PASS**（自动检查 exit 0 + AH/北仑人工确认）。按计划 §9/§16 执行 `reimpl → RustCT` 合并、annotated tag `m2` 与推送，随后启动 M3 波次；M3 完成后执行 M3 Gate 并待确认。
