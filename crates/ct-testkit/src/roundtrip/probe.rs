@@ -1,10 +1,14 @@
 //! F-01 / F-02 explicit probes and H-02 tamper-detection regression tests.
 //!
-//! These are regression probes, not property-roundtrip cases: they encode the
-//! current transitional writer/reader behavior recorded by the T2.1 C review
-//! (spec §6.1, §6.2) and pin the truth-independent detection of tampering
-//! (spec §7.2). They must not skip, rewrite or force `storage_kind` around a
-//! real product defect; a behavior change here is reviewed as a defect fix.
+//! These are regression probes, not property-roundtrip cases. The F-01/F-02
+//! probes originally pinned the transitional writer/reader defects recorded by
+//! the T2.1 C review (spec §6.1, §6.2); those were root-caused and fixed by
+//! `agent/fix-ctb-norm` (commit `e1f2c33f`, merged to reimpl as `f9c05d77`),
+//! which parses ctb rich text back to blocks/spans and normalizes anchor
+//! offsets on read. The probes now assert the fixed roundtrip behavior; the
+//! historical exposure and fix are recorded in `reports/T2.4.md` §5. The
+//! H-02 tests pin truth-independent tamper detection (spec §7.2). They must
+//! not skip, rewrite or force `storage_kind` around a real product defect.
 
 use ct_core::{
     AnchoredObject, Block, CodeBox, Document, Justification, NodeContent, NodeData, NodeId,
@@ -49,16 +53,17 @@ fn anchor_codebox(offset: usize, text: &str) -> AnchoredObject {
 // F-01: ctb placeholder heuristic (spec §6.1, C review P1/P2)
 // ---------------------------------------------------------------------------
 
-/// P1: a rich-syntax node carrying exactly one plain span is misread as the
-/// T1.2 placeholder: the bridge parses and re-renders the plain text, so the
-/// reloaded node no longer holds the original plain text verbatim. This probe
-/// records that the transitional bridge is still active on this shape.
+/// P1 (fixed): a rich-syntax node carrying exactly one plain span roundtrips
+/// verbatim through the ctb loop. Previously the transitional placeholder
+/// bridge re-rendered the markup and lost the original words (F-01 exposure,
+/// T2.1 C review); the ctb reader now parses the markup back to blocks/spans
+/// (`fix-ctb-norm` `e1f2c33f`).
 #[test]
-fn f01_rich_single_plain_span_loses_verbatim_text() {
+fn f01_rich_single_plain_span_roundtrips_verbatim() {
     let tmp = std::env::temp_dir().join("ct-t24-f01-p1.ctb");
     let _ = std::fs::remove_file(&tmp);
     let doc = plain_doc("hello plain world", RICH_TEXT_SYNTAX);
-    save_ctb(&tmp, &doc).expect("bridge save succeeds");
+    save_ctb(&tmp, &doc).expect("save rich ctb");
     let back = load_ctb(&tmp).expect("reload");
     let loaded = back
         .document
@@ -66,27 +71,35 @@ fn f01_rich_single_plain_span_loses_verbatim_text() {
         .unwrap()
         .content
         .plain_text();
-    // The bridge re-renders the placeholder markup; the original plain words do
-    // not survive verbatim. This is the registered F-01 transitional exposure.
-    assert_ne!(
+    assert_eq!(
         loaded, "hello plain world",
-        "F-01 bridge still re-renders the single plain span"
+        "F-01 single plain span must survive verbatim after normalization"
     );
     let _ = std::fs::remove_file(&tmp);
 }
 
-/// P2: a rich-syntax single plain span containing `& < > "` reaches the ctb
-/// markup bridge, which fails XML parsing instead of persisting the text.
+/// P2 (fixed): a rich-syntax single plain span containing `& < > "` saves
+/// cleanly and roundtrips its text. Previously it reached the markup bridge and
+/// failed XML parsing (F-01 exposure, T2.1 C review); the reader now parses
+/// the markup back to blocks/spans and the escaped characters survive.
 #[test]
-fn f01_special_characters_reach_markup_error() {
+fn f01_special_characters_roundtrip_ok() {
     let tmp = std::env::temp_dir().join("ct-t24-f01-p2.ctb");
     let _ = std::fs::remove_file(&tmp);
     let doc = plain_doc("a < b & \"c\"", RICH_TEXT_SYNTAX);
     let result = save_ctb(&tmp, &doc);
     assert!(
-        result.is_err(),
-        "F-01 special-character span must reach the markup bridge error"
+        result.is_ok(),
+        "F-01 special-character span must persist without a markup error: {result:?}"
     );
+    let back = load_ctb(&tmp).expect("reload");
+    let loaded = back
+        .document
+        .node(NodeId::new(1))
+        .unwrap()
+        .content
+        .plain_text();
+    assert_eq!(loaded, "a < b & \"c\"");
     let _ = std::fs::remove_file(&tmp);
 }
 
@@ -150,13 +163,14 @@ fn f02_non_ctb_overbound_offset_is_rejected() {
     let _ = std::fs::remove_file(&tmp);
 }
 
-/// Cross-source observation: a `Ctd`-provenance document written through the
-/// ctb bridge applies `R_k = O_k + k`; the transitional ctb reader keeps the
-/// raw value verbatim, so the second anchor's offset drifts. This pins the
-/// current F-02 drift for the A0 registry; the reader offset normalization
-/// task removes the bridge.
+/// Cross-source (fixed): a `Ctd`-provenance document written through the ctb
+/// path applies `R_k = O_k + k` on write; the normalized ctb reader subtracts
+/// the anchor index back (`O_k = R_k.saturating_sub(k)`), so offsets survive
+/// intact. Previously the reader kept the raw value and the second anchor
+/// drifted 7 → 8 (F-02 exposure, T2.1 C review); fixed by `fix-ctb-norm`
+/// `e1f2c33f`.
 #[test]
-fn f02_cross_source_offset_drift_observed() {
+fn f02_cross_source_offsets_preserved_after_normalization() {
     let tmp = std::env::temp_dir().join("ct-t24-f02-cross.ctb");
     let _ = std::fs::remove_file(&tmp);
     let mut doc = Document::new();
@@ -169,12 +183,11 @@ fn f02_cross_source_offset_drift_observed() {
     let back = load_ctb(&tmp).expect("reload");
     let anchors = &back.document.node(NodeId::new(1)).unwrap().content.anchors;
     let offsets: Vec<usize> = anchors.iter().map(|a| a.char_offset()).collect();
-    // Legacy non-Ctb bridge adds the anchor index; the reader does not subtract
-    // it back, so the second anchor drifts from 7 to 8.
+    // The reader normalizes raw offsets back to the original O_k; no drift.
     assert_eq!(
         offsets,
-        vec![2, 8],
-        "F-02 cross-source drift is still present"
+        vec![2, 7],
+        "F-02 cross-source offsets must survive after reader normalization"
     );
     let _ = std::fs::remove_file(&tmp);
 }
