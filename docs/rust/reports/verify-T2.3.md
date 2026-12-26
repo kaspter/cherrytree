@@ -111,3 +111,15 @@ Cargo.lock
 - 边界合规：未改 `crypt/read.rs`、`multifile/read.rs`、`ctb/**`、`ctd/**`、`ct-core/**`、`ct-format/**`、`ct-testkit/**`、fixtures、scripts、status.json、known-diffs.md；锁文件仅一条边；无 `unsafe`、无新 crate、无外部进程。
 - 单测独立性：全部独立 tempdir，不依赖时钟/网络/固定路径；负向用例不断言错误消息文本。
 - 复核口径：D1 语义等价（时间戳归一化后逐值相等），不要求与上游旧 fixture 字节相等。
+
+## 8. 独立 C 复核结论（A0 回填）
+
+- **最终结论：PASS with minors，可合并，无 BLOCKER/MAJOR**（reviewed `agent/T2.3 @ 8c37327b`，隔离 worktree `/tmp/ct-av-t23` + 全新 target，报告 `/tmp/ct-t23-c-review.md`）。
+- 独立复跑（exit 0）：`crypt_write` **10 passed**；`multifile_write` **18 passed**；`ct-storage` **120 passed**；`ct-testkit` **17 passed**；`compare` 与 `--with-timestamps` 10 fixtures `exact=true, difference_count=0`；`scripts/check.sh` 依赖守卫/unsafe/fmt/clippy `-D warnings`/workspace 测试全绿。
+- 写域/依赖干净：`41246c67` 规格 → `2154b3e0` 代码 → `8c37327b` 文档；读侧/ctb-ctd 写入器/ct-core/ct-format/ct-testkit/fixtures/scripts/known-diffs 未改；依赖仅 `sevenz-rust2` 追加 `compress`（版本仍 `=0.30.0`）+ `ct-storage` 追加 `sha2` workspace 边（`Cargo.lock` 仅一条边、无新包/版本浮动）；无 unsafe、无外部 7z 子进程。
+- 独立核对通过：API/错误契约（CryptWriteError 9 变体、MultifileWriteError 11 变体含 `Xml(#[from] CtdWriteError)` 字段/`#[from]`/`#[source]`/Display/Error、无多余公开项）；AES-256-SHA256 power=19 + 随机盐/IV、LZMA2 level1/dict64KiB/nice_len32/单线程、头不加密、单条目 `7zr.ctb/7zr.ctd`；多文件根 subnodes 恒写/书签按需/共享节点仅 `unique_id/master_id`/blob SHA-256 小写 hex+受控扩展名、恶意名（`../x`/`a/b`/多点/大写/非 ASCII）不越界、镜像+.ct-mf-bak 回滚无残留；`ctd` 槽渲染逐行比对等价（未漏 KD-05/06/08、C0 扫描、表格 col_widths、offset 逆变换）；oracle 1.7.4 对 Rust 写出的 `.ctx`/`.ctz`/多文件目录全部 exit 0、各 17 文件、除 `index.html` `<title>` 随文件名外零差异，共享节点 10↔5 XML 逐字节一致；12 项独立对抗探针全过（缺失 master/自指环/互环/悬空书签/空 EmbFile 名/offset 越界/空表/瞬态 Link/C0/缺父目录/普通文件目标/symlink 目标/恶意文件名/空文档/256KiB 大 blob/空 blob/目录替换幂等/错口令/多锚点顺序/CodeBox+LaTeX）。
+- **登记 MINOR（不要求返工，留后续硬化/T2.4）**：
+  - MINOR-1（可维护性）：`multifile/write.rs` 复刻/双份维护了 ctd 渲染/校验原语（render_slots、validate_content、validate_table、表格/锚点/CodeBox/EmbFile 渲染）；当前独立比对等价，无漂移；建议后续上提为 `pub(crate)` 共享原语（需单独任务，不在本任务写域）。
+  - MINOR-2（格式）：multifile `node.xml` 槽位行多 4 空格前缀（ctd 单文件无此前缀），仅行首空白、语义/读侧不受影响；后续可统一 prettifier 或固定口径，不阻断合并。
+- OBS 登记：空 EmbFile 名写侧收紧；oracle 错口令为 GUI 对话框阻塞（CLI 非零退出不可验，Rust 读侧 `BadPasswordOrCorrupt` 两类已探针覆盖）；产物模式 0600；rename 失败/只读父目录无故障注入单测；内层 CTB 先生成再做 512MiB 边界；布尔属性全量写出沿用 T2.2 口径。
+- 合并记录：`854b5545 merge: T2.3 encrypted and multifile writers`（reimpl）；合并后集成复跑 `ct-storage` **186 passed**、`ct-testkit` **17 passed**、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。
