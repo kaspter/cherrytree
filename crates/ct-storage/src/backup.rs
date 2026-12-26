@@ -35,6 +35,12 @@ impl BackupPolicy {
     /// Upstream default: keep 3 slots, backup next to the document.
     pub const DEFAULT_KEEP: u32 = 3;
 
+    /// Retention ceiling accepted by the primitives. Above this the slot-name
+    /// tilde string and the rotation loop would grow without bound; upstream
+    /// `backupNum` is an `int` defaulting to 3, so 255 is a conservative
+    /// ceiling far above any realistic retention. See `backup.md` §3.3.
+    pub const MAX_KEEP: u32 = 255;
+
     /// Policy that performs no backup (`keep == 0`).
     pub fn disabled() -> Self {
         Self {
@@ -47,6 +53,22 @@ impl BackupPolicy {
     pub fn with_keep(keep: u32, backup_dir: Option<PathBuf>) -> Self {
         Self { keep, backup_dir }
     }
+}
+
+/// Reject retention counts above [`BackupPolicy::MAX_KEEP`]; `keep == 0` stays
+/// valid (disabled) and is not touched here.
+fn validate_keep(policy: &BackupPolicy) -> Result<(), BackupError> {
+    if policy.keep > BackupPolicy::MAX_KEEP {
+        return Err(BackupError::InvalidPath {
+            path: PathBuf::new(),
+            reason: format!(
+                "keep {} exceeds maximum {}",
+                policy.keep,
+                BackupPolicy::MAX_KEEP
+            ),
+        });
+    }
+    Ok(())
 }
 
 /// What a backup entry holds at the filesystem level.
@@ -140,6 +162,7 @@ pub fn create_backup(
     if policy.keep == 0 {
         return Ok(None);
     }
+    validate_keep(policy)?;
 
     let source = resolve_input(source.as_ref())?;
     let source_name = basename(&source)?;
@@ -195,6 +218,7 @@ pub fn list_backups(
     document_path: impl AsRef<Path>,
     policy: &BackupPolicy,
 ) -> Result<Vec<BackupRecord>, BackupError> {
+    validate_keep(policy)?;
     let document_path = resolve_input(document_path.as_ref())?;
     let source_name = basename(&document_path)?;
     let location = resolve_backup_location(&document_path, policy, false)?;
@@ -261,6 +285,7 @@ pub fn rotate_backups(
     if policy.keep <= 1 {
         return Ok(());
     }
+    validate_keep(policy)?;
     let document_path = resolve_input(document_path.as_ref())?;
     let source_name = basename(&document_path)?;
     let location = resolve_backup_location(&document_path, policy, false)?;
@@ -295,14 +320,15 @@ pub fn restore_backup(
     if policy.keep == 0 {
         return Err(BackupError::Disabled);
     }
+    validate_keep(policy)?;
     let target = resolve_input(target.as_ref())?;
     reject_symlink(&target, BackupError::TargetIsSymlink(target.clone()))?;
     let target_parent = parent_of(&target);
-    validate_dir_parent(target_parent, &target)?;
+    validate_is_existing_dir(target_parent, &target, "parent directory")?;
 
     let backup = resolve_input(backup.as_ref())?;
     let location = resolve_backup_location(&target, policy, false)?;
-    validate_backup_against_location(&backup, &location)?;
+    validate_backup_against_location(&backup, &target, &location)?;
     let kind = inspect_entry(&backup)?;
 
     match kind {
@@ -402,7 +428,7 @@ fn resolve_backup_location(
     match &policy.backup_dir {
         None => {
             let parent = parent_of(document_path);
-            validate_dir_parent(parent, document_path)?;
+            validate_is_existing_dir(parent, document_path, "parent directory")?;
             Ok(parent.to_path_buf())
         }
         Some(dir) => {
@@ -430,7 +456,7 @@ fn resolve_backup_location(
                     })?
                     .join(dir)
             };
-            validate_dir_parent(&dir_abs, dir)?;
+            validate_is_existing_dir(&dir_abs, dir, "backup directory")?;
             let sub = sanitize_subdir(document_path);
             let location = dir_abs.join(sub);
             if ensure_exists && !location.exists() {
@@ -444,17 +470,17 @@ fn resolve_backup_location(
     }
 }
 
-fn validate_dir_parent(parent: &Path, requested: &Path) -> Result<(), BackupError> {
-    if !parent.exists() {
+fn validate_is_existing_dir(path: &Path, requested: &Path, label: &str) -> Result<(), BackupError> {
+    if !path.exists() {
         return Err(BackupError::InvalidPath {
             path: requested.to_path_buf(),
-            reason: "parent directory does not exist".to_owned(),
+            reason: format!("{label} does not exist"),
         });
     }
-    if !parent.is_dir() {
+    if !path.is_dir() {
         return Err(BackupError::InvalidPath {
             path: requested.to_path_buf(),
-            reason: "parent is not a directory".to_owned(),
+            reason: format!("{label} is not a directory"),
         });
     }
     Ok(())
@@ -485,17 +511,6 @@ fn parse_slot(file_name: &str, source_name: &str) -> Option<u32> {
         return None;
     }
     Some(remainder.len() as u32)
-}
-
-/// Parse a generic slot-shaped name `.{name}~+`; returns the trailing tilde count.
-fn parse_slot_generic(file_name: &str) -> Option<u32> {
-    let stripped = file_name.strip_prefix('.')?;
-    let tilde_start = stripped.rfind('~')?;
-    let (name, tildes) = stripped.split_at(tilde_start);
-    if name.is_empty() || !tildes.chars().all(|c| c == '~') {
-        return None;
-    }
-    Some(tildes.len() as u32)
 }
 
 /// Stage a regular file: copy bytes into a staging file in `location`, preserving
@@ -576,24 +591,61 @@ fn persist_dir_staging(staging: tempfile::TempDir, slot1: &Path) -> Result<(), B
     Ok(())
 }
 
-/// Move `src` to `dst`, overwriting the destination. For directories, a rename
-/// over a non-empty destination falls back to recursive copy then source removal.
+/// Move `src` to `dst`, overwriting the destination. A direct rename is the
+/// atomic same-filesystem path. If rename fails, the entry is first fully copied
+/// into a staging entry in the destination parent; only after that copy succeeds
+/// is `dst` replaced (swap with aside rollback for directories). A staging or
+/// copy failure leaves both the old slot and the source untouched, and drops
+/// the staging entry.
 fn move_entry(src: &Path, dst: &Path) -> Result<(), BackupError> {
     if fs::rename(src, dst).is_ok() {
         return Ok(());
     }
-    // Rename failed: either the destination blocks the move (directory) or the
-    // source and destination live on different filesystems. Retry with an
-    // explicit recursive copy + source removal.
     let kind = inspect_entry(src)?;
-    if dst.exists() {
-        remove_entry(dst)?;
-    }
+    let parent = parent_of(dst).to_path_buf();
     match kind {
         BackupKind::File => {
-            fs::copy(src, dst).map_err(|io_err| BackupError::Io {
+            let mut temp = tempfile::Builder::new()
+                .prefix(".ct-backup-")
+                .suffix(".tmp")
+                .tempfile_in(&parent)
+                .map_err(|io_err| BackupError::Io {
+                    path: src.to_path_buf(),
+                    source: io_err,
+                })?;
+            let mut input = fs::File::open(src).map_err(|io_err| BackupError::Io {
                 path: src.to_path_buf(),
                 source: io_err,
+            })?;
+            io::copy(&mut input, &mut temp).map_err(|io_err| BackupError::Io {
+                path: src.to_path_buf(),
+                source: io_err,
+            })?;
+            io::Write::flush(&mut temp).map_err(|io_err| BackupError::Io {
+                path: src.to_path_buf(),
+                source: io_err,
+            })?;
+            temp.as_file_mut()
+                .sync_all()
+                .map_err(|io_err| BackupError::Io {
+                    path: src.to_path_buf(),
+                    source: io_err,
+                })?;
+            let mode = fs::metadata(src)
+                .map_err(|io_err| BackupError::Io {
+                    path: src.to_path_buf(),
+                    source: io_err,
+                })?
+                .permissions();
+            temp.as_file_mut()
+                .set_permissions(mode)
+                .map_err(|io_err| BackupError::Io {
+                    path: src.to_path_buf(),
+                    source: io_err,
+                })?;
+            temp.persist(dst).map_err(|err| BackupError::Io {
+                path: dst.to_path_buf(),
+                source: err.error,
             })?;
             fs::remove_file(src).map_err(|io_err| BackupError::Io {
                 path: src.to_path_buf(),
@@ -601,31 +653,18 @@ fn move_entry(src: &Path, dst: &Path) -> Result<(), BackupError> {
             })?;
         }
         BackupKind::Directory => {
-            copy_recursive(src, dst)?;
+            let staging = tempfile::tempdir_in(&parent).map_err(|io_err| BackupError::Io {
+                path: src.to_path_buf(),
+                source: io_err,
+            })?;
+            copy_recursive(src, staging.path())?;
+            replace_entry(staging.path(), dst)?;
             fs::remove_dir_all(src).map_err(|io_err| BackupError::Io {
                 path: src.to_path_buf(),
                 source: io_err,
             })?;
+            let _ = staging.keep();
         }
-    }
-    Ok(())
-}
-
-fn remove_entry(path: &Path) -> Result<(), BackupError> {
-    let metadata = fs::symlink_metadata(path).map_err(|io_err| BackupError::Io {
-        path: path.to_path_buf(),
-        source: io_err,
-    })?;
-    if metadata.is_dir() {
-        fs::remove_dir_all(path).map_err(|io_err| BackupError::Io {
-            path: path.to_path_buf(),
-            source: io_err,
-        })?;
-    } else {
-        fs::remove_file(path).map_err(|io_err| BackupError::Io {
-            path: path.to_path_buf(),
-            source: io_err,
-        })?;
     }
     Ok(())
 }
@@ -648,7 +687,8 @@ fn copy_recursive(src: &Path, dst: &Path) -> Result<u64, BackupError> {
             source: io_err,
         })?;
         let entry_path = entry.path();
-        let metadata = entry.metadata().map_err(|io_err| BackupError::Io {
+        reject_symlink(&entry_path, BackupError::InvalidBackup(entry_path.clone()))?;
+        let metadata = fs::symlink_metadata(&entry_path).map_err(|io_err| BackupError::Io {
             path: entry_path.clone(),
             source: io_err,
         })?;
@@ -657,7 +697,6 @@ fn copy_recursive(src: &Path, dst: &Path) -> Result<u64, BackupError> {
             count += 1;
             count += copy_recursive(&entry_path, &target)?;
         } else if metadata.is_file() {
-            reject_symlink(&entry_path, BackupError::InvalidBackup(entry_path.clone()))?;
             fs::copy(&entry_path, &target).map_err(|io_err| BackupError::Io {
                 path: entry_path.clone(),
                 source: io_err,
@@ -696,17 +735,22 @@ fn count_entries(dir: &Path) -> Result<u64, BackupError> {
     Ok(count)
 }
 
-fn validate_backup_against_location(backup: &Path, location: &Path) -> Result<(), BackupError> {
+fn validate_backup_against_location(
+    backup: &Path,
+    target: &Path,
+    location: &Path,
+) -> Result<(), BackupError> {
     if !backup.exists() {
         return Err(BackupError::BackupNotFound(backup.to_path_buf()));
     }
     reject_symlink(backup, BackupError::InvalidBackup(backup.to_path_buf()))?;
     inspect_entry(backup)?;
+    let target_name = basename(target)?;
     let file_name = match backup.file_name().and_then(|name| name.to_str()) {
         Some(name) => name,
         None => return Err(BackupError::InvalidBackup(backup.to_path_buf())),
     };
-    if parse_slot_generic(file_name).is_none() {
+    if parse_slot(file_name, &target_name).is_none() {
         return Err(BackupError::InvalidBackup(backup.to_path_buf()));
     }
     let parent = parent_of(backup);
@@ -967,7 +1011,8 @@ mod tests {
             .expect("record");
         assert_eq!(record.size, 0);
 
-        let target = dir.path().join("restored.ctd");
+        fs::remove_file(&source).expect("remove source");
+        let target = dir.path().join("empty.ctd");
         write_file(&target, b"old");
         restore_backup(&target, &record.path, &policy).expect("restore");
         assert_eq!(read_bytes(&target), b"".to_vec());
@@ -982,7 +1027,8 @@ mod tests {
             .expect("backup")
             .expect("record");
 
-        let target = dir.path().join("target.ctd");
+        fs::remove_file(&source).expect("remove source");
+        let target = dir.path().join("note.ctd");
         write_file(&target, b"previous");
         restore_backup(&target, &record.path, &policy).expect("restore");
         assert_eq!(read_bytes(&target), b"backup payload".to_vec());
@@ -1013,7 +1059,7 @@ mod tests {
         let link = dir.path().join(".note.ctd~~");
         #[cfg(unix)]
         std::os::unix::fs::symlink(&record.path, &link).expect("symlink");
-        let target = source_file(dir.path(), "target.ctd", b"t");
+        let target = source_file(dir.path(), "note.ctd", b"t");
         let err = restore_backup(&target, &link, &policy).expect_err("error");
         assert!(matches!(err, BackupError::InvalidBackup(_)));
         assert_eq!(read_bytes(&target), b"t".to_vec());
@@ -1085,7 +1131,7 @@ mod tests {
 
         let foreign = other.path().join(".note.ctd~");
         fs::copy(&record.path, &foreign).expect("copy foreign");
-        let target = source_file(dir.path(), "target.ctd", b"t");
+        let target = source_file(dir.path(), "note.ctd", b"t");
         let err = restore_backup(&target, &foreign, &policy).expect_err("error");
         assert!(matches!(err, BackupError::InvalidBackup(_)));
     }
@@ -1136,7 +1182,8 @@ mod tests {
         assert_eq!(record.kind, BackupKind::Directory);
         assert!(record.size >= 5);
 
-        let target = dir.path().join("restored");
+        fs::remove_dir_all(&source).expect("remove source");
+        let target = dir.path().join("multifile");
         restore_backup(&target, &record.path, &policy).expect("restore");
         assert_eq!(read_bytes(&target.join("node.xml")), b"<node/>".to_vec());
         assert_eq!(
@@ -1194,7 +1241,7 @@ mod tests {
             .expect("backup")
             .expect("record");
         let disabled = BackupPolicy::disabled();
-        let target = source_file(dir.path(), "target.ctd", b"t");
+        let target = source_file(dir.path(), "note.ctd", b"t");
         let err = restore_backup(&target, &record.path, &disabled).expect_err("error");
         assert!(matches!(err, BackupError::Disabled));
     }
@@ -1208,7 +1255,8 @@ mod tests {
             .expect("backup")
             .expect("record");
 
-        let target = dir.path().join("new.ctd");
+        fs::remove_file(&source).expect("remove source");
+        let target = dir.path().join("note.ctd");
         restore_backup(&target, &record.path, &policy).expect("restore");
         assert_eq!(read_bytes(&target), b"fresh".to_vec());
     }
@@ -1222,7 +1270,7 @@ mod tests {
             .expect("backup")
             .expect("record");
 
-        let target = source_file(dir.path(), "target.ctd", b"original");
+        let target = source_file(dir.path(), "note.ctd", b"original");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1246,7 +1294,7 @@ mod tests {
 
         let foreign = dir.path().join(".note.ctd.bak");
         fs::copy(&record.path, &foreign).expect("copy");
-        let target = source_file(dir.path(), "target.ctd", b"t");
+        let target = source_file(dir.path(), "note.ctd", b"t");
         let err = restore_backup(&target, &foreign, &policy).expect_err("error");
         assert!(matches!(err, BackupError::InvalidBackup(_)));
         assert_eq!(read_bytes(&target), b"t".to_vec());
@@ -1264,7 +1312,8 @@ mod tests {
         assert_eq!(record.kind, BackupKind::Directory);
         assert_eq!(record.size, 0);
 
-        let target = dir.path().join("restored-empty");
+        fs::remove_dir_all(&source).expect("remove source");
+        let target = dir.path().join("empty-tree");
         restore_backup(&target, &record.path, &policy).expect("restore");
         assert!(target.is_dir());
         assert!(fs::read_dir(&target).expect("read dir").next().is_none());
@@ -1281,7 +1330,8 @@ mod tests {
             .expect("backup")
             .expect("record");
 
-        let target = dir.path().join("target-tree");
+        fs::remove_dir_all(&source).expect("remove source");
+        let target = dir.path().join("source-tree");
         fs::create_dir_all(target.join("old")).expect("mkdir");
         write_file(&target.join("old/leftover.txt"), b"old");
         restore_backup(&target, &record.path, &policy).expect("restore");
@@ -1290,5 +1340,176 @@ mod tests {
             b"new-content".to_vec()
         );
         assert!(!target.join("old/leftover.txt").exists());
+    }
+
+    #[test]
+    fn directory_symlink_children_rejected_without_traversal() {
+        let dir = tempdir();
+        let source = dir.path().join("tree");
+        fs::create_dir_all(source.join("real-dir")).expect("mkdir");
+        write_file(&source.join("real-file.txt"), b"real");
+        let link_file = source.join("link-file.txt");
+        let link_dir = source.join("link-dir");
+        let link_dangling = source.join("dangling");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(source.join("real-file.txt"), &link_file)
+                .expect("symlink to file");
+            std::os::unix::fs::symlink(source.join("real-dir"), &link_dir).expect("symlink to dir");
+            std::os::unix::fs::symlink(dir.path().join("missing-target"), &link_dangling)
+                .expect("dangling symlink");
+        }
+
+        let policy = BackupPolicy::with_keep(3, None);
+        let err = create_backup(&source, &policy).expect_err("symlink child rejected");
+        assert!(matches!(
+            err,
+            BackupError::InvalidBackup(_) | BackupError::InvalidPath { .. }
+        ));
+        assert!(no_staging_left(dir.path()));
+        // A surviving slot must not carry the symlink children into a copy.
+        let slot = dir.path().join(".tree~");
+        if slot.is_dir() {
+            for entry in fs::read_dir(&slot).expect("read slot") {
+                let name = entry.expect("entry").file_name();
+                let lossy = name.to_string_lossy();
+                assert!(!lossy.starts_with("link-"));
+                assert_ne!(lossy, "dangling");
+            }
+        }
+    }
+
+    #[test]
+    fn keep_above_max_rejected_before_touching_disk() {
+        let dir = tempdir();
+        let source = source_file(dir.path(), "note.ctd", b"x");
+        let policy = BackupPolicy::with_keep(BackupPolicy::MAX_KEEP + 1, None);
+
+        let err = create_backup(&source, &policy).expect_err("oversize keep rejected");
+        assert!(matches!(err, BackupError::InvalidPath { .. }));
+        assert!(matches!(
+            list_backups(&source, &policy).expect_err("list rejected"),
+            BackupError::InvalidPath { .. }
+        ));
+
+        let target = source_file(dir.path(), "other.ctd", b"y");
+        let slot = dir.path().join(".note.ctd~");
+        assert!(matches!(
+            restore_backup(&target, &slot, &policy).expect_err("restore rejected"),
+            BackupError::InvalidPath { .. }
+        ));
+        assert!(matches!(
+            rotate_backups(&source, &policy).expect_err("rotate rejected"),
+            BackupError::InvalidPath { .. }
+        ));
+    }
+
+    #[test]
+    fn keep_at_max_accepted_and_zero_stays_disabled() {
+        let dir = tempdir();
+        let source = source_file(dir.path(), "note.ctd", b"x");
+        let policy = BackupPolicy::with_keep(BackupPolicy::MAX_KEEP, None);
+        let record = create_backup(&source, &policy)
+            .expect("backup")
+            .expect("record");
+        assert!(record.path.exists());
+
+        let disabled = BackupPolicy::disabled();
+        let another = source_file(dir.path(), "again.ctd", b"y");
+        let none = create_backup(&another, &disabled).expect("disabled no touch");
+        assert!(none.is_none());
+    }
+
+    #[test]
+    fn directory_rotation_replaces_existing_slot_directory() {
+        let dir = tempdir();
+        let source = dir.path().join("tree");
+        fs::create_dir_all(source.join("v1")).expect("mkdir");
+        write_file(&source.join("v1/file.bin"), b"one");
+        let policy = BackupPolicy::with_keep(2, None);
+
+        create_backup(&source, &policy).expect("backup 1");
+        write_file(&source.join("v1/file.bin"), b"two");
+        create_backup(&source, &policy).expect("backup 2");
+        write_file(&source.join("v1/file.bin"), b"three");
+        create_backup(&source, &policy).expect("backup 3");
+
+        let listed = list_backups(&source, &policy).expect("list");
+        assert_eq!(listed.len(), 2);
+    }
+
+    #[test]
+    fn rotation_failure_leaves_source_slot_and_no_staging() {
+        let dir = tempdir();
+        let source = dir.path().join("tree");
+        fs::create_dir_all(source.join("a")).expect("mkdir");
+        write_file(&source.join("a/f.bin"), b"payload");
+        let policy = BackupPolicy::with_keep(3, None);
+        create_backup(&source, &policy)
+            .expect("backup")
+            .expect("record");
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555))
+                .expect("chmod read-only");
+            let err = rotate_backups(&source, &policy).expect_err("rotate failure");
+            assert!(matches!(err, BackupError::Io { .. }));
+            assert!(source.join("a/f.bin").exists());
+            assert!(no_staging_left(dir.path()));
+            fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755))
+                .expect("chmod read-write");
+        }
+    }
+
+    #[test]
+    fn custom_backup_dir_regular_file_rejected() {
+        let dir = tempdir();
+        let source = source_file(dir.path(), "note.ctd", b"x");
+        let file = dir.path().join("not-a-dir");
+        write_file(&file, b"x");
+        let policy = BackupPolicy::with_keep(3, Some(file.clone()));
+
+        let err = create_backup(&source, &policy).expect_err("file backup dir rejected");
+        match err {
+            BackupError::InvalidPath { reason, .. } => {
+                assert!(reason.contains("backup directory"), "reason: {reason}")
+            }
+            other => panic!("unexpected error {other:?}"),
+        }
+    }
+
+    #[test]
+    fn custom_backup_dir_missing_rejected() {
+        let dir = tempdir();
+        let source = source_file(dir.path(), "note.ctd", b"x");
+        let missing = dir.path().join("missing-backup-dir");
+        let policy = BackupPolicy::with_keep(3, Some(missing.clone()));
+
+        let err = create_backup(&source, &policy).expect_err("missing backup dir rejected");
+        match err {
+            BackupError::InvalidPath { reason, .. } => {
+                assert!(reason.contains("backup directory"), "reason: {reason}")
+            }
+            other => panic!("unexpected error {other:?}"),
+        }
+    }
+
+    #[test]
+    fn restore_slot_belonging_to_another_document_rejected() {
+        let dir = tempdir();
+        let source = source_file(dir.path(), "note.ctd", b"note bytes");
+        let policy = BackupPolicy::with_keep(3, None);
+        create_backup(&source, &policy)
+            .expect("backup")
+            .expect("record");
+
+        let other_slot = dir.path().join(".other.ctd~");
+        write_file(&other_slot, b"other");
+        let target = source_file(dir.path(), "note.ctd", b"target");
+        let err = restore_backup(&target, &other_slot, &policy).expect_err("foreign slot rejected");
+        assert!(matches!(err, BackupError::InvalidBackup(_)));
+        assert_eq!(read_bytes(&target), b"target".to_vec());
     }
 }
