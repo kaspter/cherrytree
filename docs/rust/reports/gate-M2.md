@@ -50,7 +50,9 @@
 
 ## 5. Gate 自动判定与关联提交
 
-- 关联提交（`reimpl`）：T2.1 merge `24dc82a4`、T2.2 merge `710a9b73`、T2.6 merge `5c7186b8`、T2.5 merge `f2f243a0`、T2.3 merge `854b5545`、fix-ctb-norm merge `f9c05d77`、T2.4 merge `c6e2bf87`；本 Gate 文档/status/known-diffs 回填提交见 `git log` 紧随 `c6e2bf87` 之后。
-- `bash scripts/gate.sh M2`：待本记录提交后运行并回填（见下）。
+- 关联提交（`reimpl`）：T2.1 merge `24dc82a4`、T2.2 merge `710a9b73`、T2.6 merge `5c7186b8`、T2.5 merge `f2f243a0`、T2.3 merge `854b5545`、fix-ctb-norm merge `f9c05d77`、T2.4 merge `c6e2bf87`；本 Gate 文档/status/known-diffs 回填提交 `cc47f380`（`docs(T2.4): record AV pass, merge and M2 gate preparation`），其后仅做本 §5 自动判定输出回填。
+- `bash scripts/gate.sh M2`（干净工作树 @ `cc47f380` 后执行）→ **exit 0**：
+  - `PASS M2: 6 个任务均 done 且检查通过`
+  - `GATE M2: PASS`
 - 未决事项：仅剩 **AH/北仑人工确认 M2 Gate**。确认前不执行 `reimpl → RustCT` 合并、不创建/推送 tag `m2`、不 push `RustCT`；`reimpl` 已推送远端。
 - 人工确认：**待确认**（`status.json` `gates.M2.state=pending`；确认后更新为 `passed` / `approved_by`，并另立收口提交执行 `RustCT` 合并与 tag `m2`）。
