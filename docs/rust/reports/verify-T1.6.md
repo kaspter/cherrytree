@@ -24,19 +24,19 @@ C1 首轮结论 PASS WITH MINORS（无 Blocker），本轮按 F1/F2/F3/F4/F7 收
 
 本轮本地验收：上表三项全部 exit 0；clippy `-D warnings` 无告警。
 
-## 独立 AV（C2 回填）
+## 独立 AV（C1 最终复核，2026-12-27）
 
-- 结论：待复核（PASS / Blocker / Major / Minor）。
-- 被验代码提交：`611176ca`（feat(T1.6)）；C1 delta 修复 `f27eaacb`（fix(T1.6)）。
-- 复核方式建议：独立 detached worktree + 全新 `CARGO_TARGET_DIR` + `CARGO_NET_OFFLINE=true`，复跑上表三项；对照任务卡冻结接口与错误矩阵抽查：
-  1. 写域合规：仅 `ct-storage/src/multifile/**`、`ct-storage/src/lib.rs` 一行、本批文档；未改 ct-core/ct-format/ct-testkit/fixtures/`Cargo.toml`/`Cargo.lock`/门禁。
-  2. 接口冻结：`load_multifile(path)` → `Result<MultifileLoadResult, MultifileError>`；`MultifileLoadResult.document`；`storage_kind == Some(MultiFile)`；错误类型 `Error + Send + Sync + 'static`。
-  3. 语义：`test_папка` 10 节点与树顺序、共享 10↔5 data/content 相等、书签 [1,2]、blob 字节/offset；`SourCherry` 兜底 readonly + `PARSING ERROR`。
-  4. 安全边界：符号链接节点目录/Blob、canonical 越界、非法 sha256、缺失 blob、缺 master、共享环、重复 id 均报错；生产路径只读不写。
-  5. 复用边界：`ctd/**` 未改；ctd 解析的 eager missing-master 不得在 multifile 路径提前触发。
+- 结论：**PASS（可合并）**；无 BLOCKER、无 MAJOR。
+- 被验提交：`agent/T1.6` @ `d9bb288c`（含 `611176ca` feat、`f27eaacb` C1-fix、`ad5f1849` docs、`88e35cc3`/`d9bb288c` spec 映射）。
+- 环境：干净 detached worktree `/tmp/ct-av-t16b` + 全新 `CARGO_TARGET_DIR=/tmp/ct-av-t16-target-b`，`CARGO_NET_OFFLINE=true`，cargo/rustc 1.101.0，全部 `--offline --locked`。
 
-## Findings
+| # | 命令 | exit | 结果 |
+| --- | --- | --- | --- |
+| 1 | `cargo test -p ct-storage multifile_read --offline --locked` | 0 | 21 passed; 0 failed（30 filtered） |
+| 2 | `cargo test -p ct-storage --offline --locked` | 0 | 51 passed; 0 failed（ctb 8 / ctd 11 / crypt 10 / multifile 22） |
+| 3 | `bash scripts/check.sh` | 0 | `[check] all checks passed`（依赖/unsafe/fmt/clippy -D warnings/全 workspace 测试） |
 
-- Blocker：待 C2。
-- Major：待 C2。
-- Minor：待 C2。
+- 首轮 findings 闭环：F1 仅 XML 解析层失败才 header-only 兜底，语义投影错误直接上抛（新增垃圾 base64/offset 越界测试）；F2 补 `UnsafeNodeDir`、非普通文件 blob 候选测试；F3 `parse_i64_opt` 严格十进制（拒绝尾随非数字/溢出）；F4 跨目录重复 `unique_id` 检出 `DuplicateNodeId`；F5 spec §6.1 错误映射与代码一致；F7 生产路径无 `expect`。
+- 独立对抗验证：类型边界、目录 blob→`UnsafeBlob`、64 字符非 hex→`InvalidSha256`、缺 `unique_id`→`NodeXmlParse` 均符合预期；Python 独立核对两 blob（2870 B / 21 B）sha256 与文件名一致。
+- 遗留非阻断 Info：F6 canonical 祖先归属建议后续改组件边界比对；R1/R2 错误归类粒度后续细化。
+- 详情：`/tmp/ct-t16-av-final.md`、`/tmp/ct-t16-c1-review.md`。
