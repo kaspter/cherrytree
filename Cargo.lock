@@ -222,6 +222,17 @@ dependencies = [
 [[package]]
 name = "ct-cli"
 version = "0.1.0"
+dependencies = [
+ "clap",
+ "ct-core",
+ "ct-export",
+ "ct-format",
+ "ct-import",
+ "ct-search",
+ "ct-storage",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "ct-core"
@@ -238,6 +249,16 @@ version = "0.1.0"
 [[package]]
 name = "ct-export"
 version = "0.1.0"
+dependencies = [
+ "base64",
+ "ct-core",
+ "ct-format",
+ "ct-storage",
+ "quick-xml",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "ct-format"
@@ -252,10 +273,27 @@ dependencies = [
 [[package]]
 name = "ct-import"
 version = "0.1.0"
+dependencies = [
+ "base64",
+ "ct-core",
+ "ct-format",
+ "ct-storage",
+ "quick-xml",
+ "rusqlite",
+ "sha2",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "ct-search"
 version = "0.1.0"
+dependencies = [
+ "ct-core",
+ "ct-storage",
+ "tempfile",
+ "thiserror",
+]
 
 [[package]]
 name = "ct-storage"

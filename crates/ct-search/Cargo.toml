@@ -11,3 +11,9 @@ publish = false
 workspace = true
 
 [dependencies]
+ct-core = { path = "../ct-core" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+ct-storage = { path = "../ct-storage" }
+tempfile = { workspace = true }
