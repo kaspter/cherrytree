@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use ct_testkit::compare::compare_fixture;
 use ct_testkit::{list_fixtures, resolve_fixture, sha256_file};
 
 #[derive(Debug, Parser)]
@@ -31,6 +32,15 @@ enum Commands {
     Hash {
         /// Fixture name or file path.
         fixture: String,
+    },
+    /// Compare a .ctb fixture against its SQLite table truth (T1.2 minimal harness).
+    Compare {
+        /// Fixture name or file path (relative names resolve under fixtures/).
+        #[arg(long)]
+        fixture: String,
+        /// Keep raw timestamp values instead of normalizing them to "<TS>".
+        #[arg(long)]
+        with_timestamps: bool,
     },
 }
 
@@ -68,6 +78,23 @@ fn run(cli: Cli) -> Result<(), String> {
             let digest = sha256_file(&path).map_err(|e| format!("cannot hash {fixture}: {e}"))?;
             println!("{digest}  {fixture}");
             Ok(())
+        }
+        Commands::Compare {
+            fixture,
+            with_timestamps,
+        } => {
+            let report = compare_fixture(&fixture, with_timestamps)?;
+            let text = serde_json::to_string_pretty(&report)
+                .map_err(|e| format!("cannot encode compare report: {e}"))?;
+            println!("{text}");
+            if report.exact {
+                Ok(())
+            } else {
+                Err(format!(
+                    "comparison failed: {} difference(s)",
+                    report.difference_count
+                ))
+            }
         }
     }
 }

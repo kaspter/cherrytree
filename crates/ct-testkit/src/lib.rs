@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub mod compare;
+
 /// Current canonical dump schema version.
 pub const CANONICAL_DUMP_SCHEMA_VERSION: u32 = 1;
 
