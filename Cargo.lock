@@ -277,12 +277,14 @@ dependencies = [
  "base64",
  "clap",
  "ct-core",
+ "ct-format",
  "ct-storage",
  "quick-xml",
  "rusqlite",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
