@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26T21:50:08+08:00",
+  "updated_at": "2026-12-26T22:08:42+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -9,15 +9,19 @@
   "tasks": {
     "T0.1": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.1",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 1,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.1.md",
       "report": "docs/rust/reports/T0.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo metadata --no-deps --format-version 1 >/dev/null && cargo build --workspace && cargo test --workspace && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.1.md"
+      },
       "blocker": null
     },
     "T0.2": {
