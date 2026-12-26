@@ -61,6 +61,149 @@ pub(crate) fn truth_document_from_source(
     truth_canonical_document(source, with_timestamps, storage_kind)
 }
 
+/// 单个真值节点的投影结果（节点 JSON 与锚定对象列表）。
+pub(crate) struct TruthNodeProjection {
+    /// 节点 canonical JSON 条目（`nodes` 数组元素）。
+    pub(crate) node: Value,
+    /// 节点内 codebox 锚点 `(node_id, offset, JSON)`。
+    pub(crate) codeboxes: Vec<(i64, i64, Value)>,
+    /// 节点内表格锚点 `(node_id, offset, JSON)`。
+    pub(crate) grids: Vec<(i64, i64, Value)>,
+    /// 节点内图像 / 附件锚点 `(node_id, offset, JSON)`。
+    pub(crate) images: Vec<(i64, i64, Value)>,
+}
+
+/// 投影单个 `<node>` 真值元素为节点 JSON 与锚定对象。
+///
+/// `node_dir` 为多文件存储的节点目录（用于按 `sha256sum` 读外部 blob）；
+/// 单文件 XML 真值传 `None`，blob 一律取节点内联 base64 文本。
+pub(crate) fn truth_project_node(
+    element: &TruthNode,
+    node_id: i64,
+    with_timestamps: bool,
+    node_dir: Option<&Path>,
+) -> Result<TruthNodeProjection, String> {
+    let mut text = String::new();
+    let mut has_codebox = false;
+    let mut has_table = false;
+    let mut has_image = false;
+    let mut anchor_count = 0usize;
+    let mut text_chars = 0usize;
+    let mut codeboxes = Vec::new();
+    let mut grids = Vec::new();
+    let mut images = Vec::new();
+    for slot in element.elements() {
+        match slot.name.as_str() {
+            "rich_text" => {
+                let slot_text = slot.text_content();
+                if slot_text.is_empty() {
+                    continue;
+                }
+                text.push_str(&slot_text);
+                text_chars += slot_text.chars().count();
+            }
+            "codebox" => {
+                let offset = truth_offset(slot, text_chars, anchor_count);
+                anchor_count += 1;
+                has_codebox = true;
+                codeboxes.push((
+                    node_id,
+                    offset as i64,
+                    json!({
+                        "node_id": node_id,
+                        "offset": offset as i64,
+                        "justification": truth_justification(slot),
+                        "txt": slot.text_content(),
+                        "syntax": truth_codebox_syntax(slot),
+                        "width": truth_positive_dimension(slot.attr("frame_width"), DEFAULT_CODEBOX_WIDTH),
+                        "height": truth_positive_dimension(slot.attr("frame_height"), DEFAULT_CODEBOX_HEIGHT),
+                        "is_width_pix": truth_bool(slot, "width_in_pixels"),
+                        "do_highl_bra": truth_bool(slot, "highlight_brackets"),
+                        "do_show_linenum": truth_bool(slot, "show_line_numbers"),
+                    }),
+                ));
+            }
+            "table" => {
+                let offset = truth_offset(slot, text_chars, anchor_count);
+                anchor_count += 1;
+                has_table = true;
+                let col_max =
+                    truth_positive_dimension(slot.attr("col_max"), DEFAULT_TABLE_COL_WIDTH);
+                let col_min = match parse_i64_opt(slot.attr("col_min").unwrap_or("")) {
+                    Some(value) if value > 0 => i32::try_from(value).unwrap_or(col_max),
+                    _ => col_max,
+                };
+                grids.push((
+                    node_id,
+                    offset as i64,
+                    json!({
+                        "node_id": node_id,
+                        "offset": offset as i64,
+                        "justification": truth_justification(slot),
+                        "txt": slot.raw_xml.clone().unwrap_or_default(),
+                        "col_min": col_min,
+                        "col_max": col_max,
+                        "is_light": truth_bool(slot, "is_light"),
+                    }),
+                ));
+            }
+            "encoded_png" => {
+                let offset = truth_offset(slot, text_chars, anchor_count);
+                anchor_count += 1;
+                has_image = true;
+                images.push((
+                    node_id,
+                    offset as i64,
+                    truth_image_json(node_id, offset, slot, with_timestamps, node_dir)?,
+                ));
+            }
+            _ => {}
+        }
+    }
+    let is_ro = truth_is_ro(element);
+    let node = json!({
+        "node_id": node_id,
+        "name": element.attr("name").unwrap_or(""),
+        "txt": text,
+        "syntax": match element.attr("prog_lang") {
+            Some(value) if !value.is_empty() => value,
+            _ => RICH_TEXT_SYNTAX,
+        },
+        "tags": element.attr("tags").unwrap_or(""),
+        "is_ro": {
+            "raw": is_ro,
+            "custom_icon_id": (is_ro >> 1) & 0xFFFF_FFFF,
+            "is_readonly": truth_bool(element, "readonly"),
+        },
+        "is_richtxt": truth_is_richtxt_json(element),
+        "has_codebox": has_codebox,
+        "has_table": has_table,
+        "has_image": has_image,
+        "level": {
+            "raw": truth_level(element),
+            "exclude_child_from_search": truth_bool(element, "nosearch_ch"),
+            "exclude_me_from_search": truth_bool(element, "nosearch_me"),
+        },
+        "ts_creation": if with_timestamps {
+            json!(parse_gint64(element.attr("ts_creation").unwrap_or("")))
+        } else {
+            json!("<TS>")
+        },
+        "ts_lastsave": if with_timestamps {
+            json!(parse_gint64(element.attr("ts_lastsave").unwrap_or("")))
+        } else {
+            json!("<TS>")
+        },
+        "blocks": truth_blocks(element),
+    });
+    Ok(TruthNodeProjection {
+        node,
+        codeboxes,
+        grids,
+        images,
+    })
+}
+
 fn compare_reports(
     fixture: &str,
     storage_kind: &str,
@@ -85,35 +228,35 @@ fn compare_reports(
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone)]
-struct TruthNode {
-    name: String,
-    attrs: Vec<(String, String)>,
-    children: Vec<TruthChild>,
-    raw_xml: Option<String>,
+pub(crate) struct TruthNode {
+    pub(crate) name: String,
+    pub(crate) attrs: Vec<(String, String)>,
+    pub(crate) children: Vec<TruthChild>,
+    pub(crate) raw_xml: Option<String>,
 }
 
 #[derive(Debug, Clone)]
-enum TruthChild {
+pub(crate) enum TruthChild {
     Element(TruthNode),
     Text(String),
 }
 
 impl TruthNode {
-    fn attr(&self, name: &str) -> Option<&str> {
+    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
         self.attrs
             .iter()
             .find(|(key, _)| key == name)
             .map(|(_, value)| value.as_str())
     }
 
-    fn elements(&self) -> impl Iterator<Item = &TruthNode> {
+    pub(crate) fn elements(&self) -> impl Iterator<Item = &TruthNode> {
         self.children.iter().filter_map(|child| match child {
             TruthChild::Element(element) => Some(element),
             TruthChild::Text(_) => None,
         })
     }
 
-    fn text_content(&self) -> String {
+    pub(crate) fn text_content(&self) -> String {
         let mut out = String::new();
         for child in &self.children {
             if let TruthChild::Text(text) = child {
@@ -130,7 +273,7 @@ struct TruthFrame {
     node: TruthNode,
 }
 
-fn parse_truth_xml(source: &str) -> Result<TruthNode, String> {
+pub(crate) fn parse_truth_xml(source: &str) -> Result<TruthNode, String> {
     let mut reader = Reader::from_str(source);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<TruthFrame> = Vec::new();
@@ -305,120 +448,11 @@ fn truth_canonical_document(
             .filter(|child| child.name == "node")
             .collect::<Vec<_>>();
         if master_id == 0 {
-            let mut text = String::new();
-            let mut has_codebox = false;
-            let mut has_table = false;
-            let mut has_image = false;
-            let mut anchor_count = 0usize;
-            let mut text_chars = 0usize;
-            for slot in element.elements() {
-                match slot.name.as_str() {
-                    "rich_text" => {
-                        let slot_text = slot.text_content();
-                        if slot_text.is_empty() {
-                            continue;
-                        }
-                        text.push_str(&slot_text);
-                        text_chars += slot_text.chars().count();
-                    }
-                    "codebox" => {
-                        let offset = truth_offset(slot, text_chars, anchor_count);
-                        anchor_count += 1;
-                        has_codebox = true;
-                        codeboxes.push((
-                            node_id,
-                            offset as i64,
-                            json!({
-                                "node_id": node_id,
-                                "offset": offset as i64,
-                                "justification": truth_justification(slot),
-                                "txt": slot.text_content(),
-                                "syntax": truth_codebox_syntax(slot),
-                                "width": truth_positive_dimension(slot.attr("frame_width"), DEFAULT_CODEBOX_WIDTH),
-                                "height": truth_positive_dimension(slot.attr("frame_height"), DEFAULT_CODEBOX_HEIGHT),
-                                "is_width_pix": truth_bool(slot, "width_in_pixels"),
-                                "do_highl_bra": truth_bool(slot, "highlight_brackets"),
-                                "do_show_linenum": truth_bool(slot, "show_line_numbers"),
-                            }),
-                        ));
-                    }
-                    "table" => {
-                        let offset = truth_offset(slot, text_chars, anchor_count);
-                        anchor_count += 1;
-                        has_table = true;
-                        let col_max =
-                            truth_positive_dimension(slot.attr("col_max"), DEFAULT_TABLE_COL_WIDTH);
-                        let col_min = match parse_i64_opt(slot.attr("col_min").unwrap_or("")) {
-                            Some(value) if value > 0 => i32::try_from(value).unwrap_or(col_max),
-                            _ => col_max,
-                        };
-                        grids.push((
-                            node_id,
-                            offset as i64,
-                            json!({
-                                "node_id": node_id,
-                                "offset": offset as i64,
-                                "justification": truth_justification(slot),
-                                "txt": slot.raw_xml.clone().unwrap_or_default(),
-                                "col_min": col_min,
-                                "col_max": col_max,
-                                "is_light": truth_bool(slot, "is_light"),
-                            }),
-                        ));
-                    }
-                    "encoded_png" => {
-                        let offset = truth_offset(slot, text_chars, anchor_count);
-                        anchor_count += 1;
-                        has_image = true;
-                        images.push((
-                            node_id,
-                            offset as i64,
-                            truth_image_json(node_id, offset, slot, with_timestamps)?,
-                        ));
-                    }
-                    _ => {}
-                }
-            }
-            let is_ro = truth_is_ro(element);
-            let is_richtxt = truth_is_richtxt_json(element);
-            nodes.push((
-                node_id,
-                json!({
-                    "node_id": node_id,
-                    "name": element.attr("name").unwrap_or(""),
-                    "txt": text,
-                    "syntax": match element.attr("prog_lang") {
-                        Some(value) if !value.is_empty() => value,
-                        _ => RICH_TEXT_SYNTAX,
-                    },
-                    "tags": element.attr("tags").unwrap_or(""),
-                    "is_ro": {
-                        "raw": is_ro,
-                        "custom_icon_id": (is_ro >> 1) & 0xFFFF_FFFF,
-                        "is_readonly": truth_bool(element, "readonly"),
-                    },
-                    "is_richtxt": is_richtxt,
-                    "has_codebox": has_codebox,
-                    "has_table": has_table,
-                    "has_image": has_image,
-                    "level": {
-                        "raw": truth_level(element),
-                        "exclude_child_from_search": truth_bool(element, "nosearch_ch"),
-                        "exclude_me_from_search": truth_bool(element, "nosearch_me"),
-                    },
-                    "ts_creation": if with_timestamps {
-                        json!(parse_gint64(element.attr("ts_creation").unwrap_or("")))
-                    } else {
-                        json!("<TS>")
-                    },
-                    "ts_lastsave": if with_timestamps {
-                        json!(parse_gint64(element.attr("ts_lastsave").unwrap_or("")))
-                    } else {
-                        json!("<TS>")
-                    },
-                    "blocks": truth_blocks(element),
-                }),
-            ));
+            let projection = truth_project_node(element, node_id, with_timestamps, None)?;
+            nodes.push((node_id, projection.node));
+            codeboxes.extend(projection.codeboxes);
+            grids.extend(projection.grids);
+            images.extend(projection.images);
         }
 
         for (index, child) in child_nodes.iter().enumerate().rev() {
@@ -471,9 +505,18 @@ fn truth_image_json(
     offset: usize,
     element: &TruthNode,
     with_timestamps: bool,
+    node_dir: Option<&Path>,
 ) -> Result<Value, String> {
     let justification = truth_justification(element);
     let anchor = element.attr("anchor").unwrap_or("");
+    let external_blob = match element
+        .attr("sha256sum")
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        Some(hash) => Some(read_external_blob(node_dir, node_id, hash)?),
+        None => None,
+    };
     let (kind, state, filename, link, blob, time) = if !anchor.is_empty() {
         let collapsed = element.attr("state") == Some("coll");
         (
@@ -497,7 +540,10 @@ fn truth_image_json(
                 None,
             )
         } else if !raw_filename.is_empty() {
-            let decoded = decode_base64(&text)?;
+            let decoded = match external_blob {
+                Some(blob) => blob,
+                None => decode_base64(&text)?,
+            };
             let time = parse_i64_opt(element.attr("time").unwrap_or(""));
             (
                 "embfile",
@@ -508,7 +554,10 @@ fn truth_image_json(
                 time,
             )
         } else {
-            let decoded = decode_base64(&text)?;
+            let decoded = match external_blob {
+                Some(blob) => blob,
+                None => decode_base64(&text)?,
+            };
             let link = element.attr("link").unwrap_or("").to_owned();
             ("png", "none", String::new(), link, decoded, None)
         }
@@ -700,6 +749,43 @@ fn truth_finish_block(
     blocks.push(Block::new(justification.take(), std::mem::take(spans)));
 }
 
+/// 按 `sha256sum` 在多文件节点目录读取外部 blob（哈希同名或 `哈希.<ext>`）。
+fn read_external_blob(
+    node_dir: Option<&Path>,
+    node_id: i64,
+    hash: &str,
+) -> Result<Vec<u8>, String> {
+    let Some(dir) = node_dir else {
+        return Err(format!(
+            "external sha256 blob for node {node_id} without node directory"
+        ));
+    };
+    if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(format!("invalid sha256 '{hash}' for node {node_id}"));
+    }
+    let entries = std::fs::read_dir(dir).map_err(|err| format!("cannot read {dir:?}: {err}"))?;
+    for entry in entries {
+        let entry = entry.map_err(|err| err.to_string())?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_exact_or_ext = name == hash
+            || (name.len() > hash.len()
+                && name.starts_with(hash)
+                && name.as_bytes()[hash.len()] == b'.');
+        if !is_exact_or_ext {
+            continue;
+        }
+        let file_type = entry.file_type().map_err(|err| err.to_string())?;
+        if file_type.is_symlink() || !file_type.is_file() {
+            continue;
+        }
+        return std::fs::read(entry.path())
+            .map_err(|err| format!("cannot read blob {name}: {err}"));
+    }
+    Err(format!(
+        "missing blob sha256 {hash} for node {node_id} in {dir:?}"
+    ))
+}
+
 fn decode_base64(text: &str) -> Result<Vec<u8>, String> {
     let cleaned = text
         .chars()
@@ -717,7 +803,7 @@ fn parse_gint64(raw: &str) -> i64 {
     parse_i64_prefix_opt(raw, raw.contains("0x")).unwrap_or(0)
 }
 
-fn parse_i64_opt(raw: &str) -> Option<i64> {
+pub(crate) fn parse_i64_opt(raw: &str) -> Option<i64> {
     parse_i64_prefix_opt(raw, false)
 }
 

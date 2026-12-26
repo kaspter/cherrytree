@@ -449,10 +449,14 @@ fn cell_bytes(table: &RawTable, row: &[RawCell], column: &str) -> Vec<u8> {
     }
 }
 
-/// `master_id` 为 legacy 可选列：缺列 / NULL 一律归一化为 0（无 master）。
+/// `master_id` 为 legacy 可选列：缺列按旧 3 列 schema 归一化为 0；列存在时
+/// NULL 保留 JSON `null`，`0`→`0`，`>0`→整数原值（canonical §2.7/§4.5）。
 fn truth_master_id(table: &RawTable, row: &[RawCell]) -> Value {
+    if table.column_index("master_id").is_none() {
+        return json!(0);
+    }
     match table.cell(row, "master_id") {
-        None | Some(RawCell::Null) => json!(0),
+        None | Some(RawCell::Null) => Value::Null,
         Some(RawCell::Integer(value)) => json!(value),
         Some(RawCell::Real(value)) => {
             serde_json::Number::from_f64(*value).map_or(Value::Null, Value::Number)
@@ -518,6 +522,58 @@ fn diff_and_report(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn children_master_id_null_is_preserved() {
+        let path = crate::resolve_fixture("test_документ.ctb");
+        let tables = read_truth_tables(&path).expect("truth tables");
+        let doc = project_ctb_raw(&tables, "ctb", false).expect("project");
+        let children = doc["children"].as_array().expect("children");
+        let by_node: HashMap<i64, &Value> = children
+            .iter()
+            .map(|child| (child["node_id"].as_i64().unwrap(), child))
+            .collect();
+        // §2.7/§4.5：SQLite NULL 保留 JSON `null`，与 `0` 不等价。
+        for node in [1, 2, 4, 3, 6, 7, 8, 9] {
+            assert_eq!(
+                by_node[&node]["master_id"],
+                Value::Null,
+                "node {node} master_id must be null"
+            );
+        }
+        assert_eq!(by_node[&5]["master_id"], json!(0));
+        assert_eq!(by_node[&10]["master_id"], json!(5));
+
+        let legacy = project_ctb_raw(
+            &read_truth_tables(&crate::resolve_fixture("mimetype_ctb.ctb")).expect("truth"),
+            "ctb",
+            false,
+        )
+        .expect("project");
+        for child in legacy["children"].as_array().expect("children") {
+            assert_eq!(child["master_id"], json!(0));
+        }
+    }
+
+    #[test]
+    fn ctb_truth_field_tamper_is_detected() {
+        let path = crate::resolve_fixture("test_документ.ctb");
+        let loaded = load_ctb(&path).expect("fixture loads");
+        let truth_tables = read_truth_tables(&path).expect("truth tables");
+        let mut truth_doc = project_ctb_raw(&truth_tables, "ctb", false).expect("truth");
+        let loaded_doc = project_ctb_raw(&loaded.raw, "ctb", false).expect("loaded");
+        truth_doc["nodes"][0]["name"] = json!("TAMPERED");
+        let mut differences = Vec::new();
+        crate::compare::diff_values("", &truth_doc, &loaded_doc, &mut differences);
+        assert!(!differences.is_empty());
+        assert!(
+            differences
+                .iter()
+                .any(|diff| diff.pointer.ends_with("/name")),
+            "expected a name difference, got {differences:?}"
+        );
+    }
 
     #[test]
     fn table_is_light_recognizes_both_quotes() {

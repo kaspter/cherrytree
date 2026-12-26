@@ -92,23 +92,17 @@ pub struct SummaryReport {
 /// 发现 fixtures 目录下全部存储 fixture。
 ///
 /// 文件按扩展名 `ctb|ctd|ctx|ctz` 识别；目录型多文件以根目录存在
-/// `subnodes.lst` 识别。`include_multifile` 为 `false` 时跳过目录 fixture
-/// （T1.6 尚未合并前的阶段一）。导入素材目录（`KeepNote`/`ZimWiki` 等）
+/// `subnodes.lst` 识别。导入素材目录（`KeepNote`/`ZimWiki` 等）
 /// 不含 `subnodes.lst`，自然被排除。
-pub fn discover_fixtures(include_multifile: bool) -> io::Result<Vec<FixtureEntry>> {
+pub fn discover_fixtures() -> io::Result<Vec<FixtureEntry>> {
     let root = crate::fixtures_dir();
     let mut out = Vec::new();
-    collect_fixtures(&root, &root, &mut out, include_multifile)?;
+    collect_fixtures(&root, &root, &mut out)?;
     out.sort_by(|a, b| a.rel.cmp(&b.rel));
     Ok(out)
 }
 
-fn collect_fixtures(
-    root: &Path,
-    dir: &Path,
-    out: &mut Vec<FixtureEntry>,
-    include_multifile: bool,
-) -> io::Result<()> {
+fn collect_fixtures(root: &Path, dir: &Path, out: &mut Vec<FixtureEntry>) -> io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let file_type = entry.file_type()?;
@@ -119,7 +113,7 @@ fn collect_fixtures(
             continue;
         }
         if file_type.is_dir() {
-            if include_multifile && path.join("subnodes.lst").is_file() {
+            if path.join("subnodes.lst").is_file() {
                 let rel = rel_path(root, &path)?;
                 out.push(FixtureEntry {
                     rel,
@@ -127,7 +121,7 @@ fn collect_fixtures(
                     kind: FixtureKind::Multifile,
                 });
             } else {
-                collect_fixtures(root, &path, out, include_multifile)?;
+                collect_fixtures(root, &path, out)?;
             }
         } else if let Some(kind) = FixtureKind::from_path(&path) {
             let rel = rel_path(root, &path)?;

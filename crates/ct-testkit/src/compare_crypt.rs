@@ -3,8 +3,9 @@
 //! 加载侧：`load_encrypted(path, "7zr")`；内层为 `.ctb` 时另把解密字节落到临时
 //! 暂存文件再走 `load_ctb`，使投影口径与 ctb raw projector 完全一致。
 //!
-//! 真值侧：优先用同名明文对应物（`.ctb` / `.ctd`）的独立 SQLite / XML truth；
-//! 无明文对应物（`7zr.ctz`）时用 `extract_encrypted` 解密字节的独立 XML truth。
+//! 真值侧：`.ctx` 取 `extract_encrypted(path, "7zr").bytes` 解密内层字节的独立
+//! SQLite truth（只解密、不加载模型）；`.ctz` 取同名明文对应物 `.ctd` 的独立
+//! XML truth，无明文对应物（`7zr.ctz`）时用解密字节的独立 XML truth。
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -39,23 +40,25 @@ pub(crate) fn compare_crypt_fixture(
 }
 
 fn compare_ctx(fixture: &str, path: &Path, with_timestamps: bool) -> Result<CompareReport, String> {
-    // 先经加密容器读取器校验容器可解密；投影再用解密字节 + ctb 读取器，保持口径一致。
+    // load_encrypted 校验容器可解密（保留加载侧校验路径）；真值与加载模型都来自
+    // 解密内层字节，避免明文 `.ctb` 的 NULL/0 编码差异进入 canonical 真值。
     let _container = load_encrypted(path, TEST_PASSWORD)
         .map_err(|err| format!("cannot load encrypted ctx {fixture}: {err}"))?;
     let bytes = extract_encrypted(path, TEST_PASSWORD)
         .map_err(|err| format!("cannot extract inner bytes for {fixture}: {err}"))?;
     let scratch = scratch_bytes(&bytes.bytes, "ctb")?;
-    let scratch_guard = ScratchGuard(scratch.clone());
+    let _guard = ScratchGuard(scratch.clone());
+
+    // 真值：对内层解密字节做独立 SQLite 查询（只解密、不加载模型）。
+    let truth_tables = read_truth_tables(&scratch)
+        .map_err(|err| format!("cannot read inner ctb truth for {fixture}: {err}"))?;
+    let truth_doc = project_ctb_raw(&truth_tables, "ctx", with_timestamps)?;
+
+    // 加载侧：ct-storage 读取器打开内层字节，投影口径与真值一致。
     let loaded =
         load_ctb(&scratch).map_err(|err| format!("cannot load inner ctb for {fixture}: {err}"))?;
     let loaded_doc = project_ctb_raw(&loaded.raw, "ctx", with_timestamps)?;
 
-    let truth_path = counterpart_path(fixture, ".ctb");
-    let truth_tables = read_truth_tables(&truth_path)
-        .map_err(|err| format!("cannot read ctb truth for {fixture}: {err}"))?;
-    let truth_doc = project_ctb_raw(&truth_tables, "ctx", with_timestamps)?;
-
-    let _ = scratch_guard;
     diff_report(fixture, "ctx", &truth_doc, &loaded_doc)
 }
 

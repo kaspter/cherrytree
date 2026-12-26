@@ -58,11 +58,8 @@ pub fn compare_fixture(fixture: &str, with_timestamps: bool) -> Result<CompareRe
 }
 
 /// 全量比对发现的全部 fixture；任一加载错误记为非 exact 报告。
-pub fn compare_all(
-    with_timestamps: bool,
-    include_multifile: bool,
-) -> Result<SummaryReport, String> {
-    let entries = crate::unify::discover_fixtures(include_multifile)
+pub fn compare_all(with_timestamps: bool) -> Result<SummaryReport, String> {
+    let entries = crate::unify::discover_fixtures()
         .map_err(|err| format!("cannot discover fixtures: {err}"))?;
     let mut fixtures = Vec::with_capacity(entries.len());
     let mut difference_count = 0usize;
