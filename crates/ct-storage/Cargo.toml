@@ -11,3 +11,6 @@ publish = false
 workspace = true
 
 [dependencies]
+ct-core = { path = "../ct-core" }
+rusqlite = { workspace = true }
+thiserror = { workspace = true }
