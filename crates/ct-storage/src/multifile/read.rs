@@ -210,6 +210,7 @@ pub fn load_multifile(path: impl AsRef<Path>) -> Result<MultifileLoadResult, Mul
 
     let mut document = Document::with_storage_kind(StorageKind::MultiFile);
     let mut pending_shared: Vec<NodeId> = Vec::new();
+    let mut seen: HashSet<i64> = HashSet::new();
 
     for id in root_ids {
         load_node(
@@ -219,6 +220,7 @@ pub fn load_multifile(path: impl AsRef<Path>) -> Result<MultifileLoadResult, Mul
             NodeId::ROOT,
             &mut document,
             &mut pending_shared,
+            &mut seen,
         )?;
     }
 
@@ -237,12 +239,25 @@ fn load_node(
     parent: NodeId,
     document: &mut Document,
     pending_shared: &mut Vec<NodeId>,
+    seen: &mut HashSet<i64>,
 ) -> Result<(), MultifileError> {
     let node_dir = parent_dir.join(id.to_string());
     let dir_meta = fs::symlink_metadata(&node_dir).map_err(|source| MultifileError::Io {
         path: node_dir.clone(),
         source,
     })?;
+    let canon_node = fs::canonicalize(&node_dir).map_err(|source| MultifileError::Io {
+        path: node_dir.clone(),
+        source,
+    })?;
+    // 先做目录逃逸校验：解析后落到根目录之外（含指向外部的符号链接）判越界；
+    // 根目录内的符号链接随后单独判为不支持的链接节点目录。
+    if !canon_node.starts_with(canon_root) {
+        return Err(MultifileError::UnsafeNodeDir {
+            path: node_dir.clone(),
+            reason: "node directory resolves outside the multifile root".to_owned(),
+        });
+    }
     if dir_meta.file_type().is_symlink() {
         return Err(MultifileError::SymlinkNodeDir {
             path: node_dir.clone(),
@@ -251,16 +266,6 @@ fn load_node(
     if !dir_meta.is_dir() {
         return Err(MultifileError::NotADirectory {
             path: node_dir.clone(),
-        });
-    }
-    let canon_node = fs::canonicalize(&node_dir).map_err(|source| MultifileError::Io {
-        path: node_dir.clone(),
-        source,
-    })?;
-    if !canon_node.starts_with(canon_root) {
-        return Err(MultifileError::UnsafeNodeDir {
-            path: node_dir.clone(),
-            reason: "node directory resolves outside the multifile root".to_owned(),
         });
     }
 
@@ -288,17 +293,25 @@ fn load_node(
         .filter(|m| *m > 0);
 
     let entry_id = NodeId::new(id);
+    // XML 中声明的 unique_id（非共享节点以投影结果为准），用于跨目录重复 id 检出。
+    let xml_id: Option<i64>;
     let entry = match master_id {
         // 共享非主节点：自身 data/content 在全树加载后由 master 克隆，
         // 这里先放空条目，不能交给 ctd 解析器做 eager 的 missing-master 校验。
-        Some(master) => NodeEntry {
-            data: NodeData::default(),
-            content: NodeContent::default(),
-            shared_master_id: Some(NodeId::new(master)),
-        },
+        Some(master) => {
+            xml_id = attr_value(opening_attrs, "unique_id")
+                .and_then(|v| parse_i64_opt(v.trim()))
+                .filter(|v| *v > 0);
+            NodeEntry {
+                data: NodeData::default(),
+                content: NodeContent::default(),
+                shared_master_id: Some(NodeId::new(master)),
+            }
+        }
         None => {
             let parsed = parse_node_xml(id, &xml_text, &node_xml_path)?;
-            let (_parsed_id, mut entry) = take_single_entry(&parsed.document, id, &node_xml_path)?;
+            let (parsed_id, mut entry) = take_single_entry(&parsed.document, id, &node_xml_path)?;
+            xml_id = Some(parsed_id.raw());
             let raw_node = parsed
                 .raw
                 .root
@@ -313,6 +326,24 @@ fn load_node(
             entry
         }
     };
+
+    // 跨目录重复 id 检出：目录索引 id 与 XML unique_id 任一已在树中出现即报错，
+    // 不只依赖单个 subnodes.lst 内的去重；二者相等是同一节点，不算重复。
+    if !seen.insert(id) {
+        return Err(MultifileError::DuplicateNodeId {
+            id,
+            path: node_xml_path.clone(),
+        });
+    }
+    if let Some(xml_id) = xml_id
+        && xml_id != id
+        && !seen.insert(xml_id)
+    {
+        return Err(MultifileError::DuplicateNodeId {
+            id: xml_id,
+            path: node_xml_path.clone(),
+        });
+    }
 
     document.tree.append_child(parent, entry_id, entry)?;
 
@@ -335,6 +366,7 @@ fn load_node(
                 entry_id,
                 document,
                 pending_shared,
+                seen,
             )?;
         }
     }
@@ -349,15 +381,33 @@ fn parse_node_xml(
 ) -> Result<crate::ctd::CtdLoadResult, MultifileError> {
     match parse_ctd_str(xml_text) {
         Ok(loaded) => Ok(loaded),
-        Err(first_error) => match parse_header_only(xml_text) {
+        // 只有 XML 语法/解析层失败（畸形标签、非法字符引用、非 cherrytree 根等）才做
+        // header-only 兜底；语义投影错误（非法 base64、锚点越界、节点 id 非法等）属于
+        // 真实数据错误，必须直接上抛，不能被 PARSING ERROR 兜底掩盖。
+        Err(first) if is_xml_parse_failure(&first) => match parse_header_only(xml_text) {
             Ok(recovered) => Ok(recovered),
             Err(_) => Err(MultifileError::NodeXmlParse {
                 node_id: id,
                 path: node_xml_path.to_path_buf(),
-                source: first_error,
+                source: first,
             }),
         },
+        Err(source) => Err(MultifileError::NodeXmlParse {
+            node_id: id,
+            path: node_xml_path.to_path_buf(),
+            source,
+        }),
     }
+}
+
+/// Whether a `CtdError` originates from the raw XML parsing stage and is
+/// eligible for the header-only recovery. Projection/semantic errors are
+/// excluded so they surface to the caller unchanged.
+fn is_xml_parse_failure(err: &CtdError) -> bool {
+    matches!(
+        err,
+        CtdError::Xml(_) | CtdError::InvalidRoot { .. } | CtdError::InvalidUtf8(_)
+    )
 }
 
 /// Extract the sole `<node>` entry from a parsed one-node document.
@@ -672,7 +722,10 @@ fn resolve_shared(document: &mut Document, pending: &[NodeId]) -> Result<(), Mul
             let slot = document
                 .tree
                 .get_mut(shared_id)
-                .expect("shared id was present in the tree");
+                .ok_or(MultifileError::MissingMaster {
+                    node_id: shared_id.raw(),
+                    master_id: shared_id.raw(),
+                })?;
             *slot = NodeEntry {
                 data: base.data.clone(),
                 content: base.content.clone(),
@@ -804,38 +857,40 @@ fn unquote(value: &str) -> String {
     }
 }
 
+/// Strict signed decimal integer parse: the whole token (after trimming)
+/// must be an optional sign followed by digits; trailing non-digits and
+/// out-of-range values are rejected as `None` instead of being silently
+/// clamped or partially consumed.
 fn parse_i64_opt(raw: &str) -> Option<i64> {
-    let trimmed = raw.trim_start_matches(|ch: char| ch.is_ascii_whitespace());
+    let trimmed = raw.trim();
     let (negative, digits) = match trimmed.as_bytes().first() {
         Some(b'-') => (true, &trimmed[1..]),
         Some(b'+') => (false, &trimmed[1..]),
         _ => (false, trimmed),
     };
-    let mut found = false;
-    let mut magnitude: u128 = 0;
-    for ch in digits.chars() {
-        let Some(digit) = ch.to_digit(10) else {
-            break;
-        };
-        found = true;
-        magnitude = magnitude
-            .saturating_mul(10)
-            .saturating_add(u128::from(digit));
-    }
-    if !found {
+    if digits.is_empty() {
         return None;
     }
-    let max_positive = i64::MAX as u128;
-    let max_negative = (i64::MAX as u128) + 1;
+    let mut magnitude: u128 = 0;
+    for ch in digits.chars() {
+        let digit = ch.to_digit(10)?;
+        magnitude = magnitude.checked_mul(10)?.checked_add(u128::from(digit))?;
+    }
     Some(if negative {
-        if magnitude >= max_negative {
+        let min_magnitude = (i64::MAX as u128) + 1;
+        if magnitude > min_magnitude {
+            return None;
+        }
+        // 2^63 对应 i64::MIN，不能再取负（会溢出）。
+        if magnitude == min_magnitude {
             i64::MIN
         } else {
             -(magnitude as i64)
         }
-    } else if magnitude > max_positive {
-        i64::MAX
     } else {
+        if magnitude > i64::MAX as u128 {
+            return None;
+        }
         magnitude as i64
     })
 }
@@ -1015,19 +1070,34 @@ mod tests {
     #[test]
     fn multifile_read_rejects_symlink_node_directory() {
         let dir = tempfile::tempdir().unwrap();
-        let real = tempfile::tempdir().unwrap();
-        fs::write(
-            real.path().join(NODE_XML),
-            node_xml(1, 0, "n", "<rich_text>hi</rich_text>"),
-        )
-        .unwrap();
+        // 根目录内的真实节点目录，作为根内符号链接的目标。
+        write_node(
+            dir.path(),
+            2,
+            &node_xml(2, 0, "real", "<rich_text>hi</rich_text>"),
+        );
         write_subnodes(dir.path(), "1");
-        std::os::unix::fs::symlink(real.path(), dir.path().join("1")).unwrap();
+        std::os::unix::fs::symlink(dir.path().join("2"), dir.path().join("1")).unwrap();
         let err = load_multifile(dir.path()).unwrap_err();
         assert!(
             matches!(err, MultifileError::SymlinkNodeDir { .. }),
             "{err}"
         );
+    }
+
+    #[test]
+    fn multifile_read_rejects_escaping_node_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(
+            outside.path().join(NODE_XML),
+            node_xml(1, 0, "n", "<rich_text>hi</rich_text>"),
+        )
+        .unwrap();
+        write_subnodes(dir.path(), "1");
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("1")).unwrap();
+        let err = load_multifile(dir.path()).unwrap_err();
+        assert!(matches!(err, MultifileError::UnsafeNodeDir { .. }), "{err}");
     }
 
     #[test]
@@ -1117,6 +1187,122 @@ mod tests {
         write_node(dir.path(), 2, &node_xml(2, 1, "b", ""));
         let err = load_multifile(dir.path()).unwrap_err();
         assert!(matches!(err, MultifileError::SharedMasterCycle(_)), "{err}");
+    }
+
+    #[test]
+    fn multifile_read_rejects_non_regular_blob_candidate() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "1");
+        let hash = "d".repeat(64);
+        let body = format!("<encoded_png sha256sum=\"{}\"/>", hash);
+        let node_dir = write_node(dir.path(), 1, &node_xml(1, 0, "n", &body));
+        // 与哈希同名的目录（非普通文件）作为 blob 候选，应被安全校验拒绝。
+        fs::create_dir(node_dir.join(&hash)).unwrap();
+        let err = load_multifile(dir.path()).unwrap_err();
+        assert!(matches!(err, MultifileError::UnsafeBlob { .. }), "{err}");
+    }
+
+    #[test]
+    fn multifile_read_propagates_invalid_base64_without_fallback() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "1");
+        // 合法 XML 结构，但内联 base64 是垃圾内容：属于语义投影错误，
+        // 必须直接上抛 InvalidBase64，不能被 header-only PARSING ERROR 兜底掩盖。
+        let body = "<encoded_png char_offset=\"0\">!!!not-base64!!!</encoded_png>";
+        write_node(dir.path(), 1, &node_xml(1, 0, "n", body));
+        let err = load_multifile(dir.path()).unwrap_err();
+        match err {
+            MultifileError::NodeXmlParse {
+                source: CtdError::InvalidBase64 { .. },
+                ..
+            } => {}
+            other => panic!("expected InvalidBase64 wrapped in NodeXmlParse, got {other}"),
+        }
+    }
+
+    #[test]
+    fn multifile_read_propagates_anchor_offset_overflow_without_fallback() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "1");
+        // 合法 XML，但锚点 offset 超出纯文本长度：语义错误直接上抛。
+        let body = "<encoded_png char_offset=\"9999\"/>";
+        write_node(dir.path(), 1, &node_xml(1, 0, "n", body));
+        let err = load_multifile(dir.path()).unwrap_err();
+        match err {
+            MultifileError::NodeXmlParse {
+                source: CtdError::InvalidAnchorOffset { .. },
+                ..
+            } => {}
+            other => panic!("expected InvalidAnchorOffset wrapped in NodeXmlParse, got {other}"),
+        }
+    }
+
+    #[test]
+    fn parse_i64_opt_is_strict_decimal() {
+        assert_eq!(parse_i64_opt("5"), Some(5));
+        assert_eq!(parse_i64_opt("+5"), Some(5));
+        assert_eq!(parse_i64_opt(" 7 "), Some(7));
+        assert_eq!(parse_i64_opt("-3"), Some(-3));
+        assert_eq!(parse_i64_opt(&i64::MAX.to_string()), Some(i64::MAX));
+        assert_eq!(parse_i64_opt(&i64::MIN.to_string()), Some(i64::MIN));
+        // 尾随非数字、小数、空串、纯符号、超范围均拒绝，不做截断或 clamp。
+        assert_eq!(parse_i64_opt("12a"), None);
+        assert_eq!(parse_i64_opt("12.0"), None);
+        assert_eq!(parse_i64_opt(""), None);
+        assert_eq!(parse_i64_opt("-"), None);
+        assert_eq!(parse_i64_opt("12 3"), None);
+        assert_eq!(parse_i64_opt("99999999999999999999999999"), None);
+        assert_eq!(parse_i64_opt("-99999999999999999999999999"), None);
+    }
+
+    #[test]
+    fn multifile_read_rejects_token_with_trailing_digits() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "12a");
+        let err = load_multifile(dir.path()).unwrap_err();
+        assert!(
+            matches!(err, MultifileError::InvalidCsvToken { .. }),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn multifile_read_rejects_out_of_range_token() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "99999999999999999999999999");
+        let err = load_multifile(dir.path()).unwrap_err();
+        assert!(
+            matches!(err, MultifileError::InvalidCsvToken { .. }),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn multifile_read_rejects_cross_directory_duplicate_id() {
+        let dir = tempfile::tempdir().unwrap();
+        write_subnodes(dir.path(), "1,2");
+        write_node(
+            dir.path(),
+            1,
+            &node_xml(1, 0, "a", "<rich_text>a</rich_text>"),
+        );
+        write_node(
+            dir.path(),
+            2,
+            &node_xml(2, 0, "b", "<rich_text>b</rich_text>"),
+        );
+        // 节点 2 的子索引再次引用 id 1，构成跨目录重复。
+        fs::write(dir.path().join("2").join(SUBNODES_LST), "1").unwrap();
+        write_node(
+            &dir.path().join("2"),
+            1,
+            &node_xml(1, 0, "c", "<rich_text>c</rich_text>"),
+        );
+        let err = load_multifile(dir.path()).unwrap_err();
+        assert!(
+            matches!(err, MultifileError::DuplicateNodeId { id: 1, .. }),
+            "{err}"
+        );
     }
 
     #[test]
