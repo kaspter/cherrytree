@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26T23:35:00+08:00",
+  "updated_at": "2026-12-27T00:08:51+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -128,15 +128,19 @@
     },
     "T1.3": {
       "milestone": "M1",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T1.3",
       "au_planned": 2,
-      "au_spent": 1,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T1.3.md",
       "report": "docs/rust/reports/T1.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-storage ctd_read --offline --locked && cargo test -p ct-testkit --offline --locked && cargo run -q -p ct-testkit --offline --locked -- compare --fixture test_документ.ctd && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T1.3.md"
+      },
       "blocker": null
     },
     "T1.4": {
