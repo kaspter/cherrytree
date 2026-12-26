@@ -121,3 +121,12 @@ test result: ok. 125 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ## 8. 独立 C 复核结论（A0 回填）
 
 - C 审查报告 `/tmp/ct-t25-c-review.md`：**PASS with minors**，无 BLOCKER/MAJOR；M1–M5 与 O1–O10 登记如上。本批次已在隔离工作树按 M1–M5 收口并复跑全部验收（33/125/10 exact 0 diff/`check.sh` 全绿）。
+
+## 9. 独立 C 终轮复核（R2，A0 回填）
+
+- **最终结论：PASS，可合并入 reimpl，无 BLOCKER/MAJOR/未关闭 MINOR**（reviewed `61a002b8..42000c95`，隔离 worktree `/tmp/ct-av-t25-r2`，报告 `/tmp/ct-t25-c-review-r2.md`；R1 `/tmp/ct-t25-c-review.md`）。
+- 独立复跑（exit 0）：`cargo test -p ct-storage backup` **33 passed**；`ct-storage` **125 passed**（基线 92 + 33 无回归）；`compare` 10 exact/0 diff；`check.sh` 依赖守卫/unsafe/fmt/clippy `-D warnings`/workspace 测试全绿。
+- M1–M5 全部关闭（静态核对 + 独立探针）：M1 `copy_recursive` 先 `reject_symlink` 再 `symlink_metadata`，symlink→文件/目录/悬空拒绝且不穿透、无残留；M2 槽位与目标 basename 严格绑定，异名/前缀碰撞槽位 `InvalidBackup`；M3 `MAX_KEEP=255` 四入口碰盘前校验、`keep=0` 合法不碰盘、256 拒绝不落盘；M4 文件 tempfile 复制→sync→原子 `persist`→成功后删源、目录临时目录复制→aside 交换回滚→成功后删源，只读目录轮转失败源/旧槽完好无残留；M5 `validate_is_existing_dir` 区分 parent/backup directory 文案正确。
+- **规格 v1.1 变更 A0 正式接受**：`MAX_KEEP=255` 公开常量、四入口上界校验、恢复 basename 严格绑定均为 R1 MINOR 收口所需澄清；函数签名/字段/错误变体零变更、向后兼容。备注：超界复用 `InvalidPath` 且 `path` 字段为空、由 reason 承载，属规格 §3.3 授权。
+- 剩余仅 OBS（不阻断）：O1 aside 掉电残余（POSIX 限制，T4.x 评估）、O2 不重解析（D4）、O4 净化子目录碰撞（上游继承）、O5 非 UTF-8 文件名缺口、O6 目录 size=条目数、O7 mtime 不保留、O8 并发/TOCTOU 调用方串行化、O10 `keep()` 忽略良性；O3/O9 已关闭。R2 新观察：N1 超界 `InvalidPath` 空 path 字段、N2 异名目标集成层同名落盘后 rename、N3 替换成功但源删除失败留重复副本（不丢数据）。
+- 合并记录：`f2f243a0 merge: T2.5 backup and restore primitives`（reimpl；`lib.rs` 与 T2.6 `pub mod config;` 同位置冲突已同时保留 `backup`/`config`）；合并后集成复跑 `ct-storage` **158 passed**、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。
