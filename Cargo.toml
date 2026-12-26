@@ -38,9 +38,10 @@ serde_json = "=1.0.157"
 sha2 = "=0.11.3"
 
 [workspace.metadata.ct-dependency-baseline]
-gpui = "=0.3.0"
-gpui-kit = "=1.1.0"
-gpui-rich = "=0.1.0-pre.3"
+# T0.3 spike: gpui-rich 0.1.0-pre.3 requires gpui-kit ^0.10.0 (which pins gpui-pre 0.3.12);
+# gpui-kit 1.1.0 and a direct gpui 0.3.0 do not resolve with it. See docs/rust/spikes/gpui-linux.md.
+gpui-kit = "=0.10.0 (default-features = false)"
+gpui-rich = "=0.1.0-pre.3 (default-features = false, features = [gpui])"
 rusqlite = "=0.44.0 (features: bundled)"
 quick-xml = "=0.43.0"
 sevenz-rust = "=0.6.1"
