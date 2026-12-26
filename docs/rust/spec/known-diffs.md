@@ -1,7 +1,7 @@
 # 已知差异（known-diffs.md）
 
 > 规则（计划 §12）：每一处与原版的已知差异都要登记，含证据等级、影响、处置结论（接受 / 修复 / 转后续版本）。每次 Gate 必须复核本文件。
-> 复核日期：2026-12-27（M1 Gate 前复核，覆盖 T1.1–T1.7）；复核人：A0；AH 已确认放行 M1 Gate。
+> 复核日期：2026-12-27（M1 Gate 前复核覆盖 T1.1–T1.7，AH 已确认放行 M1；**M2 Gate 前复核覆盖 T2.1–T2.6 + fix-ctb-norm**，见 §3；M2 Gate 待 AH 确认）。复核人：A0。
 
 ## 证据等级
 
@@ -13,12 +13,12 @@
 
 | 编号 | 任务 | 差异摘要 | 证据等级 | 影响 | 处置 |
 | --- | --- | --- | --- | --- | --- |
-| KD-01 | T1.3 / T1.4 | `.ctd` 单文件 XML 重复 `unique_id`：上游 `7fb5f99b` 自动重新分配 id；Rust 只读加载报 `DuplicateNodeId`，不修改输入 | `[S]` | 含重复 id 的损坏 `.ctd` 无法打开；不静默改号 | 接受（读侧只读安全口径）；T2.2 写侧必须按上游写路径规则处理重复 id（`ctd-schema.md` §0/§6） |
-| KD-02 | T1.3 / T1.4 | 空 `<table>`：上游 `6fd65746` XML 解析阶段拒绝；Rust 保留 `Table.text` 原文，不在读入时拒绝 | `[S]` | 空表可读入并在模型中保留原文；结构校验后移 | 接受（读侧）；T2.2 写出时按上游规则校验/处理（`ctd-schema.md` §0 差异 2） |
+| KD-01 | T1.3 / T1.4 | `.ctd` 单文件 XML 重复 `unique_id`：上游 `7fb5f99b` 自动重新分配 id；Rust 只读加载报 `DuplicateNodeId`，不修改输入 | `[S]` | 含重复 id 的损坏 `.ctd` 无法打开；不静默改号 | 接受（读侧只读安全口径）；T2.2 写侧已确认拒绝重复 id，不静默改号（`ctd-schema.md` §0/§6） |
+| KD-02 | T1.3 / T1.4 | 空 `<table>`：上游 `6fd65746` XML 解析阶段拒绝；Rust 保留 `Table.text` 原文，不在读入时拒绝 | `[S]` | 空表可读入并在模型中保留原文；结构校验后移 | 接受（读侧）；T2.2 写出时已确认拒绝空表，不静默补行（`ctd-schema.md` §0 差异 2） |
 | KD-03 | T1.3 / T1.6 | 非 UTF-8 与坏 XML 恢复：上游 `convert_if_not_utf8` 转码并对坏字符/坏 XML sanitize 后重试；Rust 单 `.ctd` 仅接受 UTF-8，非法 UTF-8 报 `InvalidUtf8`、XML 语法错误报 `Xml`，不自动修复 | `[S]` | 非 UTF-8 或 XML 语法损坏的 `.ctd` 会失败；UTF-8 BOM 支持 | 接受（只读边界，见 `ctd-schema.md` §0 差异 3）；多文件目录行为见 KD-15；后续若做编码恢复另立任务 |
 | KD-04 | T1.3 / T1.6 | `ImageEmbFile.file_name`（及多文件 `filename`）读取期保留 XML `filename` 原文，不调用上游 `sanitize_filename` | `[S]` | 恶意/异常文件名不会在读模型时消毒，存在路径穿越风险 | 接受（模型保真）；提取/导出/UI 落盘层（T3.x/T5.x）必须调用与上游 `sanitize_filename` 等价的 basename 消毒，禁止直接拼路径（`ctb-schema.md` §6、`multifile-schema.md` §5） |
-| KD-05 | T1.3 / T1.4 | `underline="double"`：`ct-core` `SpanStyle.underline` 为 `bool`，仅承载 single；上游 XML 可写 `single`/`double` | `[S]` | 往返（T2.2/T2.4）会丢失 double underline 区分 | 接受当前 core v1.0 冻结；转后续（T2.2/T2.4 前由 AH/A0 决策是否扩展 `ct-core`；当前仅记录，不擅自改核心契约） |
-| KD-06 | T1.4 | `invisible="h1".."h6"` 折叠标题层级：`ct-core` `SpanStyle.invisible` 为 `bool`，仅保留真假；上游该属性同时承载折叠标题层级 | `[S]` | 读入与往返会丢失 `h1..h6` 层级，仅保留“是否 invisible” | 接受当前 core v1.0 冻结；转后续（T2.2/T2.4 往返覆盖与 T5.x 折叠标题编辑前评估扩展 core；`richtext-markup.md` §9.1） |
+| KD-05 | T1.3 / T1.4 | `underline="double"`：`ct-core` `SpanStyle.underline` 为 `bool`，仅承载 single；上游 XML 可写 `single`/`double` | `[S]` | 往返（T2.2/T2.4）会丢失 double underline 区分 | 接受当前 core v1.0 冻结；转后续（T2.2/T2.4 已按豁免处理：写侧 `single`、生成器不产 double 语义；扩展 `ct-core` 另立任务） |
+| KD-06 | T1.4 | `invisible="h1".."h6"` 折叠标题层级：`ct-core` `SpanStyle.invisible` 为 `bool`，仅保留真假；上游该属性同时承载折叠标题层级 | `[S]` | 读入与往返会丢失 `h1..h6` 层级，仅保留“是否 invisible” | 接受当前 core v1.0 冻结；转后续（T2.2/T2.4 已按豁免处理：生成器不产层级值；T5.x 折叠标题编辑前评估扩展 core；`richtext-markup.md` §9.1） |
 | KD-07 | T1.4 | `strikethrough` 解析：上游 GUI 侧仅精确 `"true"` 识别为 strike；Rust 规格额外接受大小写不敏感 `"1"`（及 `"true"`） | `[S]` | 对 `strikethrough="1"` 的输入会识别为真；当前 fixtures 未触发 | 接受（兼容上游 API 风格 `is_str_true`；写侧建议统一输出 `true`，T2.2 验证） |
 | KD-08 | T1.4 / T2.2（预留） | 富文本属性落盘顺序：上游 `CtCurrAttributesMap` 为 `unordered_map`，顺序由哈希迭代决定；本规格渲染固定按 `TAG_PROPERTIES` 顺序 | `[S]` | 序列化字符串属性顺序可能与原版不同，语义 IR 等价；解析侧顺序不敏感 | 接受（按 D1 语义等价验收）；T2.2/T2.4 以语义 roundtrip 为准，不要求逐字节相同 |
 | KD-09 | T1.4 | 脚注 token `[^...]` 未结构化，按原文回写；`richtext-markup.md` §3 明确标为未实现 | `[S]` | 脚注不解析为结构化链接/节点，保留原始标记文本 | 接受（M1 范围）；T5.x 富文本编辑前再评估是否结构化 |
@@ -26,12 +26,12 @@
 | KD-11 | T1.5 | 归档条目布局：上游 `7za e` 将目录条目内容扁平化到临时目录后检查唯一文档；Rust 要求归档恰好一个普通文件条目，含目录/额外条目返回 `UnexpectedEntryCount`/`InvalidEntry` | `[S]` | 含目录条目的手制 7z 容器可能被 Rust 拒绝；CherryTree 自产单文件容器不受影响 | 接受（读侧收紧）；T2.3 写侧产出单条目并用原版 `cherrytree` CLI 互读验证 |
 | KD-12 | T1.6 | 缺失根 `subnodes.lst`：上游 `get_child_nodes_dirs` 返回空列表，打开空文档；Rust 报 `MissingRootIndex` 错误 | `[S]` | 拷贝不完整/选错目录会明确失败，不误判为空文档 | 接受（任务卡冻结，防静默清空；`multifile-schema.md` §8.1） |
 | KD-13 | T1.6 | 缺失/非法/不安全 blob：上游 warn 并丢弃 widget（`_create_image_from_xml` 返回 nullptr）；Rust 报 `InvalidSha256`/`MissingBlob`/`UnsafeBlob` 硬错误 | `[S]` | 损坏目录不会静默丢内容，调用方可诊断；读取失败不产生半截文档 | 接受（可复现/可诊断优先；`multifile-schema.md` §8.2） |
-| KD-14 | T1.6 | 备份恢复：上游解析失败后遍历 `.before`/`~` 备份目录最多 100 次，命中则复制回原文件并把坏文件改名 `_BAD.xml`；Rust 不做备份搜索、不写盘 | `[S]` | 不会自动恢复历史备份，也不会回写/改名用户文件 | 接受（只读加载器不写盘）；转后续（T2.5 备份/恢复功能范围评估，读路径不引入写盘） |
+| KD-14 | T1.6 | 备份恢复：上游解析失败后遍历 `.before`/`~` 备份目录最多 100 次，命中则复制回原文件并把坏文件改名 `_BAD.xml`；Rust 不做备份搜索、不写盘 | `[S]` | 不会自动恢复历史备份，也不会回写/改名用户文件 | 接受（只读加载器不写盘）；T2.5 已实现显式备份/列出/轮转/恢复 API（`ct_storage::backup`），读路径仍不自动恢复、不产 `_BAD.xml` |
 | KD-15 | T1.6 | 多文件节点 XML 兜底：上游 sanitize 重试 + safe_parse（失败再备份恢复）；Rust 仅对 XML 语法层错误走 header-only 兜底（保留 `<node>` 头属性、丢弃原 `readonly` 并强制 `1`、正文单块 `PARSING ERROR`），语义投影错误（`InvalidBase64`/`InvalidAnchorOffset` 等）直接上抛 | `[S]+[T]`（`SourCherry` 实测） | 坏 XML 节点可打开但正文丢失为 `PARSING ERROR`；不掩盖真实语义错误 | 接受（T1.6 冻结语义，T1.7 canonical 一致；`multifile-schema.md` §5、`canonical-dump.md` §7） |
-| KD-16 | T1.6 | 多文件重复节点 id：上游整树解析后 `node_id_get()` 自动分配新 id；Rust 报 `DuplicateNodeId` | `[S]` | 含重复 id 的目录无法打开；不修改输入 | 接受（读侧不修改输入；对齐 KD-01）；T2.3 写侧按上游写路径规则处理 |
+| KD-16 | T1.6 | 多文件重复节点 id：上游整树解析后 `node_id_get()` 自动分配新 id；Rust 报 `DuplicateNodeId` | `[S]` | 含重复 id 的目录无法打开；不修改输入 | 接受（读侧不修改输入；对齐 KD-01）；T2.3 写侧已确认拒绝重复 id，不静默改号 |
 | KD-17 | T1.6 | 多文件 CSV 数值解析：上游 token 含 `0x` 按 16 进制、空/非法 token 回退 0；Rust 严格十进制 i64、容忍空白，非法/`<=0`/重复报错 | `[S]` | 旧目录索引中的 hex 或 0 值会被拒绝，避免静默 0 污染树结构 | 接受（结构安全口径；`multifile-schema.md` §8.5） |
 | KD-18 | T1.6 | 无 `sha256sum` 的多文件嵌入文件：上游不读 blob，rawBlob 留空，UI 从 `pathLastMultiFile` 按文件名回查磁盘；Rust 仅按内联 base64 语义解析，不按文件名回查磁盘 | `[S]` | 旧格式多文件缺 `sha256sum` 时 blob 为空；避免读取期路径猜测与越界 | 接受（读取期不做磁盘文件名猜测；`multifile-schema.md` §8.6）；旧格式兼容需求由后续任务评估 |
-| KD-19 | T1.6 / T2.3 | 多文件写出：T1.6 只读加载，不实现目录布局/索引/sha256 命名写出；上游为完整 save | `[R]`（任务边界） | 当前 Rust 尚不能写多文件目录；不影响读路径 | 接受（M1 范围）；转 T2.3 实现并复现 sha256 命名与目录布局 |
+| KD-19 | T1.6 / T2.3 | 多文件写出：T1.6 只读加载，不实现目录布局/索引/sha256 命名写出；上游为完整 save | `[R]`（任务边界） | 当前 Rust 尚不能写多文件目录；不影响读路径 | **已关闭**：T2.3 实现 `multifile::save_multifile`（根 `subnodes.lst`/书签/节点 XML/共享/哈希命名 blob/镜像回滚），oracle 1.7.4 互读 exit 0、除 `index.html` title 外零差异（C PASS with minors） |
 
 ### M1 复核结论
 
@@ -45,9 +45,9 @@
 
 | 编号 | 位置 | 摘要 | 证据等级 | 影响 | 处置 |
 | --- | --- | --- | --- | --- | --- |
-| H-01 | T1.7 `compare.rs`/`main.rs` | 单 fixture 模式格式不支持/文件缺失/加载解析错误仅 stderr 裸串，未构造带 `error` 字段的 `CompareReport` JSON；全量模式会收入报告 | `[T]`（C2 实测） | 单 fixture 错误时输出 schema 与全量模式不一致 | 转后续（M2 首批 ct-testkit 相关任务修复或规格明确允许裸串） |
-| H-02 | T1.7 单测 | 负向单测仅固化 `/name` 篡改；blob sha/len、offset、is_light、bookmark 缺失、共享 clone、`.ctd`/`.ctx`/`.ctz` 篡改未固化 | `[T]`（C2 探针已证明引擎可检出） | 后续重构可能削弱真值独立性而无回归拦截 | 转后续（T2.4 往返/加固任务优先补测） |
-| H-03 | T1.7 `compare_ctb.rs` | `.ctb` 真值 `is_light` 仅识别 `"1"` 未接受 `"true"`；`justification` 空/缺省/未知未归一为 `"left"` | `[S]`（规格 §2.4–§2.6 允许 `1`/`true`） | 当前 fixtures 全为显式 `left` 且 `is_light="1"`，未触发差异；未来数据可能误报 | 转后续（出现对应数据或 M2 加固时补齐） |
+| H-01 | T1.7 `compare.rs`/`main.rs` | 单 fixture 模式格式不支持/文件缺失/加载解析错误仅 stderr 裸串，未构造带 `error` 字段的 `CompareReport` JSON；全量模式会收入报告 | `[T]`（C2 实测） | 单 fixture 错误时输出 schema 与全量模式不一致 | **已关闭（T2.4）**：三类错误统一进 JSON `error` 字段 + 3 单测 + 独立 CLI 探针（exit 1，stdout 纯 JSON） |
+| H-02 | T1.7 单测 | 负向单测仅固化 `/name` 篡改；blob sha/len、offset、is_light、bookmark 缺失、共享 clone、`.ctd`/`.ctx`/`.ctz` 篡改未固化 | `[T]`（C2 探针已证明引擎可检出） | 后续重构可能削弱真值独立性而无回归拦截 | **已关闭（T2.4）**：N1–N7 探针 + N8 写侧负向 7 用例（悬空 master/共享环/越界 offset/空表/瞬态 Link/非法 C0）；C 验证探针非空泛；残余 M4 early-return 守卫记入 §3 |
+| H-03 | T1.7 `compare_ctb.rs` | `.ctb` 真值 `is_light` 仅识别 `"1"` 未接受 `"true"`；`justification` 空/缺省/未知未归一为 `"left"` | `[S]`（规格 §2.4–§2.6 允许 `1`/`true`） | 当前 fixtures 全为显式 `left` 且 `is_light="1"`，未触发差异；未来数据可能误报 | **已关闭（T2.4）**：`is_light` 接受 `"1"/"true"`（大小写不敏感、单双引号），justification 空/缺省/未知→`left`，回归向量齐 |
 | H-04 | T1.7 `unify.rs` | 路径归一化（`/tmp/...`→`<TMP>`、其他绝对路径→`<ABS>`）未实现 | `[R]` | 当前 fixtures 无本地绝对路径字段，未触发差异 | 转后续（出现绝对路径字段前补齐） |
 | H-05 | T1.7 `unify.rs`/`compare_ctd.rs`/`compare_ctb.rs` | 折叠态 header anchor 的 `link` 未按规格输出 `"state:coll"`，两侧恒为 `""` | `[S]` | 当前 fixtures 无折叠标题锚点，未触发差异 | 转后续（补合成 fixture 时一并实现） |
 | H-06 | T1.7 `canonical-dump.md` §8.2/§12 | 目录型多文件规范列表哈希与 `CanonicalDump` 信封未接入 compare；`source_sha256` 不进 `CompareReport`（§8.1/§9.1 明确） | `[R]` | 不影响 10 fixtures exact diff 结论；目录哈希的既有向量单测尚未落地 | 转后续（D1 语义验收不依赖；后续按 §8.2 提案补已知向量单测） |
@@ -58,3 +58,41 @@
 
 - H-01–H-08 均不属产品读路径行为差异，不阻塞 M1 Gate；无 BLOCKER/MAJOR。
 - 建议在 M2 的 T2.4（往返/加固）或专门测试加固任务中优先关闭 H-02、H-03、H-01；其余随相关功能出现时处理。
+- **M2 更新**：H-01、H-02、H-03 已由 T2.4 关闭（见上表）；H-04（绝对路径归一化）、H-05（折叠态 header anchor `link`）、H-06（多文件列表哈希/`CanonicalDump` 信封）、H-07（旧 CLI 子命令，接受）、H-08（NULL/0 模型口径，接受）保持原处置，不阻塞 M2。
+
+## 3. M2 Gate 前复核（2026-12-27，覆盖 T2.1–T2.6 + fix-ctb-norm）
+
+复核人：A0；依据：各任务 report + verify 独立 C 结论 + 本次 `reimpl` 全量复跑（`ct-storage` 205 passed、`ct-testkit` 39 passed、`compare`/`--with-timestamps` 10/10 exact、`roundtrip --all` exit 0：9 passed/1 excluded/0 failed，property 100/100，`check.sh` exit 0 workspace 306 passed）。
+
+### 3.1 M1 移交项销账
+
+| 条目 | M2 处置 | 证据 |
+| --- | --- | --- |
+| KD-01 / KD-02 / KD-16 | 写侧拒绝重复 id 与空表，不静默改号/补行；读侧保持原只读安全口径 | `verify-T2.2.md` §5；`verify-T2.3.md` |
+| KD-05 / KD-06 | 按核心 v1.0 冻结接受；写侧仅输出可表达语义，T2.4 生成器不产 double/h1..h6，往返豁免登记于 `roundtrip.md` §3.3 | `T2.2.md`、`roundtrip.md`、`verify-T2.4.md` |
+| KD-08 | 语义等价验收；属性顺序固定按 formatter，不要求字节相同 | T2.2/T2.3/T2.4 C 复核与 compare 10 exact |
+| KD-14 | T2.5 实现显式备份/恢复 API；读路径仍不自动恢复/不写 `_BAD.xml` | `verify-T2.5.md`（C PASS，33 backup tests） |
+| KD-15 | T2.4 `roundtrip --all` 将 `SourCherry` 显式登记 `status=excluded` + KD-15 note，不静默跳过 | `verify-T2.4.md` §2、C 报告 `/tmp/ct-t24-c-review.md` |
+| KD-19 | **已关闭**：T2.3 `save_multifile` 实现；oracle 1.7.4 写出目录互读 exit 0，除 `index.html` `<title>` 随文件名外零差异 | `verify-T2.3.md` §8（C PASS with minors） |
+
+### 3.2 M2 新登记项（均不阻断 M2 Gate）
+
+| 编号 | 来源 | 内容 | 处置 |
+| --- | --- | --- | --- |
+| MD-01 | T2.1 F-01/F-02（已关闭） | 过渡桥接曾导致单 span 富文本丢字/实体 Markup、跨来源 offset 二次加 k；根因 `ctb/read.rs` 占位未解析 markup/未归一化 + `ctb/write.rs` 按 `storage_kind==Ctb` 豁免 | **已关闭**：`fix-ctb-norm`（`e1f2c33f`，merge `f9c05d77`）修 reader/writer，C PASS with minors；T2.4 翻转 3 探针后 `roundtrip --all` 0 failed。详见 `fix-ctb-normalization.md`、`verify-T2.1.md` §7 |
+| MD-02 | fix-ctb-norm MINOR-2 / OBS | ctb reader 负 raw offset 拒绝 vs ctd reader 非负钳到 0 口径差异；`CtbWriteError::Markup` 生产不可达；`R=O+k` 可后续改 `checked_add`；逐节点全表扫描 | 接受/后续硬化（不改变现有 fixtures 行为；规格层后续统一负值口径） |
+| MD-03 | T2.2 OBS-3/4/5/6 | 无系统级故障注入；保留表格片段仅 row/cell 子串检查+C0 扫描、不做 XML 良构解析；递归深度与 `offset+k` 边界未压测（T2.4 生成器设上界）；共享空节点标签形式差异 | 接受（设计口径）；故障注入/畸形片段后续硬化，T2.4 生成器按上界覆盖 |
+| MD-04 | T2.3 MINOR-1/2 | `multifile/write.rs` 复刻 ctd 渲染/校验原语（当前逐行等价，漂移风险）；multifile `node.xml` 槽位行多 4 空格前缀（语义/读侧不受影响） | 接受；后续任务上提共享 `pub(crate)` 原语并统一 prettifier，不阻断 |
+| MD-05 | T2.5 OBS | aside 交换掉电窗口（POSIX 无目录级原子替换）；无 rename/sync 故障注入；非 UTF-8 文件名缺口、目录 mtime 不保留、并发/TOCTOU 调用方串行化；R2 N1–N3 边界 | 接受（T4.x 集成时评估目录双写/校验；调用方串行化） |
+| MD-06 | T2.6 R-9 / OBS | 纯字符串 getter 层 `\;` 宽松解码（`Option<&str>` 无错误通道，解析层保留 raw 编码解码；规格 §2.6 已登记）；重复组模型/条件键/权限位断言等 OBS | 接受（R-9 登记；M1 已关闭、m1–m5 已关闭；后续 API 演进再收严） |
+| MD-07 | T2.4 M2–M7 | property 计数回路仅同来源同格式（G11 跨来源由 F-02 探针覆盖）；ctb/ctx 目标生成器保持纯文本；N1/N3/N5 early-return 守卫；CLI `--all`/`--fixture` 未互斥、非法数字走 clap 裸串、excluded 单例 exit 1；生成器仅前向共享/无悬空书签 | 接受/下迭代补强（C 已确认无测试内绕过，property 覆盖率真实；M1 `property.failures` 字段已补登 `roundtrip.md` §2.1，M6 过时注释已清理） |
+| MD-08 | T2.4 残余 | 无系统级故障注入；临时目录并发/进程隔离边界；`--case <index>` 单例复跑未实现（以 `--seed/--cases` 全量复跑定位） | 接受（规范 §5.2.1 已允许后续扩展） |
+| MD-09 | 工具/规格 | H-04 路径归一化、H-05 折叠态 header anchor `link`、H-06 列表哈希/`CanonicalDump` 信封仍未实现（当前无 fixture 触发）；T2.4 `property.failures` 已文档化 | 转后续（不阻塞 M2；出现对应数据前补齐） |
+
+### 3.3 M2 复核结论
+
+- 产品读路径已知差异 KD-01–KD-18 保持逐项登记，无新增未登记差异；KD-19 关闭。
+- M2 所有临时代码/过渡桥接项（T2.1 F-01/F-02）已根因修复关闭，无遗留 `legacy_ctb_projection` / 占位启发式。
+- 各任务独立 C 结论：T2.1 PASS with minors（桥接已由 fix 撤销）、T2.2 PASS、T2.3 PASS with minors、T2.5 PASS、T2.6 PASS、T2.4 PASS with minors、fix-ctb-norm PASS with minors；全部 0 BLOCKER / 0 MAJOR / 0 未关闭前序 MINOR。
+- 实测基线：`compare` 10 fixtures exact 0 diff；`roundtrip --all` 9 passed + `SourCherry` excluded（KD-15 note）+ property 100/100；`check.sh` 门禁全绿。
+- **无阻断 M2 Gate 的已知差异；M2 Gate 自动判定可 PASS，待 AH/北仑人工确认后合入 `RustCT` 并打 tag `m2`。**

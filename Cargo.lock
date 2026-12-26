@@ -263,9 +263,11 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "ct-core",
+ "ct-format",
  "quick-xml",
  "rusqlite",
  "sevenz-rust2",
+ "sha2",
  "tempfile",
  "thiserror",
 ]
