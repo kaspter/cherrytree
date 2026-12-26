@@ -1,9 +1,10 @@
-//! Minimal `.ctb` comparison harness for T1.2.
+//! Minimal `.ctb`/`.ctd` comparison harness for T1.2/T1.3.
 //!
-//! The loaded snapshot produced by `ct-storage` is normalized with the
-//! canonical-dump rules and compared against an independent SQLite query of
-//! the original six tables. T1.7 extends this module to all storage kinds and
-//! the full fixture matrix.
+//! For `.ctb`, the loaded snapshot produced by `ct-storage` is normalized with
+//! the canonical-dump rules and compared against an independent SQLite query
+//! of the original six tables. For `.ctd`, `compare_ctd` builds independent
+//! XML truth and compares it with the loaded model projection. T1.7 extends
+//! this module to all storage kinds and the full fixture matrix.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -47,13 +48,16 @@ pub fn compare_fixture(fixture: &str, with_timestamps: bool) -> Result<CompareRe
     if !path.is_file() {
         return Err(format!("fixture not found: {fixture}"));
     }
-    if path
+    let extension = path
         .extension()
         .and_then(|ext| ext.to_str())
-        .is_none_or(|ext| !ext.eq_ignore_ascii_case("ctb"))
-    {
+        .map(str::to_ascii_lowercase);
+    if extension.as_deref() == Some("ctd") {
+        return crate::compare_ctd::compare_ctd_fixture(fixture, &path, with_timestamps);
+    }
+    if extension.as_deref() != Some("ctb") {
         return Err(format!(
-            "compare currently supports .ctb fixtures only in T1.2: {fixture}"
+            "compare supports .ctb and .ctd fixtures in T1.3: {fixture}"
         ));
     }
 
@@ -417,7 +421,7 @@ fn escape_pointer_token(token: &str) -> String {
     token.replace('~', "~0").replace('/', "~1")
 }
 
-fn diff_values(path: &str, truth: &Value, loaded: &Value, out: &mut Vec<Difference>) {
+pub(crate) fn diff_values(path: &str, truth: &Value, loaded: &Value, out: &mut Vec<Difference>) {
     match (truth, loaded) {
         (Value::Object(truth_map), Value::Object(loaded_map)) => {
             let mut keys = BTreeMap::new();
