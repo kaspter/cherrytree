@@ -14,6 +14,7 @@ pub mod compare_crypt;
 pub mod compare_ctb;
 pub mod compare_ctd;
 pub mod compare_multi;
+pub mod roundtrip;
 pub mod unify;
 
 /// Current canonical dump schema version.

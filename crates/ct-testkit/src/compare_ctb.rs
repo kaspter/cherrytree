@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use ct_core::{NodeContent, RICH_TEXT_SYNTAX};
+use ct_core::{Justification, NodeContent, RICH_TEXT_SYNTAX};
 use ct_format::parse_node_markup;
 use ct_storage::ctb::{RawCell, RawTable, RawTables, load_ctb};
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
@@ -302,7 +302,7 @@ fn codebox_json(table: &RawTable, row: &[RawCell]) -> Value {
     json!({
         "node_id": cell_int(table, row, "node_id"),
         "offset": cell_int(table, row, "offset"),
-        "justification": cell_text(table, row, "justification"),
+        "justification": truth_justification(table, row),
         "txt": cell_text(table, row, "txt"),
         "syntax": cell_text(table, row, "syntax"),
         "width": cell_int(table, row, "width"),
@@ -321,7 +321,7 @@ fn grid_json(table: &RawTable, row: &[RawCell]) -> Value {
     json!({
         "node_id": cell_int(table, row, "node_id"),
         "offset": cell_int(table, row, "offset"),
-        "justification": cell_text(table, row, "justification"),
+        "justification": truth_justification(table, row),
         "txt": txt,
         "col_min": cell_int(table, row, "col_min"),
         "col_max": cell_int(table, row, "col_max"),
@@ -357,7 +357,7 @@ fn image_json(table: &RawTable, row: &[RawCell], with_timestamps: bool) -> Value
     json!({
         "node_id": cell_int(table, row, "node_id"),
         "offset": cell_int(table, row, "offset"),
-        "justification": cell_text(table, row, "justification"),
+        "justification": truth_justification(table, row),
         "kind": kind,
         "anchor": anchor,
         "state": state,
@@ -369,7 +369,23 @@ fn image_json(table: &RawTable, row: &[RawCell], with_timestamps: bool) -> Value
     })
 }
 
-/// 从 `grid.txt` 原始片段识别轻量表（`is_light="1"`，单双引号兼容）。
+/// 真值侧 justification 归一化：空串、缺省、未知 token 统一归 `"left"`（H-03，
+/// 对齐读侧 `decode_justification` 与 `Justification::Left` 缺省口径）。
+fn truth_justification(table: &RawTable, row: &[RawCell]) -> Value {
+    let raw = match table.cell(row, "justification") {
+        Some(RawCell::Text(text)) => text.clone(),
+        _ => String::new(),
+    };
+    Value::String(
+        Justification::parse(&raw)
+            .unwrap_or(Justification::Left)
+            .as_str()
+            .to_owned(),
+    )
+}
+
+/// 从 `grid.txt` 原始片段识别轻量表（`is_light="1"` / `"true"`，单双引号兼容，
+/// 大小写不敏感；其他值或缺省归 `false`，H-03）。
 fn table_is_light(xml: &str) -> bool {
     let Some(after_tag) = xml.find("<table") else {
         return false;
@@ -390,7 +406,8 @@ fn table_is_light(xml: &str) -> bool {
     let Some(end) = value.find(quote) else {
         return false;
     };
-    &value[..end] == "1"
+    let parsed = value[..end].trim();
+    parsed == "1" || parsed.eq_ignore_ascii_case("true")
 }
 
 fn raw_cell_text(cell: Option<&RawCell>) -> Value {
@@ -581,7 +598,39 @@ mod tests {
             "<table col_widths=\"105,75\" is_light=\"1\">"
         ));
         assert!(table_is_light("<table is_light='1'>"));
+        assert!(table_is_light("<table is_light=\"true\">"));
+        assert!(table_is_light("<table is_light='True'>"));
         assert!(!table_is_light("<table>"));
         assert!(!table_is_light("<table is_light=\"0\">"));
+        assert!(!table_is_light("<table is_light=\"false\">"));
+    }
+
+    #[test]
+    fn truth_justification_defaults_unknown_to_left() {
+        let cases: [(&str, &str); 5] = [
+            ("", "left"),
+            ("center", "center"),
+            ("right", "right"),
+            ("fill", "fill"),
+            ("justify", "left"),
+        ];
+        for (raw, expected) in cases {
+            let table = RawTable {
+                name: "grid",
+                columns: vec!["justification".to_owned()],
+                rows: Vec::new(),
+            };
+            let row = vec![RawCell::Text(raw.to_owned())];
+            let value = truth_justification(&table, &row);
+            assert_eq!(value, Value::String(expected.to_owned()), "raw={raw}");
+        }
+        // Missing column / NULL cell falls back to the default left.
+        let table = RawTable {
+            name: "grid",
+            columns: Vec::new(),
+            rows: Vec::new(),
+        };
+        let value = truth_justification(&table, &[]);
+        assert_eq!(value, Value::String("left".to_owned()));
     }
 }
