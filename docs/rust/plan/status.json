@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-27T00:53:23+08:00",
+  "updated_at": "2026-12-27T00:53:41+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -145,7 +145,7 @@
     },
     "T1.4": {
       "milestone": "M1",
-      "state": "review",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T1.4",
       "au_planned": 3,
