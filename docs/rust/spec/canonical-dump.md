@@ -96,10 +96,10 @@
 | 字段 | 类型 | 口径 |
 | --- | --- | --- |
 | `node_id` | i64 | 节点唯一 id（`NodeId::raw`） |
-| `name` | string | 节点标题原值；缺省 `""` |
+| `name` | string | 节点标题原值；SQLite NULL → `null`，XML 缺属性/空串 → `""` |
 | `txt` | string | **`plain_text()` 拼接文本**：全部 block 的 span 文本按阅读顺序拼接；不含 `<rich_text>` 标记/属性、不含锚点占位字符、不含 XML 实体包装。富文本节点不再保留 `node.txt` 原始 XML 标记文本（替换 T1.2 §4.5 占位） |
 | `syntax` | string | 节点语法原值；`.ctd` 缺省 `custom-colors`，`.ctb` 空串保持空串（core-model §7.3） |
-| `tags` | string | 标签串原值；缺省 `""` |
+| `tags` | string | 标签串原值；SQLite NULL → `null`，XML 缺属性/空串 → `""` |
 | `is_ro` | object | `raw`=`is_ro_bits()` 整数值；`custom_icon_id`=`raw >> 1`；`is_readonly`=bit 0 |
 | `is_richtxt` | object | `raw`=`is_richtxt_bits()` 整数值；`is_bold` bit1；`is_italic` bit27；`is_underline` bit28；`is_strike` bit29；`foreground_set` bit2；`foreground_rgb24` bits3..26；`is_rich` bit0 |
 | `has_codebox` / `has_table` / `has_image` | bool | 由该节点 `NodeContent.anchors` 是否存在对应 `AnchorKind` 判定（core-model §4.1） |
@@ -173,13 +173,13 @@
 
 ### 2.7 `children` / `bookmarks`
 
-- `children`：全部节点（含共享节点）；`node_id`、`father_id`、`sequence`（1-based，父列表位置）、`master_id`：`NULL`/`0` → `0`；`>0` → 整数原值（旧 3 列 schema 缺列 → `0`；NULL 与 `0` 不等价，见 §4.5）。
+- `children`：全部节点（含共享节点）；`node_id`、`father_id`、`sequence`（1-based，父列表位置）、`master_id`：列值 `NULL` → JSON `null`；`0` → `0`；`>0` → 整数原值；旧 3 列 schema 缺列 → `0`。NULL 与 `0` 不等价（见 §4.5，与 T1.2 既有 RawTables 投影一致）。
 - `bookmarks`：`node_id`、`sequence`（全局 1-based 递增）；悬空 id 保留，不校验存在性。
 
 ### 2.8 缺失/缺省字段输出
 
 - 模型缺省值必须显式序列化：空字符串输出 `""`，缺失数组输出 `[]`，bool 缺省 `false`，Option 缺省 `null`。禁止为对齐一侧 diff 而省略字段。
-- 无法按 UTF-8 解码的文本/字节输出 `{"hex": "<hex bytes>"}`（§4.3）。
+- 文本/Blob 透传列 SQLite NULL → `null`（§4.5）；XML 缺属性 → `""`；无法按 UTF-8 解码的文本/字节输出 `{"hex": "<hex bytes>"}`（§4.3）。
 
 ## 3. 排序规则（确定性）
 
@@ -196,11 +196,11 @@
 
 ## 4. 归一化规则（diff 前两侧统一执行）
 
-1. **时间戳**：`ts_creation`、`ts_lastsave`、`time` 等整数时间戳替换为字面量 `"<TS>"`；仅显式 `--with-timestamps` 时保留原值（`.ctb` NULL/缺列 → `0`，`.ctd` 缺省/非法 → `0`）。
+1. **时间戳**：`ts_creation`、`ts_lastsave`、`time` 等整数时间戳替换为字面量 `"<TS>"`；仅显式 `--with-timestamps` 时保留原值（`.ctb` 缺列 → `0`，列存在但为 NULL 保留 JSON `null`；`.ctd` 缺省/非法 → `0`）。
 2. **路径**：`/tmp/...` 等临时目录前缀替换为 `"<TMP>"`；其它绝对路径（以 `/` 开头或匹配 Windows 盘符）替换为 `"<ABS>"`；只替换完整路径字段值，不改正文文本。
 3. **文本**：UTF-8 解码后比较；不做 NFC/NFD 归一化，不折叠空白，不转换 `\r\n` 与 `\n`。无法按 UTF-8 解码的文本记录为 `{"hex": "<hex bytes>"}`。
 4. **二进制块**：PNG / 嵌入文件 / LaTeX 源码不内联 base64，统一表示为 `blob_sha256`（小写 hex）+ `blob_len`（§2.6）。
-5. **NULL 与空串**：数据库 NULL 输出 JSON `null`，空字符串输出 `""`，二者不等价；`master_id` NULL 保留 `null`（旧 schema 缺列除外）。
+5. **NULL 与空串**：数据库 NULL 输出 JSON `null`，空字符串输出 `""`，二者不等价；`master_id` NULL 保留 `null`（旧 schema 缺列除外）。NULL 保留适用于原值透传列（文本、`master_id`、blob）；数值解码列（`offset`、位域、整数计数）按各自解码器把 NULL/缺省归为 `0`（见 §5.3），不属于本条 NULL 透传范围。
 6. **布尔与位域**：同时输出 `raw` 位域整数与解包字段，避免不同解释器口径漂移；bool 由 `!= 0` / `is_str_true`（`true`/`1`，ASCII 大小写不敏感）判定。
 
 ## 5. anchor offset 归一化（关键）
@@ -230,7 +230,7 @@
 
 - `.ctb` 的 `node.txt` 富文本子树只含 `rich_text` 槽（实测 fixture 中不含内联 `codebox`/`table`/`encoded_png` 元素）；锚定控件集合 = `codebox` / `grid` / `image` 表中归属该节点的行，上游 buffer 顺序为 codebox→grid→image 组间顺序、组内 offset 升序（ctb-schema §4.3）。`A_k` = 该节点在上述合并锚定行序列中排在 `E_k` 之前的行数（即 `k`，0-based），由 ct-testkit 真值侧从三表独立计数，不由 ct-storage 读取器派生；
 - `T_k` = `node.txt` 解析前全部 `rich_text` 槽累计 scalar 字符数；
-- `R_k`：`offset` 列整数；NULL/缺列/非法文本 → `0`（沿用 `cell_int` 语义）；
+- `R_k`：`offset` 列整数；NULL/缺列/非法文本 → `0`（数值解码列，沿用 `cell_int` 语义，不归入 §4.5 的 NULL 透传）；
 - `O_k = max(0, R_k - A_k)`；
 - 归一化前不得把 SQLite raw offset 直接与 `NodeContent.char_len()` 比较（ctb-schema §6.2、ctd-schema §6.2）。
 
