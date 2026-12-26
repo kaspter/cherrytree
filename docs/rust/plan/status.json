@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26T21:50:08+08:00",
+  "updated_at": "2026-12-26T23:03:24+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -9,67 +9,87 @@
   "tasks": {
     "T0.1": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.1",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 1,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.1.md",
       "report": "docs/rust/reports/T0.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo metadata --no-deps --format-version 1 >/dev/null && cargo build --workspace && cargo test --workspace && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.1.md"
+      },
       "blocker": null
     },
     "T0.2": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.2",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.2.md",
       "report": "docs/rust/reports/T0.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh && bash scripts/test_checks.sh && python3 scripts/check_decisions.py --require D1,D2,D3,D4,D5,D6",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.2.md"
+      },
       "blocker": null
     },
     "T0.3": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.3",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.3.md",
       "report": "docs/rust/reports/T0.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo build --offline --locked --manifest-path spikes/gpui_linux/Cargo.toml && bash spikes/gpui_linux/run_xvfb.sh <png> && compare -metric AE docs/rust/spikes/gpui-linux-xvfb.png <png> null: && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.3.md"
+      },
       "blocker": null
     },
     "T0.4": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.4",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.4.md",
       "report": "docs/rust/reports/T0.4.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/oracle/cherrytree.sh --export_to_html_dir /tmp/ct_out2 crates/ct-testkit/fixtures/test_документ.ctb",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.4.md"
+      },
       "blocker": null
     },
     "T0.5": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.5",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.5.md",
       "report": "docs/rust/reports/T0.5.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-testkit && cargo run -q -p ct-testkit -- list && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.5.md"
+      },
       "blocker": null
     },
     "T1.1": {
@@ -634,9 +654,9 @@
   },
   "gates": {
     "M0": {
-      "state": "pending",
+      "state": "passed",
       "report": "docs/rust/reports/gate-M0.md",
-      "approved_by": null
+      "approved_by": "AH"
     },
     "M1": {
       "state": "pending",
