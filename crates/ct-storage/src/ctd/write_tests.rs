@@ -840,6 +840,83 @@ fn ctd_write_allows_tab_cr_lf_and_multibyte_in_text_and_attributes() {
     assert_semantic_roundtrip(&doc, &reloaded);
 }
 
+#[test]
+fn ctd_write_rejects_control_char_in_span_foreground() {
+    let mut doc = Document::new();
+    let mut style = SpanStyle::plain();
+    style.foreground = Some("bad \u{0001}".to_owned());
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![TextSpan::new("t", style)])],
+        Vec::new(),
+    );
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(plain_data("t"), content),
+    );
+    let err = render_ctd(&doc).expect_err("foreground control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x01
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_rejects_control_char_in_span_background() {
+    let mut doc = Document::new();
+    let mut style = SpanStyle::plain();
+    style.background = Some("bad \u{000B}".to_owned());
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![TextSpan::new("t", style)])],
+        Vec::new(),
+    );
+    insert(
+        &mut doc,
+        NodeId::ROOT,
+        1,
+        NodeEntry::new(plain_data("t"), content),
+    );
+    let err = render_ctd(&doc).expect_err("background control char rejected");
+    assert!(matches!(
+        err,
+        CtdWriteError::InvalidControlChar {
+            node_id: 1,
+            codepoint: 0x0B
+        }
+    ));
+}
+
+#[test]
+fn ctd_write_allows_valid_span_color_tokens() {
+    let mut doc = Document::new();
+    let mut foreground = SpanStyle::plain();
+    foreground.foreground = Some("#ffff00000000".to_owned());
+    let mut background = SpanStyle::plain();
+    background.background = Some("#e6e6e6e6fafa".to_owned());
+    let content = NodeContent::from_parts(
+        vec![Block::new(
+            None,
+            vec![
+                TextSpan::new("亮 ", foreground),
+                TextSpan::new("暗", background),
+            ],
+        )],
+        Vec::new(),
+    );
+    let mut data = plain_data("t");
+    data.syntax = RICH_TEXT_SYNTAX.to_owned();
+    insert(&mut doc, NodeId::ROOT, 1, NodeEntry::new(data, content));
+    let xml = render_ctd(&doc).expect("valid colors render");
+    assert!(xml.contains("foreground=\"#ffff00000000\""));
+    assert!(xml.contains("background=\"#e6e6e6e6fafa\""));
+    let reloaded = parse_ctd_str(&xml).expect("parses").document;
+    assert_semantic_roundtrip(&doc, &reloaded);
+}
+
 // ---------------------------------------------------------------------------
 // 6. Atomic save: invalid path leaves any existing file untouched.
 // ---------------------------------------------------------------------------

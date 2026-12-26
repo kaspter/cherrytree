@@ -83,6 +83,12 @@ fn scan_block(node_id: i64, block: &Block) -> Result<(), CtdWriteError> {
         if let Some(link) = &span.style.link {
             check_control_char(node_id, link)?;
         }
+        if let Some(foreground) = &span.style.foreground {
+            check_control_char(node_id, foreground)?;
+        }
+        if let Some(background) = &span.style.background {
+            check_control_char(node_id, background)?;
+        }
     }
     Ok(())
 }
