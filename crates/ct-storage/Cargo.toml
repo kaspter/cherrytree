@@ -15,4 +15,6 @@ base64 = { workspace = true }
 ct-core = { path = "../ct-core" }
 quick-xml = { workspace = true }
 rusqlite = { workspace = true }
+sevenz-rust2 = { workspace = true }
+tempfile = { workspace = true }
 thiserror = { workspace = true }

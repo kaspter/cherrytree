@@ -37,9 +37,11 @@ bitflags = "=2.13.2"
 clap = { version = "=4.6.10", features = ["derive"] }
 quick-xml = "=0.43.0"
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
+sevenz-rust2 = { version = "=0.30.0", default-features = false, features = ["aes256"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"
+tempfile = "=3.27.0"
 thiserror = "=2.0.24"
 
 [workspace.metadata.ct-dependency-baseline]
@@ -47,11 +49,8 @@ thiserror = "=2.0.24"
 # gpui-kit 1.1.0 and a direct gpui 0.3.0 do not resolve with it. See docs/rust/spikes/gpui-linux.md.
 gpui-kit = "=0.10.0 (default-features = false)"
 gpui-rich = "=0.1.0-pre.3 (default-features = false, features = [gpui])"
-sevenz-rust = "=0.6.1"
-sevenz-rust2 = "=0.30.0"
 tracing = "=0.1.45"
 tracing-subscriber = "=0.3.24"
-tempfile = "=3.27.0"
 chrono = "=0.4.46 (features: serde)"
 indexmap = "=2.15.0"
 arboard = "=3.7.0"
