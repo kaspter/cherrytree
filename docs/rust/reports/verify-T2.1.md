@@ -74,3 +74,11 @@ workspace 测试计数：`ct-core` 35、`ct-format` 18、`ct-storage` 67、`ct-t
   - **F-02 MINOR（补偿 B）**：offset 桥接以 `storage_kind == Ctb` 替代“offset 是否已归一化”的语义事实，豁免逆变换与长度校验；当前自洽必要，**强制挂账**为读取器归一化落地后的撤销项，过渡期保留 raw 越界防御校验。
   - F-03 MINOR：rename 后未 fsync 父目录（规格 §8.1 未强制）；F-04–F-09 OBS：Link 瞬态跳过无单测、`i64::MAX` 纯函数兜底、共享节点锚点不落盘、bookmark 目标未校验、逆变换未 checked_add、空 blob 0 长 BLOB 等价、其他容器/.ctd 属后续任务。C 对抗探针另验证了特殊字符/`\0` blob 往返一致、目标为目录→`Io`、失败后原文件字节不变且无 journal/wal/shm 残留、超界 offset 拒绝、悬空书签保留、错误类型 `Send+Sync+'static`。
 - 合并记录：`24dc82a4 merge: T2.1 ctb writer`（reimpl）；合并后集成复跑 `cargo test -p ct-storage --offline --locked` 92 passed、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。
+
+## 7. A0 fix 回填（2026-12-27，分支 `agent/fix-ctb-norm` @ `e1f2c33f`）
+
+§5 两项过渡补偿与 §6 F-01/F-02 挂账项已由 A0 隔离修复撤销，本记录为追加回填，不改动上述历史结论：
+
+- **补偿 A（`node_text` 占位启发式）已移除**：writer 不再识别单 plain span 占位并回解析；富文本节点一律 `render_node_markup`，纯文本 `plain_text()`。F-01 P1（丢字）/ P2（实体报 Markup）在 T2.4 探针中实测消失。
+- **补偿 B（`legacy_ctb_projection` offset 桥接）已移除**：writer 不再按 `storage_kind == Ctb` 豁免 `R_k = O_k + k` 逆变换与 `O <= char_len` 校验；同时 ctb reader 落地 markup 解析与 `O_k = R_k - k` 归一化。F-02 跨来源 `.ctx` 偏移漂移在 roundtrip --all 中消失（ctx fixture exact，0 diff）。
+- 详细根因、公式、验收计数与待 T2.4 B 翻转的探针清单见 `docs/rust/reports/fix-ctb-normalization.md`。

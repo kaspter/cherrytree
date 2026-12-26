@@ -16,9 +16,9 @@ use std::path::Path;
 
 use ct_core::{
     AnchorExpandedState, AnchoredObject, CodeBox, Document, EmbeddedFile, ImageAnchor, ImageLatex,
-    ImagePng, NodeContent, NodeData, NodeId, StorageKind, Table,
+    ImagePng, NodeContent, NodeData, NodeId, Table,
 };
-use ct_format::{FormatError, parse_node_markup, render_node_markup};
+use ct_format::{FormatError, render_node_markup};
 use rusqlite::Connection;
 use thiserror::Error;
 
@@ -131,16 +131,6 @@ pub(crate) fn write_ctb_tables(
 
     validate_document(document)?;
 
-    // Transitional projection compensation: the T1.2 `.ctb` reader currently keeps
-    // SQLite raw offsets verbatim in the core model (it has not yet applied the
-    // §5 placeholder subtraction, parallel to the `node.txt` markup placeholder).
-    // For a document that originated from that reader, offsets are written back
-    // unchanged; a document built by the editor or read from `.ctd` carries the
-    // core-contract normalized offsets and goes through the `R_k = O_k + k`
-    // inverse transform. Remove this compensation once the ctb reader normalizes
-    // offsets (see reports/T2.1.md "transition compensations").
-    let legacy_ctb_projection = document.storage_kind == Some(StorageKind::Ctb);
-
     let preorder = document.tree.preorder();
 
     let mut children_stmt = conn.prepare(CHILDREN_INSERT)?;
@@ -175,7 +165,7 @@ pub(crate) fn write_ctb_tables(
         }
 
         let content = &entry.content;
-        let txt = node_text(&entry.data, content)?;
+        let txt = node_text(&entry.data, content);
 
         let is_ro = entry.data.is_ro_bits().bits() as i64;
         let is_richtxt = entry.data.is_richtxt_bits().bits() as i64;
@@ -203,7 +193,6 @@ pub(crate) fn write_ctb_tables(
             &mut image_stmt,
             *node_id,
             content,
-            legacy_ctb_projection,
         )?;
     }
 
@@ -240,7 +229,6 @@ fn write_document_to_temp(temp_path: &Path, document: &Document) -> Result<(), C
 /// Validate tree invariants that cannot be represented by the core model:
 /// positive node ids, reachable shared masters and in-range anchor offsets.
 fn validate_document(document: &Document) -> Result<(), CtbWriteError> {
-    let legacy_ctb_projection = document.storage_kind == Some(StorageKind::Ctb);
     for (node_id, entry) in document.tree.nodes() {
         if node_id.raw() <= 0 {
             return Err(CtbWriteError::InvalidDocument(format!(
@@ -255,7 +243,7 @@ fn validate_document(document: &Document) -> Result<(), CtbWriteError> {
                 "dangling shared master {master} referenced by node {node_id}"
             )));
         }
-        validate_anchors(node_id, &entry.content, legacy_ctb_projection)?;
+        validate_anchors(node_id, &entry.content)?;
     }
     Ok(())
 }
@@ -310,15 +298,9 @@ fn persisted_anchors(content: &NodeContent) -> Vec<&AnchoredObject> {
 /// offsets. The returned pairs are ordered by the §5.1 sort key: normalized
 /// offset ASC, then table priority (codebox → grid → image), then stable model
 /// order; `R_k = O_k + k` for 0-based enumeration `k`.
-///
-/// `legacy_ctb_projection` compensates the T1.2 reader transitional state in
-/// which the ctb reader kept SQLite raw offsets verbatim; in that mode the
-/// stored offsets are written back unchanged and the text-length validation is
-/// left to the reader.
 fn plan_anchors(
     node_id: NodeId,
     content: &NodeContent,
-    legacy_ctb_projection: bool,
 ) -> Result<Vec<(&AnchoredObject, i64)>, CtbWriteError> {
     let text_len = content.char_len();
     let mut indexed: Vec<(usize, &AnchoredObject)> =
@@ -334,7 +316,7 @@ fn plan_anchors(
     let mut planned = Vec::with_capacity(indexed.len());
     for (k, (_, anchor)) in indexed.iter().enumerate() {
         let normalized = anchor.char_offset();
-        if !legacy_ctb_projection && normalized > text_len {
+        if normalized > text_len {
             return Err(CtbWriteError::InvalidDocument(format!(
                 "invalid anchor offset {normalized} for node {node_id} (text length {text_len} scalars)"
             )));
@@ -347,22 +329,14 @@ fn plan_anchors(
                 "anchor enumeration overflow for node {node_id}"
             ))
         })?;
-        let raw_offset = if legacy_ctb_projection {
-            normalized_i64
-        } else {
-            normalized_i64 + k_i64
-        };
+        let raw_offset = normalized_i64 + k_i64;
         planned.push((*anchor, raw_offset));
     }
     Ok(planned)
 }
 
-fn validate_anchors(
-    node_id: NodeId,
-    content: &NodeContent,
-    legacy_ctb_projection: bool,
-) -> Result<(), CtbWriteError> {
-    plan_anchors(node_id, content, legacy_ctb_projection)?;
+fn validate_anchors(node_id: NodeId, content: &NodeContent) -> Result<(), CtbWriteError> {
+    plan_anchors(node_id, content)?;
     Ok(())
 }
 
@@ -372,9 +346,8 @@ fn write_anchors(
     image_stmt: &mut rusqlite::Statement,
     node_id: NodeId,
     content: &NodeContent,
-    legacy_ctb_projection: bool,
 ) -> Result<(), CtbWriteError> {
-    for (anchor, raw_offset) in plan_anchors(node_id, content, legacy_ctb_projection)? {
+    for (anchor, raw_offset) in plan_anchors(node_id, content)? {
         match anchor {
             AnchoredObject::CodeBox(box_code) => {
                 write_codebox(codebox_stmt, node_id, raw_offset, box_code)?;
@@ -520,33 +493,16 @@ fn write_image_emb_file(
     Ok(())
 }
 
-/// Whether the content is the T1.2 read projection: a single unstyled plain
-/// span carrying the original node markup verbatim.
-fn is_placeholder_plain_content(content: &NodeContent) -> bool {
-    let Some(block) = content.blocks.first() else {
-        return false;
-    };
-    block.spans.len() == 1 && block.spans[0].style.is_plain()
-}
-
 /// Serialize one node's `node.txt`.
 ///
 /// Rich-text nodes are rendered through `render_node_markup`; plain-text nodes
-/// keep their concatenated plain text. When the content still carries the T1.2
-/// placeholder projection (one plain span holding the original markup), the
-/// markup is parsed back into the normalized IR first so re-serialization is
-/// lossless; the parsed IR round-trips through the renderer by the ct-format
-/// contract.
-fn node_text(data: &NodeData, content: &NodeContent) -> Result<String, CtbWriteError> {
+/// keep their concatenated plain text. The carried IR is always the normalized
+/// core model; the writer no longer guesses at a reader placeholder markup.
+fn node_text(data: &NodeData, content: &NodeContent) -> String {
     if !data.is_rich_text() {
-        return Ok(content.plain_text());
+        return content.plain_text();
     }
-    let ir = if is_placeholder_plain_content(content) {
-        parse_node_markup(&content.plain_text())?
-    } else {
-        content.clone()
-    };
-    Ok(render_node_markup(&ir))
+    render_node_markup(content)
 }
 
 /// Remove the temporary database and any SQLite journal/WAL/SHM sidecars.
@@ -565,9 +521,8 @@ mod tests {
     use ct_core::{
         AnchorExpandedState, AnchoredObject, Block, Bookmark, CodeBox, EmbeddedFile, ImageAnchor,
         ImageLatex, ImagePng, Justification, NodeContent, NodeData, NodeId, RICH_TEXT_SYNTAX,
-        SpanStyle, Table, TextSpan, Weight,
+        SpanStyle, StorageKind, Table, TextSpan, Weight,
     };
-    use ct_format::parse_node_markup;
     use rusqlite::Connection;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -666,19 +621,12 @@ mod tests {
                 orig.data.ts_last_save, back.data.ts_last_save,
                 "node {id} last-save ts"
             );
-            if orig.data.is_rich_text() {
-                let orig_ir =
-                    parse_node_markup(&orig.content.plain_text()).expect("orig markup parses");
-                let back_ir =
-                    parse_node_markup(&back.content.plain_text()).expect("back markup parses");
-                assert_eq!(orig_ir.blocks, back_ir.blocks, "node {id} rich blocks");
-            } else {
-                assert_eq!(
-                    orig.content.plain_text(),
-                    back.content.plain_text(),
-                    "node {id} plain text"
-                );
-            }
+            assert_eq!(orig.content.blocks, back.content.blocks, "node {id} blocks");
+            assert_eq!(
+                orig.content.plain_text(),
+                back.content.plain_text(),
+                "node {id} plain text"
+            );
             assert_eq!(orig.content.anchors.len(), back.content.anchors.len());
             for (o, b) in orig.content.anchors.iter().zip(&back.content.anchors) {
                 assert_eq!(anchor_kind(o), anchor_kind(b), "node {id} anchor kind");
@@ -1177,21 +1125,118 @@ mod tests {
         )];
         let mut data = NodeData::new("rich node");
         data.syntax = RICH_TEXT_SYNTAX.to_owned();
-        doc.create_node(NodeId::ROOT, data, NodeContent::from_parts(blocks, vec![]))
-            .expect("create rich node");
+        doc.create_node(
+            NodeId::ROOT,
+            data,
+            NodeContent::from_parts(blocks.clone(), vec![]),
+        )
+        .expect("create rich node");
 
         let tmp = save_temp(&doc);
         let back = load_ctb(&tmp.path).expect("reload");
         let id = back.document.tree.preorder()[0];
         let entry = back.document.node(id).unwrap();
-        let ir = parse_node_markup(&entry.content.plain_text()).expect("saved markup parses");
-        assert_eq!(ir.blocks.len(), 1);
-        let spans = &ir.blocks[0].spans;
+        assert_eq!(
+            entry.content.blocks, blocks,
+            "loaded blocks match source IR"
+        );
+        let spans = &entry.content.blocks[0].spans;
         assert_eq!(spans[0].text, "Привет ");
         assert_eq!(spans[0].style.weight, Some(Weight::Heavy));
         assert!(spans[0].style.italic);
         assert_eq!(spans[1].text, "мир 🎉");
         assert!(spans[1].style.is_plain());
+
+        // The persisted node.txt carries the canonical markup, not plain text.
+        let conn = open_conn(&tmp.path);
+        let txt: String = conn
+            .query_row("SELECT txt FROM node", [], |row| row.get(0))
+            .unwrap();
+        assert!(txt.contains("<rich_text"));
+        assert!(txt.contains("Привет "));
+    }
+
+    // ---- B7b: F-01 regression: single-span rich text with XML entities ----
+
+    #[test]
+    fn ctb_write_rich_text_entities_roundtrip_semantic_equal() {
+        let mut doc = Document::new();
+        let blocks = vec![Block::new(
+            None,
+            vec![TextSpan::plain("a < b & \"c\" dsecond")],
+        )];
+        let mut data = NodeData::new("rich entities");
+        data.syntax = RICH_TEXT_SYNTAX.to_owned();
+        doc.create_node(
+            NodeId::ROOT,
+            data,
+            NodeContent::from_parts(blocks.clone(), vec![]),
+        )
+        .expect("create rich node");
+
+        let tmp = save_temp(&doc);
+        let back = load_ctb(&tmp.path).expect("reload");
+        let id = back.document.tree.preorder()[0];
+        let entry = back.document.node(id).unwrap();
+        assert_eq!(
+            entry.content.blocks, blocks,
+            "entities survive the round-trip"
+        );
+        assert_eq!(entry.content.plain_text(), "a < b & \"c\" dsecond");
+    }
+
+    // ---- B7c: F-02 regression: non-Ctb provenance offsets are not doubled ----
+
+    #[test]
+    fn ctb_write_non_ctb_provenance_offsets_not_double_added() {
+        // A document loaded from a `.ctx` carries normalized offsets but is
+        // tagged `Ctx`; the writer applies the `R_k = O_k + k` inverse transform
+        // exactly once, regardless of storage provenance.
+        let mut doc = Document::with_storage_kind(StorageKind::Ctx);
+        let codebox = AnchoredObject::CodeBox(CodeBox {
+            char_offset: 2,
+            justification: Justification::Left,
+            text: "cb".to_owned(),
+            syntax: "python".to_owned(),
+            width: 100,
+            height: 40,
+            width_in_pixels: false,
+            highlight_brackets: false,
+            show_line_numbers: false,
+        });
+        let png = AnchoredObject::ImagePng(ImagePng {
+            char_offset: 3,
+            justification: Justification::Left,
+            png: vec![1, 2, 3],
+            link: String::new(),
+        });
+        let mut content = NodeContent::from_plain_text("body text");
+        content.anchors = vec![codebox, png];
+        doc.create_node(NodeId::ROOT, NodeData::new("ctx provenance"), content)
+            .expect("create node");
+
+        let tmp = save_temp(&doc);
+        let conn = open_conn(&tmp.path);
+        let codebox_offset: i64 = conn
+            .query_row("SELECT offset FROM codebox", [], |row| row.get(0))
+            .unwrap();
+        let image_offset: i64 = conn
+            .query_row("SELECT offset FROM image", [], |row| row.get(0))
+            .unwrap();
+        // k0: R = 2; k1: R = 3 + 1 = 4.
+        assert_eq!(codebox_offset, 2);
+        assert_eq!(image_offset, 4);
+
+        let back = load_ctb(&tmp.path).expect("reload");
+        let id = back.document.tree.preorder()[0];
+        let entry = back.document.node(id).unwrap();
+        let offsets: Vec<usize> = entry
+            .content
+            .anchors
+            .iter()
+            .map(AnchoredObject::char_offset)
+            .collect();
+        assert_eq!(offsets, vec![2, 3]);
     }
 
     // ---- B8: empty document and plain unicode ----------------------------

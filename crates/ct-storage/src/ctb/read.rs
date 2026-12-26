@@ -14,8 +14,9 @@ use std::path::Path;
 use ct_core::{
     AnchorExpandedState, AnchoredObject, Bookmark, CodeBox, Document, EmbeddedFile, ImageAnchor,
     ImageLatex, ImagePng, IsRichtxtBits, IsRoBits, Justification, LevelBits, NodeContent, NodeData,
-    NodeEntry, NodeId, StorageKind, Table,
+    NodeEntry, NodeId, RICH_TEXT_SYNTAX, StorageKind, Table,
 };
+use ct_format::FormatError;
 use rusqlite::{Connection, OpenFlags, types::ValueRef};
 use thiserror::Error;
 
@@ -97,16 +98,21 @@ pub enum StorageError {
     /// The `children` table cannot form a valid tree.
     #[error("invalid node tree: {0}")]
     InvalidTree(String),
-    /// A persisted anchor offset is negative or beyond the placeholder text length.
+    /// A persisted anchor offset is negative or, after the §5 placeholder
+    /// subtraction, beyond the node text length.
     #[error("invalid anchor offset {offset} for node {node_id} (text length {text_len} scalars)")]
     InvalidAnchorOffset {
         /// Node owning the anchored object.
         node_id: i64,
-        /// Raw offset value from storage.
+        /// Raw offset value from storage (negative case), or the normalized
+        /// offset after subtracting the prior anchor placeholders.
         offset: i64,
-        /// Unicode scalar length of the placeholder node text.
+        /// Unicode scalar length of the parsed node text.
         text_len: usize,
     },
+    /// The rich-text markup in a `node.txt` slot is malformed XML.
+    #[error("ctb markup error: {0}")]
+    Markup(#[from] FormatError),
     /// Error propagated from `ct-core` tree insertion.
     #[error("core model error: {0}")]
     Core(#[from] ct_core::CoreError),
@@ -459,29 +465,6 @@ fn decode_justification(raw: &str) -> Justification {
     }
 }
 
-fn checked_offset(raw: i64, node_id: i64, text_len: usize) -> Result<usize, StorageError> {
-    if raw < 0 {
-        return Err(StorageError::InvalidAnchorOffset {
-            node_id,
-            offset: raw,
-            text_len,
-        });
-    }
-    let offset = usize::try_from(raw).map_err(|_| StorageError::InvalidAnchorOffset {
-        node_id,
-        offset: raw,
-        text_len,
-    })?;
-    if offset > text_len {
-        return Err(StorageError::InvalidAnchorOffset {
-            node_id,
-            offset: raw,
-            text_len,
-        });
-    }
-    Ok(offset)
-}
-
 fn is_header_anchor_name(name: &str) -> bool {
     let bytes = name.as_bytes();
     if bytes.len() < 4 || bytes[0] != b'h' || !(b'1'..=b'6').contains(&bytes[1]) || bytes[2] != b'-'
@@ -551,19 +534,29 @@ fn table_is_light(xml: &str) -> bool {
     false
 }
 
-fn decode_codeboxes(
-    raw: &RawTables,
-    node_id: i64,
-    text_len: usize,
-) -> Result<Vec<AnchoredObject>, StorageError> {
+/// Table priority for the §5.2 anchor tie-break: codebox = 0, grid = 1, image = 2.
+const PRIORITY_CODEBOX: u8 = 0;
+const PRIORITY_GRID: u8 = 1;
+const PRIORITY_IMAGE: u8 = 2;
+
+/// One raw anchored row: persisted SQLite offset, table priority and the decoded
+/// object with a placeholder offset. Offset normalization happens once, after
+/// all three tables for the node are merged (canonical-dump §5.3).
+struct RawAnchor {
+    raw: i64,
+    priority: u8,
+    object: AnchoredObject,
+}
+
+fn decode_codeboxes(raw: &RawTables, node_id: i64) -> Vec<RawAnchor> {
     let mut out = Vec::new();
     for row in &raw.codebox.rows {
         if cell_int(&raw.codebox, row, "node_id") != node_id {
             continue;
         }
-        let offset = checked_offset(cell_int(&raw.codebox, row, "offset"), node_id, text_len)?;
-        out.push(AnchoredObject::CodeBox(CodeBox {
-            char_offset: offset,
+        let raw_offset = cell_int(&raw.codebox, row, "offset");
+        let object = AnchoredObject::CodeBox(CodeBox {
+            char_offset: 0,
             justification: decode_justification(&cell_text(&raw.codebox, row, "justification")),
             text: cell_text(&raw.codebox, row, "txt"),
             syntax: cell_text(&raw.codebox, row, "syntax"),
@@ -572,56 +565,58 @@ fn decode_codeboxes(
             width_in_pixels: cell_int(&raw.codebox, row, "is_width_pix") != 0,
             highlight_brackets: cell_int(&raw.codebox, row, "do_highl_bra") != 0,
             show_line_numbers: cell_int(&raw.codebox, row, "do_show_linenum") != 0,
-        }));
+        });
+        out.push(RawAnchor {
+            raw: raw_offset,
+            priority: PRIORITY_CODEBOX,
+            object,
+        });
     }
-    Ok(out)
+    out
 }
 
-fn decode_grids(
-    raw: &RawTables,
-    node_id: i64,
-    text_len: usize,
-) -> Result<Vec<AnchoredObject>, StorageError> {
+fn decode_grids(raw: &RawTables, node_id: i64) -> Vec<RawAnchor> {
     let mut out = Vec::new();
     for row in &raw.grid.rows {
         if cell_int(&raw.grid, row, "node_id") != node_id {
             continue;
         }
-        let offset = checked_offset(cell_int(&raw.grid, row, "offset"), node_id, text_len)?;
+        let raw_offset = cell_int(&raw.grid, row, "offset");
         let text = cell_text(&raw.grid, row, "txt");
         let table = Table {
-            char_offset: offset,
+            char_offset: 0,
             justification: decode_justification(&cell_text(&raw.grid, row, "justification")),
             text: text.clone(),
             col_min: cell_int(&raw.grid, row, "col_min") as i32,
             col_max: cell_int(&raw.grid, row, "col_max") as i32,
         };
-        if table_is_light(&text) {
-            out.push(AnchoredObject::TableLight(table));
+        let object = if table_is_light(&text) {
+            AnchoredObject::TableLight(table)
         } else {
-            out.push(AnchoredObject::TableHeavy(table));
-        }
+            AnchoredObject::TableHeavy(table)
+        };
+        out.push(RawAnchor {
+            raw: raw_offset,
+            priority: PRIORITY_GRID,
+            object,
+        });
     }
-    Ok(out)
+    out
 }
 
-fn decode_images(
-    raw: &RawTables,
-    node_id: i64,
-    text_len: usize,
-) -> Result<Vec<AnchoredObject>, StorageError> {
+fn decode_images(raw: &RawTables, node_id: i64) -> Vec<RawAnchor> {
     let mut out = Vec::new();
     for row in &raw.image.rows {
         if cell_int(&raw.image, row, "node_id") != node_id {
             continue;
         }
-        let offset = checked_offset(cell_int(&raw.image, row, "offset"), node_id, text_len)?;
+        let raw_offset = cell_int(&raw.image, row, "offset");
         let justification = decode_justification(&cell_text(&raw.image, row, "justification"));
         let anchor = cell_text(&raw.image, row, "anchor");
         let filename = cell_text(&raw.image, row, "filename");
         let link = cell_text(&raw.image, row, "link");
         let png = cell_bytes(&raw.image, row, "png");
-        if !anchor.is_empty() {
+        let object = if !anchor.is_empty() {
             let state = if is_header_anchor_name(&anchor) {
                 if link.contains("state:coll") {
                     AnchorExpandedState::Collapsed
@@ -631,36 +626,41 @@ fn decode_images(
             } else {
                 AnchorExpandedState::None
             };
-            out.push(AnchoredObject::ImageAnchor(ImageAnchor {
-                char_offset: offset,
+            AnchoredObject::ImageAnchor(ImageAnchor {
+                char_offset: 0,
                 justification,
                 anchor_name: anchor,
                 state,
-            }));
+            })
         } else if filename == "__ct_special.tex" {
-            out.push(AnchoredObject::ImageLatex(ImageLatex {
-                char_offset: offset,
+            AnchoredObject::ImageLatex(ImageLatex {
+                char_offset: 0,
                 justification,
                 latex: String::from_utf8_lossy(&png).into_owned(),
-            }));
+            })
         } else if !filename.is_empty() {
-            out.push(AnchoredObject::ImageEmbFile(EmbeddedFile {
-                char_offset: offset,
+            AnchoredObject::ImageEmbFile(EmbeddedFile {
+                char_offset: 0,
                 justification,
                 file_name: filename,
                 blob: png,
                 time: cell_int(&raw.image, row, "time"),
-            }));
+            })
         } else {
-            out.push(AnchoredObject::ImagePng(ImagePng {
-                char_offset: offset,
+            AnchoredObject::ImagePng(ImagePng {
+                char_offset: 0,
                 justification,
                 png,
                 link,
-            }));
-        }
+            })
+        };
+        out.push(RawAnchor {
+            raw: raw_offset,
+            priority: PRIORITY_IMAGE,
+            object,
+        });
     }
-    Ok(out)
+    out
 }
 
 fn build_content(
@@ -668,19 +668,68 @@ fn build_content(
     row: &[RawCell],
     source_id: i64,
 ) -> Result<NodeContent, StorageError> {
-    // T1.2 keeps node.txt verbatim as one unstyled span; T1.4 replaces this
-    // placeholder with normalized rich-text blocks/spans.
-    let mut content = NodeContent::from_plain_text(cell_text(&raw.node, row, "txt"));
+    let txt = cell_text(&raw.node, row, "txt");
+    let syntax = cell_text(&raw.node, row, "syntax");
+    // §6: rich-text nodes parse the stored markup into normalized blocks/spans;
+    // plain-text nodes keep one unstyled span. Parsing errors surface as
+    // `StorageError::Markup` (no panic, no swallowed text).
+    let mut content = if syntax == RICH_TEXT_SYNTAX {
+        ct_format::parse_node_markup(&txt)?
+    } else {
+        NodeContent::from_plain_text(txt)
+    };
     let text_len = content.char_len();
-    let mut anchors = Vec::new();
+
+    let mut raw_anchors: Vec<RawAnchor> = Vec::new();
     if cell_int(&raw.node, row, "has_codebox") != 0 {
-        anchors.extend(decode_codeboxes(raw, source_id, text_len)?);
+        raw_anchors.extend(decode_codeboxes(raw, source_id));
     }
     if cell_int(&raw.node, row, "has_table") != 0 {
-        anchors.extend(decode_grids(raw, source_id, text_len)?);
+        raw_anchors.extend(decode_grids(raw, source_id));
     }
     if cell_int(&raw.node, row, "has_image") != 0 {
-        anchors.extend(decode_images(raw, source_id, text_len)?);
+        raw_anchors.extend(decode_images(raw, source_id));
+    }
+
+    // §5.3: a negative raw offset is rejected before normalization; the
+    // comparison against `text_len` is performed after the placeholder subtraction.
+    for entry in &raw_anchors {
+        if entry.raw < 0 {
+            return Err(StorageError::InvalidAnchorOffset {
+                node_id: source_id,
+                offset: entry.raw,
+                text_len,
+            });
+        }
+    }
+    // §5.2/§5.3: merge the three anchor tables by raw offset ASC; the table
+    // priority codebox = 0, grid = 1, image = 2 only breaks same-offset ties.
+    // The stable sort keeps same-priority rows in their original table order.
+    raw_anchors.sort_by_key(|entry| (entry.raw, entry.priority));
+
+    let mut anchors = Vec::with_capacity(raw_anchors.len());
+    for (k, mut entry) in raw_anchors.into_iter().enumerate() {
+        let k_i64 = i64::try_from(k).map_err(|_| StorageError::InvalidAnchorOffset {
+            node_id: source_id,
+            offset: entry.raw,
+            text_len,
+        })?;
+        let normalized = entry.raw.saturating_sub(k_i64);
+        let normalized =
+            usize::try_from(normalized).map_err(|_| StorageError::InvalidAnchorOffset {
+                node_id: source_id,
+                offset: entry.raw,
+                text_len,
+            })?;
+        if normalized > text_len {
+            return Err(StorageError::InvalidAnchorOffset {
+                node_id: source_id,
+                offset: i64::try_from(normalized).unwrap_or(i64::MAX),
+                text_len,
+            });
+        }
+        entry.object.set_char_offset(normalized);
+        anchors.push(entry.object);
     }
     anchors.sort_by_key(AnchoredObject::char_offset);
     content.anchors = anchors;
@@ -818,6 +867,7 @@ mod tests {
 
     use ct_core::{
         AnchorExpandedState, AnchorKind, AnchoredObject, Justification, NodeId, Rgb24, StorageKind,
+        Weight,
     };
     use rusqlite::Connection;
 
@@ -912,7 +962,12 @@ mod tests {
         assert!(!node4.data.is_strikethrough);
         assert_eq!(node4.data.ts_creation, 1_565_002_032);
         assert_eq!(node4.data.ts_last_save, 0);
-        assert!(node4.content.plain_text().starts_with("<?xml"));
+        // node4 is a rich-text node: the markup is parsed into blocks/spans, and
+        // the plain text holds only the slot text (no XML markup).
+        assert_eq!(node4.content.plain_text(), "second rich\n");
+        assert_eq!(node4.content.blocks.len(), 1);
+        assert_eq!(node4.content.blocks[0].spans.len(), 1);
+        assert!(node4.content.blocks[0].spans[0].style.is_plain());
 
         let node6 = loaded.document.node(NodeId::new(6)).unwrap();
         assert!(node6.data.exclude_me_from_search);
@@ -926,6 +981,7 @@ mod tests {
 
         let node5 = loaded.document.node(NodeId::new(5)).unwrap();
         assert_eq!(node5.content.anchors.len(), 7);
+        assert_eq!(node5.content.plain_text().chars().count(), 201);
         assert!(node5.content.has_codebox());
         assert!(node5.content.has_table());
         assert!(node5.content.has_image());
@@ -946,6 +1002,8 @@ mod tests {
                 AnchorKind::ImageLatex,
             ]
         );
+        // §5.3 normalized offsets: raw 28,39,49,51,61,79,98 enumerated in the
+        // merged (raw ASC, priority) order 0..6, O_k = R_k - k.
         assert_eq!(
             node5
                 .content
@@ -953,7 +1011,7 @@ mod tests {
                 .iter()
                 .map(AnchoredObject::char_offset)
                 .collect::<Vec<_>>(),
-            vec![28, 39, 49, 51, 61, 79, 98]
+            vec![28, 38, 47, 48, 57, 74, 92]
         );
 
         let AnchoredObject::CodeBox(codebox) = &node5.content.anchors[0] else {
@@ -1293,5 +1351,127 @@ mod tests {
             .collect::<Result<Vec<_>, _>>()
             .unwrap();
         assert_eq!(before, after, "read-only load must not run _fix_db_tables");
+    }
+
+    #[test]
+    fn ctb_read_rich_text_markup_parsed_into_blocks() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'n', '<?xml version=\"1.0\" encoding=\"UTF-8\"?><node><rich_text weight=\"heavy\">a &lt; b &amp; \"x\"</rich_text><rich_text>\nsecond</rich_text></node>', 'custom-colors', '', 0, 0, 0, 0, 0, 0);
+            INSERT INTO children VALUES(1, 0, 1);"
+        ));
+        let loaded = load_ctb(&db.path).expect("rich-text db loads");
+        let node = loaded.document.node(NodeId::new(1)).unwrap();
+        assert_eq!(node.content.plain_text(), "a < b & \"x\"\nsecond");
+        assert_eq!(node.content.blocks.len(), 2);
+        let first = &node.content.blocks[0].spans[0];
+        assert_eq!(first.text, "a < b & \"x\"");
+        assert_eq!(first.style.weight, Some(Weight::Heavy));
+        let last = node.content.blocks.last().unwrap().spans.last().unwrap();
+        assert_eq!(last.text, "second");
+        assert!(last.style.is_plain());
+    }
+
+    #[test]
+    fn ctb_read_anchor_same_offset_priority_tiebreak() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'n', '0123456789', 'plain-text', '', 0, 0, 1, 1, 1, 0);
+            INSERT INTO children VALUES(1, 0, 1);
+            INSERT INTO codebox VALUES(1, 5, '', 'cb', 'c', 1, 1, 0, 0, 0);
+            INSERT INTO grid VALUES(1, 5, '', '<table/>', 60, 60);
+            INSERT INTO image VALUES(1, 5, '', '', X'010203');"
+        ));
+        let loaded = load_ctb(&db.path).expect("tie-break db loads");
+        let node = loaded.document.node(NodeId::new(1)).unwrap();
+        // Priority enumeration: codebox k0, grid k1, image k2, so O = 5, 4, 3.
+        // The final anchor order is O ASC: image 3, grid 4, codebox 5.
+        let by_kind: Vec<(AnchorKind, usize)> = node
+            .content
+            .anchors
+            .iter()
+            .map(|anchor| (anchor.kind(), anchor.char_offset()))
+            .collect();
+        assert_eq!(
+            by_kind,
+            vec![
+                (AnchorKind::ImagePng, 3),
+                (AnchorKind::TableHeavy, 4),
+                (AnchorKind::CodeBox, 5),
+            ]
+        );
+    }
+
+    #[test]
+    fn ctb_read_negative_offset_rejected() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'n', 'text', 'plain-text', '', 0, 0, 0, 0, 1, 0);
+            INSERT INTO children VALUES(1, 0, 1);
+            INSERT INTO image VALUES(1, -1, '', '', X'010203');"
+        ));
+        let err = load_ctb(&db.path).expect_err("negative offset must fail");
+        assert!(matches!(
+            err,
+            StorageError::InvalidAnchorOffset {
+                node_id: 1,
+                offset: -1,
+                text_len: 4
+            }
+        ));
+    }
+
+    #[test]
+    fn ctb_read_normalized_out_of_range_rejected() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'n', 'short', 'plain-text', '', 0, 0, 1, 0, 0, 0);
+            INSERT INTO children VALUES(1, 0, 1);
+            INSERT INTO codebox VALUES(1, 5, '', 'cb', 'c', 1, 1, 0, 0, 0);
+            INSERT INTO codebox VALUES(1, 7, '', 'cb2', 'c', 1, 1, 0, 0, 0);"
+        ));
+        let err = load_ctb(&db.path).expect_err("normalized offset out of range must fail");
+        assert!(matches!(
+            err,
+            StorageError::InvalidAnchorOffset {
+                node_id: 1,
+                offset: 6,
+                text_len: 5
+            }
+        ));
+    }
+
+    #[test]
+    fn ctb_read_corrupt_markup_reports_markup() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'n', '<node><rich_text>oops < unclosed</node>', 'custom-colors', '', 0, 0, 0, 0, 0, 0);
+            INSERT INTO children VALUES(1, 0, 1);"
+        ));
+        let err = load_ctb(&db.path).expect_err("corrupt markup must fail");
+        assert!(matches!(err, StorageError::Markup(_)));
+    }
+
+    #[test]
+    fn ctb_read_empty_rich_plain_and_empty_nodes() {
+        let db = create_temp_db(&format!(
+            "{LEGACY_SCHEMA}
+            INSERT INTO node VALUES(1, 'rich-empty', '', 'custom-colors', '', 0, 0, 0, 0, 0, 0);
+            INSERT INTO node VALUES(2, 'plain', 'hello', 'plain-text', '', 0, 0, 0, 0, 0, 0);
+            INSERT INTO node VALUES(3, 'plain-empty', '', 'plain-text', '', 0, 0, 0, 0, 0, 0);
+            INSERT INTO children VALUES(1, 0, 1);
+            INSERT INTO children VALUES(2, 0, 2);
+            INSERT INTO children VALUES(3, 0, 3);"
+        ));
+        let loaded = load_ctb(&db.path).expect("empty content db loads");
+        let rich_empty = loaded.document.node(NodeId::new(1)).unwrap();
+        assert!(rich_empty.content.blocks.is_empty());
+        assert_eq!(rich_empty.content.plain_text(), "");
+        let plain = loaded.document.node(NodeId::new(2)).unwrap();
+        assert_eq!(plain.content.plain_text(), "hello");
+        assert_eq!(plain.content.blocks.len(), 1);
+        let plain_empty = loaded.document.node(NodeId::new(3)).unwrap();
+        assert!(plain_empty.content.blocks.is_empty());
+        assert_eq!(plain_empty.content.plain_text(), "");
     }
 }
