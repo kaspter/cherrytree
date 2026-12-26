@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-27T04:05:42+08:00",
+  "updated_at": "2026-12-27T04:30:34+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -286,15 +286,19 @@
     },
     "T2.6": {
       "milestone": "M2",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W3",
       "branch": "agent/T2.6",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T2.6.md",
       "report": "docs/rust/reports/T2.6.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-storage --offline --locked && cargo run -p ct-testkit --offline --locked -- compare && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T2.6.md"
+      },
       "blocker": null
     },
     "T3.1": {

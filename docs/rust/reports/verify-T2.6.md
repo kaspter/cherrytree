@@ -240,3 +240,14 @@ HTML 产物已生成于 `/tmp/ct-oracle-t26/html/test_документ.ctb_HTML/
 ## 10. 未决项
 
 无阻塞。`status.json` 由 A0 更新，本任务未改动。
+
+## 11. 独立 C 复核结论（A0 回填）
+
+- **最终结论：PASS，可合并，无遗留 BLOCKER/MAJOR/未关闭 MINOR**（R2 复核 `c2ca5287..5fa4349d`，隔离 worktree `/tmp/ct-av-t26-r2`，报告 `/tmp/ct-t26-c-review-r2.md`；R1 报告 `/tmp/ct-t26-c-review.md`）。
+- 独立复跑（exit 0）：`cargo test -p ct-storage config` **33 passed**；`ct-storage` **84 passed**；`bash scripts/check.sh` workspace **163 passed**、fmt/clippy `-D warnings`/依赖与 unsafe 守卫全绿；oracle 1.7.4（临时 `XDG_CONFIG_HOME`，含 list 转义样本）`--version` 与 `--export_to_html_dir` 均 exit 0、日志 `config.cfg parsed`、无 KeyFileError/invalid/parse、17 个 HTML 产物。独立核实版本 CherryTree 1.7.4 / GLib 2.72.4。
+- 主核验：键表脚本比对规格 + 上游写出/读入侧，172 字面量固定键双向零差异；16 样式键（保留 `_cusor`）、8 动态模式、3 自由映射组、17 别名齐备；`Cargo.toml`/`Cargo.lock` 0 改动、无 unsafe/新依赖/读时钟/env/HOME。
+- **M1（原 MAJOR）已关闭**：`KeyEntry` 保留编码 `raw`，`get_string_list` 先按未转义 `;` 切原始值再逐元素解码；17 元素混合样本（`;` `,` `\` `\n` `\t` 前后导空格 空元素 CRLF Unicode）磁盘 roundtrip 经 Rust 探针 + GLib 2.72.4 `g_key_file_get_string_list` 双口径逐值一致；`is_list`/`set_raw`/`remove_raw` 契约自洽无二次反转义。
+- **m1/m3/m4/m5 关闭**：double 仅容忍前导空白、尾随/双侧拒绝；6 个 setter 改回冻结 `()` 签名（非法名 no-op、不 panic、不误建组，外壳无签名漂移）；bool 原始串精确匹配（`True` 真、`True ` 假）；组名周边空白保留、locale `@`/`.` 拒绝、`-`/`_`/字母数字接受；均有负向/边界单测且 GLib 探针逐项一致。
+- **m2 部分关闭**：`\,` 已拒绝；纯字符串 `\;` 宽松解码残余登记为 R-9（OBS，规格 §2.6 已把 `\<sep>` 列为识别序列且 `Option` API 无错误通道，不违背规格）。
+- 剩余仅 OBS（不阻断）：o1 权限位断言、o2 重复组模型、o3 条件键 R-2、o4 oracle 不回写、o5 dump 门控、o6 `KeyNotFound` 预留、o7 setter 非法名静默 no-op、o8 verify 措辞严于实现；o1/o5/o7 留后续相邻任务。
+- 合并记录：`5c7186b8 merge: T2.6 config and print config io`（reimpl）；合并后集成复跑 `ct-storage` **125 passed**、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。
