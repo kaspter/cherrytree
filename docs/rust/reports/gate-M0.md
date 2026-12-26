@@ -17,5 +17,5 @@
 - 未决阻塞：无。
 - 已知差异：`docs/rust/spec/known-diffs.md` 已复核，M0 阶段暂无行为差异登记（尚无功能实现）。
 - 遗留风险（不阻塞 M0）：R6 Wayland 真机渲染未验证（沙箱无合成器，按 D2 默认以 X11/Xvfb 为回归后端，T4.1 前补验）；`gpui-rich` 处于 pre 阶段，升级单独立任务。
-- 人工确认：**待 AH** —— D1–D6 决策记录（含 D4 追加的 GPUI 基线修正）、`docs/rust/spec/acceptance.md` 由 v0.1 草案冻结为 v1.0、依赖基线确认。
-- 结论：**自动检查 PASS**（`status.json` 中 `gates.M0.state=passed`，`approved_by=null`）。按计划 §9/§16，AH 人工确认并同意后再合并 `reimpl → RustCT`、打 tag `m0` 并推送 `RustCT`；本轮未触碰 `RustCT`。
+- 人工确认：**AH 已确认（2026-12-26）** —— D1–D6 状态置 `approved`（含 D4 追加的 GPUI 基线修正）；`docs/rust/spec/acceptance.md` 冻结为 v1.0；GPUI 依赖基线（`gpui-kit 0.10.0` + `gpui-rich 0.1.0-pre.3`）确认。
+- 结论：**PASS**（自动检查 exit 0 + AH 人工确认）。按计划 §9/§16 合并 `reimpl → RustCT`、打 tag `m0` 并推送 `RustCT`。
