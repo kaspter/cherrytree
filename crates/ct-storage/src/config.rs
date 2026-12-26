@@ -189,11 +189,14 @@ fn io_err(source: io::Error) -> ConfigError {
 
 /// One key/value pair with its attached comment/blank lines.
 ///
-/// A list entry carries its separator-encoded value (see `set_string_list`);
-/// a plain entry carries the decoded in-memory string.
+/// `raw` retains the encoded form exactly as read (or as produced by the
+/// encoder on write); it is serialized verbatim and drives list reload
+/// roundtrip. `value` is the decoded in-memory string (for list entries,
+/// decoded elements joined with `;`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct KeyEntry {
     key: String,
+    raw: String,
     value: String,
     comments: Vec<String>,
     is_list: bool,
@@ -246,7 +249,7 @@ fn is_valid_key_name(name: &str) -> bool {
         if locale.is_empty()
             || !locale
                 .chars()
-                .all(|c| c.is_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '@')
+                .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
         {
             return false;
         }
@@ -259,7 +262,12 @@ fn is_valid_key_name(name: &str) -> bool {
 // Value escape / unescape (GLib gkeyfile.c rules, spec §2.5 / §2.6)
 // ---------------------------------------------------------------------------
 
-fn decode_value(raw: &str, group: &str, key: &str) -> Result<String, ConfigError> {
+fn decode_inner(
+    raw: &str,
+    group: &str,
+    key: &str,
+    allow_separator_escape: bool,
+) -> Result<String, ConfigError> {
     let mut out = String::with_capacity(raw.len());
     let bytes = raw.as_bytes();
     let mut i = 0;
@@ -280,9 +288,9 @@ fn decode_value(raw: &str, group: &str, key: &str) -> Result<String, ConfigError
                 b't' => out.push('\t'),
                 b'r' => out.push('\r'),
                 b'\\' => out.push('\\'),
-                // The GKeyFile list separator is preserved when escaped; both
-                // ';' (default) and ',' are accepted for forward compatibility.
-                b';' | b',' => out.push(esc as char),
+                // The list separator escape `\;` is only valid inside a list
+                // element; `\,` is not a recognized escape in GLib 2.72.4.
+                b';' if allow_separator_escape => out.push(';'),
                 _ => {
                     return Err(ConfigError::InvalidValue {
                         group: group.to_string(),
@@ -310,6 +318,11 @@ fn decode_value(raw: &str, group: &str, key: &str) -> Result<String, ConfigError
     Ok(out)
 }
 
+/// Decode one list element; separator escape `\;` is honored.
+fn decode_list_element(raw: &str, group: &str, key: &str) -> Result<String, ConfigError> {
+    decode_inner(raw, group, key, true)
+}
+
 fn encode_value(value: &str, escape_separator: bool) -> String {
     let mut out = String::with_capacity(value.len() * 2);
     let mut leading = true;
@@ -323,9 +336,9 @@ fn encode_value(value: &str, escape_separator: bool) -> String {
                 out.push_str("\\\\");
                 leading = false;
             }
-            ';' | ',' if escape_separator => {
+            ';' if escape_separator => {
                 out.push('\\');
-                out.push(ch);
+                out.push(';');
                 leading = true;
             }
             other => {
@@ -422,8 +435,10 @@ fn parse_int(raw: &str, group: &str, key: &str) -> Result<i64, ConfigError> {
 }
 
 fn parse_double(raw: &str, group: &str, key: &str) -> Result<f64, ConfigError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
+    // g_ascii_strtod tolerates leading whitespace only; trailing whitespace
+    // or any non-numeric remainder is rejected (GLib 2.72.4 probe P2).
+    let rest = raw.trim_start_matches([' ', '\t']);
+    if rest.is_empty() {
         return Err(ConfigError::InvalidValue {
             group: group.to_string(),
             key: key.to_string(),
@@ -431,14 +446,12 @@ fn parse_double(raw: &str, group: &str, key: &str) -> Result<f64, ConfigError> {
             expected: ValueKind::Double,
         });
     }
-    trimmed
-        .parse::<f64>()
-        .map_err(|_| ConfigError::InvalidValue {
-            group: group.to_string(),
-            key: key.to_string(),
-            raw: raw.to_string(),
-            expected: ValueKind::Double,
-        })
+    rest.parse::<f64>().map_err(|_| ConfigError::InvalidValue {
+        group: group.to_string(),
+        key: key.to_string(),
+        raw: raw.to_string(),
+        expected: ValueKind::Double,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -481,7 +494,9 @@ impl KeyValueConfig {
                         message: "unterminated group header".to_string(),
                     });
                 };
-                let name = inner[..close].trim_matches([' ', '\t']);
+                // GLib preserves surrounding whitespace in the group name;
+                // only trailing junk after `]` is rejected.
+                let name = &inner[..close];
                 let after = inner[close + 1..].trim_matches([' ', '\t']);
                 if !after.is_empty() {
                     return Err(ConfigError::Parse {
@@ -520,7 +535,10 @@ impl KeyValueConfig {
                 return Err(ConfigError::InvalidKeyName(key.to_string()));
             }
             let group_name = groups[group_idx].name.clone();
-            let decoded = decode_value(value_raw, &group_name, key)?;
+            // Load is permissive the way GLib `g_key_file_load_from_data` is:
+            // escapes are resolved lazily; list separator escapes are allowed
+            // here so a serialized list survives reload.
+            let decoded = decode_inner(value_raw, &group_name, key, true)?;
             let comments = std::mem::take(&mut pending);
             match groups[group_idx]
                 .keys
@@ -529,11 +547,13 @@ impl KeyValueConfig {
             {
                 Some(existing) => {
                     // Duplicate key: the latter wins (GLib replace semantics).
+                    existing.raw = value_raw.to_string();
                     existing.value = decoded;
                     existing.is_list = false;
                 }
                 None => groups[group_idx].keys.push(KeyEntry {
                     key: key.to_string(),
+                    raw: value_raw.to_string(),
                     value: decoded,
                     comments,
                     is_list: false,
@@ -590,14 +610,8 @@ impl KeyValueConfig {
                 }
                 out.push_str(&entry.key);
                 out.push('=');
-                // List entries already hold separator-encoded elements; plain
-                // entries are decoded strings and must not escape `;`/`,`.
-                let rendered = if entry.is_list {
-                    entry.value.clone()
-                } else {
-                    encode_value(&entry.value, false)
-                };
-                out.push_str(&rendered);
+                // The retained encoded form is serialized verbatim.
+                out.push_str(&entry.raw);
                 out.push('\n');
             }
         }
@@ -636,11 +650,12 @@ impl KeyValueConfig {
     }
 
     /// Internal upsert: validates names, creates group/key when absent, and
-    /// records whether the entry carries a separator-encoded list value.
+    /// records the encoded form, decoded value and list flag.
     fn upsert(
         &mut self,
         group: &str,
         key: &str,
+        raw: &str,
         value: &str,
         is_list: bool,
     ) -> Result<(), ConfigError> {
@@ -663,11 +678,13 @@ impl KeyValueConfig {
         };
         match self.groups[idx].keys.iter_mut().find(|e| e.key == key) {
             Some(existing) => {
+                existing.raw = raw.to_string();
                 existing.value = value.to_string();
                 existing.is_list = is_list;
             }
             None => self.groups[idx].keys.push(KeyEntry {
                 key: key.to_string(),
+                raw: raw.to_string(),
                 value: value.to_string(),
                 comments: Vec::new(),
                 is_list,
@@ -677,11 +694,33 @@ impl KeyValueConfig {
     }
 
     /// Set a raw decoded value, creating the group/key when absent.
-    pub fn set_raw(&mut self, group: &str, key: &str, value: &str) -> Result<(), ConfigError> {
-        self.upsert(group, key, value, false)
+    ///
+    /// Per the frozen contract this setter returns no value; an invalid group
+    /// or key name is rejected by the internal upsert and the write is a
+    /// no-op (registry keys are valid by construction).
+    pub fn set_raw(&mut self, group: &str, key: &str, value: &str) {
+        let raw = encode_value(value, false);
+        let _ = self.upsert(group, key, &raw, value, false);
     }
 
-    /// Remove a key. Returns `Ok(false)` when the group or key is absent.
+    /// Runtime list hint: `true` only for an entry written through
+    /// [`set_string_list`] in this process. The on-disk GKeyFile has no list
+    /// marker, so a reloaded entry reports `false`; the list itself is still
+    /// readable via [`get_string_list`] because the serialized raw value keeps
+    /// the `;` encoding.
+    pub fn is_list(&self, group: &str, key: &str) -> bool {
+        let Some(idx) = self.groups.iter().position(|g| g.name == group) else {
+            return false;
+        };
+        self.groups[idx]
+            .keys
+            .iter()
+            .find(|e| e.key == key)
+            .is_some_and(|e| e.is_list)
+    }
+
+    /// Remove a key. Works on both scalar and list entries; returns `Ok(false)`
+    /// when the group or key is absent.
     pub fn remove_raw(&mut self, group: &str, key: &str) -> Result<bool, ConfigError> {
         let Some(idx) = self.groups.iter().position(|g| g.name == group) else {
             return Ok(false);
@@ -699,11 +738,12 @@ impl KeyValueConfig {
     // -- typed access ---------------------------------------------------------
 
     /// Boolean read. A missing key returns `default`; an invalid value follows
-    /// the pygtk2 compat rule: trimmed `True` means true, otherwise `default`.
+    /// the pygtk2 compat rule: the exact string `True` means true, otherwise
+    /// `default` (upstream `bool_str == "True"` raw comparison, no trim).
     pub fn get_bool_or(&self, group: &str, key: &str, default: bool) -> bool {
         match self.get_raw(group, key) {
             None => default,
-            Some(raw) => match raw.trim() {
+            Some(raw) => match raw {
                 "true" | "1" => true,
                 "false" | "0" => false,
                 "True" => true,
@@ -713,7 +753,7 @@ impl KeyValueConfig {
     }
 
     /// Boolean write (`true`/`false`).
-    pub fn set_bool(&mut self, group: &str, key: &str, value: bool) -> Result<(), ConfigError> {
+    pub fn set_bool(&mut self, group: &str, key: &str, value: bool) {
         self.set_raw(group, key, if value { "true" } else { "false" })
     }
 
@@ -727,7 +767,7 @@ impl KeyValueConfig {
     }
 
     /// Integer write.
-    pub fn set_int(&mut self, group: &str, key: &str, value: i64) -> Result<(), ConfigError> {
+    pub fn set_int(&mut self, group: &str, key: &str, value: i64) {
         let encoded = value.to_string();
         self.set_raw(group, key, &encoded)
     }
@@ -742,7 +782,7 @@ impl KeyValueConfig {
     }
 
     /// Double write.
-    pub fn set_double(&mut self, group: &str, key: &str, value: f64) -> Result<(), ConfigError> {
+    pub fn set_double(&mut self, group: &str, key: &str, value: f64) {
         let encoded = format!("{value}");
         self.set_raw(group, key, &encoded)
     }
@@ -753,13 +793,14 @@ impl KeyValueConfig {
     }
 
     /// String write.
-    pub fn set_string(&mut self, group: &str, key: &str, value: &str) -> Result<(), ConfigError> {
+    pub fn set_string(&mut self, group: &str, key: &str, value: &str) {
         self.set_raw(group, key, value)
     }
 
-    /// String list read, split on the default `;` separator. Escaped
-    /// separators (`\;`) inside an element are honored for entries written
-    /// through [`set_string_list`].
+    /// String list read: split the retained encoded value on unescaped `;`
+    /// separators first, then decode each element (GLib
+    /// `g_key_file_get_string_list` semantics); an escaped `\;` inside an
+    /// element does not split.
     pub fn get_string_list(&self, group: &str, key: &str) -> Result<Vec<String>, ConfigError> {
         let Some(idx) = self.groups.iter().position(|g| g.name == group) else {
             return Ok(Vec::new());
@@ -767,28 +808,23 @@ impl KeyValueConfig {
         let Some(entry) = self.groups[idx].keys.iter().find(|e| e.key == key) else {
             return Ok(Vec::new());
         };
-        if entry.is_list {
-            split_encoded_list(&entry.value)
-                .iter()
-                .map(|part| decode_value(part, group, key))
-                .collect()
-        } else {
-            Ok(entry.value.split(';').map(str::to_string).collect())
+        if entry.raw.is_empty() {
+            return Ok(Vec::new());
         }
+        split_encoded_list(&entry.raw)
+            .iter()
+            .map(|part| decode_list_element(part, group, key))
+            .collect()
     }
 
-    /// String list write: each element escapes its own `;`/`,` and control
+    /// String list write: each element escapes its own `;` and control
     /// characters, elements are joined with `;`; the encoded joined value is
-    /// stored as a list entry.
-    pub fn set_string_list(
-        &mut self,
-        group: &str,
-        key: &str,
-        values: &[String],
-    ) -> Result<(), ConfigError> {
+    /// retained as the list entry's encoded form.
+    pub fn set_string_list(&mut self, group: &str, key: &str, values: &[String]) {
         let encoded: Vec<String> = values.iter().map(|v| encode_value(v, true)).collect();
-        let joined = encoded.join(";");
-        self.upsert(group, key, &joined, true)
+        let raw = encoded.join(";");
+        let decoded = values.join(";");
+        let _ = self.upsert(group, key, &raw, &decoded, true);
     }
 
     // -- atomic save (spec §6.5) ---------------------------------------------
@@ -967,9 +1003,7 @@ mod tests {
                 KeyKind::Double => "3.5",
                 KeyKind::String => "roundtrip value",
             };
-            model
-                .set_raw(def.group, def.key, value)
-                .expect("registry key name valid");
+            model.set_raw(def.group, def.key, value);
         }
         let text = model.to_string();
         let parsed = KeyValueConfig::parse_str(&text).expect("roundtrip parse");
@@ -1066,9 +1100,7 @@ mod tests {
         for (n, number) in STYLE_NUMBERS.iter().enumerate() {
             for (suffix_idx, suffix) in STYLE_SUFFIXES.iter().enumerate() {
                 let key = format!("style_{number}{suffix}");
-                model
-                    .set_raw("colors", &key, STYLE_DEFAULTS[n][suffix_idx])
-                    .expect("style key valid");
+                model.set_raw("colors", &key, STYLE_DEFAULTS[n][suffix_idx]);
             }
         }
         let text = model.to_string();
@@ -1187,7 +1219,7 @@ mystery=value 123
         for (i, (expected, _)) in cases.iter().enumerate() {
             let key = format!("escape_{i}");
             let mut model = KeyValueConfig::new();
-            model.set_string("editor", &key, expected).expect("set");
+            model.set_string("editor", &key, expected);
             let text = model.to_string();
             let parsed = KeyValueConfig::parse_str(&text).expect("parse");
             assert_eq!(
@@ -1207,29 +1239,164 @@ mystery=value 123
     #[test]
     fn config_escaped_separators_roundtrip() {
         let mut model = KeyValueConfig::new();
-        model.set_string("state", "semi", "a;b;c").expect("set");
-        model.set_string("state", "comma", "a,b,c").expect("set");
+        model.set_string("state", "semi", "a;b;c");
+        model.set_string("state", "comma", "a,b,c");
         let text = model.to_string();
         let parsed = KeyValueConfig::parse_str(&text).expect("parse");
         assert_eq!(parsed.get_raw("state", "semi"), Some("a;b;c"));
         assert_eq!(parsed.get_raw("state", "comma"), Some("a,b,c"));
     }
 
-    // --- §2.6 / §6.3: list path escapes separators, read honors them --------
+    // --- §2.6 / §6.3: list path escapes separators; disk reload keeps them ---
 
     #[test]
-    fn config_string_list_escapes_separators_roundtrip() {
+    fn config_string_list_disk_reload_roundtrip() {
+        let values: Vec<String> = vec![
+            "a;b".into(),
+            "c,d".into(),
+            "plain".into(),
+            "x\\y".into(),
+            "has space".into(),
+            "line1\nline2".into(),
+            "".into(),
+            " lead".into(),
+            "trail ".into(),
+            "semi;comma,end".into(),
+        ];
         let mut model = KeyValueConfig::new();
-        let values: Vec<String> = vec!["a;b".into(), "c,d".into(), "plain".into()];
-        model
-            .set_string_list("state", "lst", &values)
-            .expect("set list");
+        model.set_string_list("state", "lst", &values);
+
+        // Encoded form escapes separators and control characters.
         let text = model.to_string();
         assert!(text.contains("a\\;b"));
-        assert!(text.contains("c\\,d"));
-        assert!(text.contains("plain"));
+        assert!(text.contains("c,d"));
+        assert!(text.contains("x\\\\y"));
+        assert!(text.contains("line1\\nline2"));
+        assert!(text.contains("\\slead"));
+
+        // In-memory read matches.
         let back = model.get_string_list("state", "lst").expect("read list");
         assert_eq!(back, values);
+
+        // Disk reload: serialize -> parse -> read must preserve every element.
+        let reloaded = KeyValueConfig::parse_str(&text).expect("parse reload");
+        let reloaded_list = reloaded
+            .get_string_list("state", "lst")
+            .expect("read reloaded list");
+        assert_eq!(reloaded_list, values);
+
+        // Round-trip model equality after reload.
+        let reser = KeyValueConfig::parse_str(&reloaded.to_string()).expect("re-reserialize");
+        assert_eq!(reser, reloaded);
+
+        // Empty list serializes to an empty value and reloads as empty.
+        let mut empty = KeyValueConfig::new();
+        empty.set_string_list("state", "empty", &[]);
+        let empty_text = empty.to_string();
+        let empty_back = KeyValueConfig::parse_str(&empty_text).expect("parse empty");
+        assert_eq!(
+            empty_back
+                .get_string_list("state", "empty")
+                .expect("read empty"),
+            Vec::<String>::new()
+        );
+    }
+
+    /// M1 / §6.3 contract on list entries:
+    /// - `is_list` is a runtime hint only; reload loses it but the encoded
+    ///   raw value survives and `get_string_list` still decodes it.
+    /// - `get_raw` returns the decoded scalar (elements joined by `;`).
+    /// - `set_raw` overwrites a prior list entry and clears the list flag.
+    /// - `remove_raw` removes the entry regardless of kind.
+    #[test]
+    fn config_list_entry_accessor_contract() {
+        let mut model = KeyValueConfig::new();
+        model.set_string_list("state", "lst", &["x;y".to_string()]);
+        assert!(model.is_list("state", "lst"));
+        assert_eq!(model.get_raw("state", "lst"), Some("x;y"));
+        assert_eq!(
+            model.get_string_list("state", "lst").expect("list"),
+            vec!["x;y".to_string()]
+        );
+
+        // `set_raw` downgrades the list entry to a scalar.
+        model.set_raw("state", "lst", "scalar");
+        assert!(!model.is_list("state", "lst"));
+        assert_eq!(model.get_raw("state", "lst"), Some("scalar"));
+
+        // Reload keeps the runtime hint clear but the value remains readable.
+        let reloaded = KeyValueConfig::parse_str(&model.to_string()).expect("reload");
+        assert!(!reloaded.is_list("state", "lst"));
+        assert_eq!(reloaded.get_raw("state", "lst"), Some("scalar"));
+
+        // `remove_raw` deletes scalar and list entries alike.
+        assert!(model.remove_raw("state", "lst").expect("removed"));
+        assert!(!model.is_list("state", "lst"));
+        assert!(!model.remove_raw("state", "lst").expect("absent"));
+    }
+
+    // --- m1: double tolerates leading whitespace only (GLib probe P2) ------
+
+    #[test]
+    fn config_double_rejects_trailing_and_padding_whitespace() {
+        let rejected = ["4.2 ", " 4.2 ", "-3.14 ", "  .5  ", "1.5foo"];
+        for raw in rejected {
+            let one = KeyValueConfig::parse_str(&format!("[g]\nd={raw}\n")).expect("parse");
+            assert!(
+                one.get_double_or("g", "d", 0.0).is_err(),
+                "double rejected: {raw:?}"
+            );
+        }
+        // Leading-only whitespace is tolerated.
+        let ok = KeyValueConfig::parse_str("[g]\nd= 4.2\n").expect("parse");
+        assert_eq!(ok.get_double_or("g", "d", 0.0).expect("ok"), 4.2);
+    }
+
+    // --- m4: boolean compares the exact stored string, no trim ----------------
+
+    #[test]
+    fn config_bool_requires_exact_value() {
+        let model =
+            KeyValueConfig::parse_str("[g]\na=True \nb=True\nc=TRUE\nd=yes\n").expect("parse");
+        assert!(!model.get_bool_or("g", "a", false)); // "True " -> default
+        assert!(model.get_bool_or("g", "b", false)); // "True" -> true
+        assert!(!model.get_bool_or("g", "c", false)); // "TRUE" -> default
+        assert!(!model.get_bool_or("g", "d", false)); // "yes" -> default
+    }
+
+    // --- m5: group name keeps surrounding whitespace; locale suffix rules --
+
+    #[test]
+    fn config_group_name_keeps_surrounding_spaces() {
+        let model = KeyValueConfig::parse_str("[ g ]\nk=v\n").expect("parse");
+        assert!(model.groups().any(|g| g == " g "));
+        assert_eq!(model.get_raw(" g ", "k"), Some("v"));
+    }
+
+    #[test]
+    fn config_locale_suffix_rejects_at_and_dot() {
+        let err = KeyValueConfig::parse_str("[g]\nname[en@italic]=v").expect_err("at dropped");
+        assert!(matches!(err, ConfigError::InvalidKeyName(_)));
+        let err = KeyValueConfig::parse_str("[g]\nname[en_US@x.y]=v").expect_err("dot dropped");
+        assert!(matches!(err, ConfigError::InvalidKeyName(_)));
+        let ok = KeyValueConfig::parse_str("[g]\nname[en_US]=v").expect("parse locale");
+        assert_eq!(ok.get_raw("g", "name[en_US]"), Some("v"));
+    }
+
+    // --- m2: `\;` decodes as list separator; `\,` stays an unknown escape --
+
+    #[test]
+    fn config_separator_escape_semantics_align_glib() {
+        // `\;` survives load and decodes to `;`; list read keeps it inside one element.
+        let model = KeyValueConfig::parse_str("[g]\nk=a\\;b").expect("parse");
+        assert_eq!(model.get_raw("g", "k"), Some("a;b"));
+        assert_eq!(
+            model.get_string_list("g", "k").expect("list read"),
+            vec!["a;b".to_string()]
+        );
+        // `\,` is an unrecognized escape in GLib 2.72.4.
+        let err = KeyValueConfig::parse_str("[g]\nk=a\\,b").expect_err("escaped comma rejected");
+        assert!(matches!(err, ConfigError::InvalidValue { .. }));
     }
 
     // --- §8 #8: inline comments are part of the value -------------------------
@@ -1336,7 +1503,7 @@ mystery=value 123
         let dir = unique_tmp_dir("ct-config-notmp");
         let path = dir.join("config.cfg");
         let mut model = KeyValueConfig::new();
-        model.set_string("state", "k", "v").expect("set");
+        model.set_string("state", "k", "v");
         model.save_atomic(&path).expect("save");
         assert!(!dir.join("config.cfg.tmp").exists());
     }
@@ -1399,8 +1566,7 @@ duplex=none
         let mut with_unknown = PrintConfigFile::parse_str(input).expect("parse");
         with_unknown
             .raw_mut()
-            .set_string("Print Settings", "future-key", "x")
-            .expect("set");
+            .set_string("Print Settings", "future-key", "x");
         let back = PrintConfigFile::parse_str(&with_unknown.to_string()).expect("reserialize");
         assert_eq!(
             back.raw().get_raw("Print Settings", "future-key"),
@@ -1440,9 +1606,7 @@ expcollnam1=old.ctb
     fn config_shells_delegate_to_container() {
         let mut cfg = ConfigFile::parse_str("[state]\ntoolbar_visible=true\n").expect("parse");
         assert!(cfg.raw().get_bool_or("state", "toolbar_visible", false));
-        cfg.raw_mut()
-            .set_bool("state", "vte_visible", true)
-            .expect("set");
+        cfg.raw_mut().set_bool("state", "vte_visible", true);
         let text = cfg.to_string();
         assert!(text.contains("vte_visible=true"));
 
@@ -1474,32 +1638,20 @@ expcollnam1=old.ctb
             if super::config_keys::is_conditional(def.group, def.key) {
                 continue;
             }
-            cfg.raw_mut()
-                .set_raw(def.group, def.key, def.default)
-                .expect("registry key serializes");
+            cfg.raw_mut().set_raw(def.group, def.key, def.default);
         }
         // Representative non-default values exercising typed scalars and escapes.
+        cfg.raw_mut().set_bool("state", "toolbar_visible", false);
+        cfg.raw_mut().set_int("state", "win_position_x", 24);
+        cfg.raw_mut().set_double("codebox", "codebox_width", 480.0);
         cfg.raw_mut()
-            .set_bool("state", "toolbar_visible", false)
-            .expect("set bool");
-        cfg.raw_mut()
-            .set_int("state", "win_position_x", 24)
-            .expect("set int");
-        cfg.raw_mut()
-            .set_double("codebox", "codebox_width", 480.0)
-            .expect("set double");
-        cfg.raw_mut()
-            .set_string("state", "pick_dir_import", "/tmp/样例 目录;含分号")
-            .expect("set string");
-        cfg.raw_mut()
-            .set_string("editor", "vte_shell", "/bin/bash")
-            .expect("set string");
+            .set_string("state", "pick_dir_import", "/tmp/样例 目录;含分号");
+        cfg.raw_mut().set_string("editor", "vte_shell", "/bin/bash");
         for (n, number) in STYLE_NUMBERS.iter().enumerate() {
             for (suffix_idx, suffix) in STYLE_SUFFIXES.iter().enumerate() {
                 let key = format!("style_{number}{suffix}");
                 cfg.raw_mut()
-                    .set_string("colors", &key, STYLE_DEFAULTS[n][suffix_idx])
-                    .expect("set style");
+                    .set_string("colors", &key, STYLE_DEFAULTS[n][suffix_idx]);
             }
         }
         cfg.save_atomic(&dir.join("config.cfg"))
@@ -1526,8 +1678,7 @@ expcollnam1=old.ctb
         .expect("parse");
         original
             .raw_mut()
-            .set_string("proxy", "proxy_username", "user")
-            .expect("set");
+            .set_string("proxy", "proxy_username", "user");
         original.save_atomic(&path).expect("save");
         let loaded = ConfigFile::load(&path).expect("load");
         assert_eq!(loaded, original);
