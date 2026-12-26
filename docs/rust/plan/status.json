@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-27T02:58:23+08:00",
+  "updated_at": "2026-12-27T04:02:27+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -213,28 +213,36 @@
     },
     "T2.1": {
       "milestone": "M2",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T2.1",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T2.1.md",
       "report": "docs/rust/reports/T2.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-storage --offline --locked && cargo run -p ct-testkit --offline --locked -- compare && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T2.1.md"
+      },
       "blocker": null
     },
     "T2.2": {
       "milestone": "M2",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T2.2",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T2.2.md",
       "report": "docs/rust/reports/T2.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-storage --offline --locked && cargo run -p ct-testkit --offline --locked -- compare && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T2.2.md"
+      },
       "blocker": null
     },
     "T2.3": {

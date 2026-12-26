@@ -91,3 +91,12 @@
 - 转义与控制字符边界是否与 §6.3 区间完全对齐；空串属性是否全部恒写。
 - 单测独立性：临时目录清理、无环境依赖、不依赖系统时钟；负向用例断言的变体字段是否正确。
 - **复核收口**：MINOR-1（节点 `name`/`tags`/`prog_lang` 漏扫 C0）、MINOR-2（保留表格片段 `Table.text` 漏扫 C0）已在 `e4b9338b` 修复；MINOR-R2-1（span `foreground`/`background` 漏扫 C0）已在 `99a3ff3b` 修复。全量字段穷举自查清单见 `reports/T2.2.md` §5：span 文本/link/foreground/background、codebox 文本/语法、PNG link、anchor 名、LaTeX 源码、embfile 文件名均已扫；书签 id、枚举、justification、Rgb24 hex、base64 blob、固定 token/常量由 XML 构造安全，不在扫描范围。
+
+## 8. 独立 C 复核结论（A0 回填）
+
+- **最终结论：PASS，可合并，无 BLOCKER/MAJOR/未关闭 MINOR**（R3 复核 commit `10da2615`，隔离 worktree `/tmp/ct-av-t22-r3`，报告 `/tmp/ct-t22-c-review-r3.md`；R1/R2 报告 `/tmp/ct-t22-c-review.md`、`/tmp/ct-t22-c-review-r2.md`）。
+- 独立复跑（全部 exit 0）：`ctd_write` **22 passed**；`ct-storage` **76 passed**（读侧 54 无回归）；`compare`/`--with-timestamps` 10 fixtures exact、0 diff；`check.sh` 全绿；oracle 1.7.4 三份 ctd（`test_документ.ctd`/`MULTI_NODE_TEST_FIXTURE.ctd`/`test_pdf_unicode_link.ctd`）导出 17/51/5 文件与原 fixture 零差异（仅 `<title>` 随输入文件名）。
+- 独立核对：写域干净、仅 `ct-format` path 边、无 unsafe/新三方依赖；`CtdWriteError` 为 `Send+Sync+'static`；node5 `28/39/49/51/61/79/98 → 28/38/47/48/57/74/92` 与 MULTI `18/28/38 → 18/27/36` 逆变换向量独立复算一致；16 个 C 自研探针覆盖同 offset 多锚点、空表、瞬态 Link、空 blob、悬空书签、畸形表格、KD-04 越界文件名、属性/文本转义、原子失败保文件无残留；R2/R3 探针确认节点属性、表格片段、span foreground/background 的 C0 拒绝与合法 TAB/LF/CR/hex 放行，字段穷举审计无遗漏。
+- 修复链：`e4b9338b`（MINOR-1/2）→ `b3791f24`（docs）→ `99a3ff3b`（MINOR-R2-1）→ `10da2615`（docs/字段清单）。
+- 剩余仅 OBS（不阻断）：共享空节点开/闭标签形式、重复/零 id 由 core 先拒、rename/sync 故障注入未覆盖、畸形保留片段逐字复制（§4.5 设计）、递归深度与 `offset+k` 无界、表格片段仅子串检查、书签目标存在性/`..` 未校验；OBS-3/4/5/6 纳入 T2.4 属性测试与后续硬化清单。
+- 合并记录：`710a9b73 merge: T2.2 ctd writer`（reimpl）；合并后集成复跑 `ct-storage` 92 passed、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。

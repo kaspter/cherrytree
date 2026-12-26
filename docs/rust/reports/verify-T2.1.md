@@ -69,4 +69,8 @@ workspace 测试计数：`ct-core` 35、`ct-format` 18、`ct-storage` 67、`ct-t
 - O-2 `inverse_anchor_offsets` 纯函数内部用 `i64::MAX` 兜底转换（规格 §1.2 允许的测试纯函数）；生产路径 `plan_anchors` 走显式 `try_from` 并映射 `InvalidDocument`，不依赖该兜底。
 - O-3 未覆盖：`.ctx/.ctz` 加密容器往返、多文件目录往返（T2.3/T2.4/T2.6 范围）；`.ctd` 写出（T2.2 范围）。
 - O-4 本任务未实现 `_fix_db_tables` 等价补列（总是新建当前 schema 库，规格 §0.4 允许）；旧库原地升级不在本任务范围。
-- 独立 C1/C2 复核结论：待 A0 安排后回填。
+- 独立 C1 复核结论（2026-12-27，隔离 worktree @ `a6c27181`，报告 `/tmp/ct-t21-c-review.md`）：**PASS with minors，可合并，无 BLOCKER/MAJOR**。独立复跑：`ctb_write` 16 passed；`ct-storage` 67 passed；`ct-testkit` 17 passed；`compare`/`--with-timestamps` 10/10 exact；`check.sh` 全绿。写域干净（`ctb/read.rs` 0 diff；无 unsafe/新三方依赖）；六表 DDL 列序/类型逐字一致；node5 向量 `28,38,47,48,57,74,92 → 28,39,49,51,61,79,98` 独立复算一致；oracle 1.7.4 导出 exit 0、正文/资源逐字节相同，仅 `index.html` 标题随输入文件名变化属预期。
+  - **F-01 MINOR（补偿 A）**：markup 占位启发式误判——真实 IR 富文本节点若恰好单 plain span，会被误判为读取器占位（C 探针 P1 丢字、P2 含 `< & "` 报 `Markup`）。当前管线仅由 T1.2 读取器独占产出，暂不可达、无 fixture 命中。**强制挂账**：读取器加固时必须改用显式 provenance 标记或收紧判据并删除桥接，落地前不得引入会构造 Ctb 标记富文本的上游路径。
+  - **F-02 MINOR（补偿 B）**：offset 桥接以 `storage_kind == Ctb` 替代“offset 是否已归一化”的语义事实，豁免逆变换与长度校验；当前自洽必要，**强制挂账**为读取器归一化落地后的撤销项，过渡期保留 raw 越界防御校验。
+  - F-03 MINOR：rename 后未 fsync 父目录（规格 §8.1 未强制）；F-04–F-09 OBS：Link 瞬态跳过无单测、`i64::MAX` 纯函数兜底、共享节点锚点不落盘、bookmark 目标未校验、逆变换未 checked_add、空 blob 0 长 BLOB 等价、其他容器/.ctd 属后续任务。C 对抗探针另验证了特殊字符/`\0` blob 往返一致、目标为目录→`Io`、失败后原文件字节不变且无 journal/wal/shm 残留、超界 offset 拒绝、悬空书签保留、错误类型 `Send+Sync+'static`。
+- 合并记录：`24dc82a4 merge: T2.1 ctb writer`（reimpl）；合并后集成复跑 `cargo test -p ct-storage --offline --locked` 92 passed、10 fixtures compare `difference_count=0`、`scripts/check.sh` 全绿。
