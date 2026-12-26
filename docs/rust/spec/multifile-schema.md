@@ -214,6 +214,19 @@
 
 错误消息不回显输入整段原文，仅含诊断用 id、路径、短错误信息；`MultifileError: Error + Send + Sync + 'static`。
 
+### 6.1 建议变体 → 实际变体归并映射（C1 F5）
+
+上表第一列为 **spec 建议变体名**（按错误语义划分）；B1 实现的 `MultifileError` 实际枚举变体按下表归并。触发条件语义不变，仅枚举归属不同：
+
+| spec 建议变体 | B1 实际变体 | 归并 / 触发条件说明 |
+| --- | --- | --- |
+| `Xml` | `NodeXmlParse` | XML 语法错误、根元素非 `<cherrytree>`、header-only 兜底失败；ctd `CtdError::Xml` / `InvalidRoot` 经适配层上抛后归并到 `NodeXmlParse` |
+| `InvalidNodeId` | `NodeXmlParse` | `<node>` 缺 `unique_id` / 非正整数；经 ctd/core 上抛，归并进 `NodeXmlParse`，不单独保留变体 |
+| `InvalidUtf8` | `Io` | 文件非合法 UTF-8；归并到 `Io`（文件读取/解码失败），不单独保留变体 |
+| 其余变体（`NotADirectory` / `MissingRootIndex` / `MissingNodeXml` / `InvalidCsvToken` / `DuplicateNodeId` / `MissingMaster` / `SharedMasterCycle` / `InvalidSha256` / `MissingBlob` / `UnsafeBlob` / `Core`） | 与建议名一一对应 | 无归并；实际变体名可在对齐建议语义前提下自定，错误信息须保留节点 id / 路径上下文 |
+
+> 备注：`NodeXmlParse` 对应建议表中的 `Xml`；`InvalidNodeId`、`InvalidUtf8` 不再作为独立枚举变体出现。下游 T1.7 真值/报告按触发条件语义归类，不依赖被归并的建议变体名。
+
 ## 7. 安全边界
 
 ### 7.1 符号链接与目录逃逸
