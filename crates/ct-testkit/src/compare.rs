@@ -42,19 +42,50 @@ pub struct CompareReport {
 
 /// 比较单个 fixture（名称或路径，文件 / 目录均可解析）。
 pub fn compare_fixture(fixture: &str, with_timestamps: bool) -> Result<CompareReport, String> {
+    let report = compare_fixture_report(fixture, with_timestamps);
+    match report.error {
+        Some(err) => Err(err),
+        None => Ok(report),
+    }
+}
+
+/// 比较单个 fixture；任何装配 / 加载错误都进入报告的 `error` 字段（H-01），
+/// 不再只向 stderr 吐裸串。
+pub fn compare_fixture_report(fixture: &str, with_timestamps: bool) -> CompareReport {
     let path = crate::resolve_fixture(fixture);
     let kind = if path.is_dir() {
         FixtureKind::Multifile
     } else {
-        FixtureKind::from_path(&path)
-            .ok_or_else(|| format!("unsupported fixture format: {fixture}"))?
+        match FixtureKind::from_path(&path) {
+            Some(kind) => kind,
+            None => {
+                return CompareReport {
+                    fixture: fixture.to_owned(),
+                    storage_kind: "unknown".to_owned(),
+                    exact: false,
+                    difference_count: 0,
+                    differences: Vec::new(),
+                    error: Some(format!("unsupported fixture format: {fixture}")),
+                };
+            }
+        }
     };
     let entry = FixtureEntry {
         rel: fixture.to_owned(),
         path,
         kind,
     };
-    compare_entry(&entry, with_timestamps)
+    match compare_entry(&entry, with_timestamps) {
+        Ok(report) => report,
+        Err(err) => CompareReport {
+            fixture: fixture.to_owned(),
+            storage_kind: kind.as_str().to_owned(),
+            exact: false,
+            difference_count: 0,
+            differences: Vec::new(),
+            error: Some(err),
+        },
+    }
 }
 
 /// 全量比对发现的全部 fixture；任一加载错误记为非 exact 报告。
@@ -173,7 +204,7 @@ fn escape_pointer_token(token: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Difference, compare_fixture, diff_values};
+    use super::{Difference, compare_fixture, compare_fixture_report, diff_values};
 
     #[test]
     fn compare_ctb_fixtures_zero_diff() {
@@ -183,6 +214,43 @@ mod tests {
             assert_eq!(report.difference_count, 0, "{fixture}");
             assert!(report.differences.is_empty(), "{fixture}");
         }
+    }
+
+    #[test]
+    fn compare_missing_fixture_reports_structured_error() {
+        let report = compare_fixture_report("does_not_exist.ctb", false);
+        assert!(!report.exact);
+        assert!(
+            report.error.is_some(),
+            "missing path must land in error field"
+        );
+        assert!(report.differences.is_empty());
+    }
+
+    #[test]
+    fn compare_unsupported_extension_reports_structured_error() {
+        let report = compare_fixture_report("bom_utf8.txt", false);
+        assert_eq!(report.storage_kind, "unknown");
+        assert!(
+            report.error.is_some(),
+            "unsupported extension must land in error field"
+        );
+    }
+
+    #[test]
+    fn compare_corrupt_fixture_reports_structured_error() {
+        let dir = std::env::temp_dir().join("ct-t24-corrupt-ctd");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let bad = dir.join("bad.ctd");
+        std::fs::write(&bad, "<not well-formed xml").expect("write corrupt fixture");
+        let report = compare_fixture_report(bad.to_str().unwrap(), false);
+        assert!(!report.exact);
+        assert!(
+            report.error.is_some(),
+            "load/parse failure must land in error field"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
