@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-26T22:21:48+08:00",
+  "updated_at": "2026-12-26T22:23:32+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -56,15 +56,19 @@
     },
     "T0.4": {
       "milestone": "M0",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T0.4",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T0.4.md",
       "report": "docs/rust/reports/T0.4.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/oracle/cherrytree.sh --export_to_html_dir /tmp/ct_out2 crates/ct-testkit/fixtures/test_документ.ctb",
+        "exit": 0,
+        "report": "docs/rust/reports/T0.4.md"
+      },
       "blocker": null
     },
     "T0.5": {
