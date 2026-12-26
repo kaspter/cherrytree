@@ -9,7 +9,7 @@
 - **用途**：给 `.ctb` / `.ctd` / `.ctx` / `.ctz` / 目录多文件提供可重复、可 exact diff 的结构快照，供 L1/L2/L3 验收。
 - **证据等级**：[H] 计划与既有规格（core-model / ctd-schema / ctb-schema / crypt-container / richtext-markup / T1.4 handoff）；[S] 上游源码；[T] fixtures 实测（`crates/ct-testkit/fixtures/`，10 个存储 fixtures）。
 - **写域**：本 spec 文件。不实现往返/写入（T2.x），不放宽归一化以通过 diff；任何口径调整须写入 `docs/rust/plan/decisions.md` 并经 AH 确认。
-- **既有实现现状（定稿核对）**：`crates/ct-testkit/src/lib.rs` 已存在 `CanonicalDump` 信封、`schema_version=1`、`sha256_bytes()`、`sha256_file()`、`list_fixtures()`（相对路径 `/` 分隔、字节序排序、排除隐藏文件与 `README.md`）；**尚未实现**目录型多文件的规范列表哈希（见 §8），也尚未在 `CompareReport` 中回填 `source_sha256`。本文件 §8 为该缺失项给出确定性提案。
+- **既有实现现状（定稿核对）**：`crates/ct-testkit/src/lib.rs` 已存在 `CanonicalDump` 信封、`schema_version=1`、`sha256_bytes()`、`sha256_file()`、`list_fixtures()`（相对路径 `/` 分隔、字节序排序、排除隐藏文件与 `README.md`）；**尚未实现**目录型多文件的规范列表哈希（见 §8.2）。`source_sha256` 仅用于 `CanonicalDump` 信封，不进 `CompareReport`（§8.1/§9.1）。
 
 ## 1. 信封（envelope）
 
@@ -261,11 +261,12 @@
 | --- | --- | --- |
 | `ctb` | `ct_storage::ctb::load_ctb(path)` | 只读 SQLite 连接查询独立 6 表（`node/codebox/grid/image/children/bookmark`，RawTables 口径见 ctb-schema §5） |
 | `ctd` | `ct_storage::ctd::load_ctd(path)` | 独立 quick-xml 事件/DOM 解析与直接 XML 投影（口径同 ctd-schema §5） |
-| `ctx` | `ct_storage::crypt::load_encrypted(path, "7zr")`，内层 `.ctb` | 真值 = 明文 `test_документ.ctb` 的独立 SQLite truth（crypt-container §6）；dump 标记 `kind="ctx"`，内层 `ctb` 标记被外层覆盖 |
-| `ctz` | `ct_storage::crypt::load_encrypted(path, "7zr")`，内层 `.ctd` | 真值 = 明文 `test_документ.ctd` 的独立 XML truth（`kind="ctz"`）；`7zr.ctz` 真值 = `extract_encrypted(path, "7zr").bytes` 的独立 XML truth（只解密，不做模型加载） |
+| `ctx` | `ct_storage::crypt::load_encrypted(path, "7zr")`，内层 `.ctb` | 真值 = `extract_encrypted(path, "7zr").bytes` 解密内层字节的独立 SQLite truth：ct-testkit 用 rusqlite 直接读内层 6 表（不加载模型）；dump 标记 `kind="ctx"`，内层 `ctb` 标记被外层覆盖 |
+| `ctz` | `ct_storage::crypt::load_encrypted(path, "7zr")`，内层 `.ctd` | 真值 = 明文 `test_документ.ctd` 的独立 XML truth（`kind="ctz"`；T1.5 记录解出字节与明文 `.ctd` 逐字节相同，无编码差异，crypt-container §6）；`7zr.ctz` 真值 = `extract_encrypted(path, "7zr").bytes` 的独立 XML truth（只解密，不做模型加载） |
 | `multifile` | `ct_storage::multifile::load_multifile(path)`（T1.6 冻结接口） | 独立目录 walker：递归读 `subnodes.lst`（CSV int64 顺序）、`bookmarks.lst`（CSV 去重保序）、`<id>/node.xml`；按 `sha256sum` 在节点目录读普通文件 blob；共享节点按 `master_id` clone master 的 `NodeData`/`NodeContent`；畸形 XML 按 T1.6 冻结语义 header-only 兜底：提取 `<cherrytree>`/`<node ...>` 头部，强制 `readonly="1"`，正文替换为 `<rich_text>PARSING ERROR</rich_text>`（`SourCherry`：1 节点 `name="ChatGPT"`、`is_readonly=true`、纯文本 `PARSING ERROR`） |
 
 - 加密 fixture 口令仅测试常量 `"7zr"`，不进生产 API 默认值。
+- **`.ctx` 真值取解密内层字节而非明文 `.ctb` 的原因**：T1.5 已记录明文 `test_документ.ctb` 与容器内 `.ctb` 在 `children.master_id` 存在 NULL vs 0 的已知编码差异（crypt-container §6）；按 §2.7/§4.5 的 NULL 保留口径，用明文 raw truth 会与实际容器字节/加载模型不一致，因此 `.ctx` 真值取容器内解密字节的独立 SQLite 投影；明文 `.ctb` 仅作 T1.5 等价性对照，不作为 `.ctx` canonical 真值。
 - 共享节点去重口径：`nodes`/`codeboxes`/`grids`/`images` 不含共享 clone 条目；`children` 保留共享行。
 - 节点富文本子树之外的表行/XML 树/目录/属性一律独立解析（§6）。
 
@@ -274,7 +275,7 @@
 ### 8.1 单文件（`.ctb` / `.ctd` / `.ctx` / `.ctz`）
 
 - `source_sha256` = 实际被打开的磁盘字节流的小写 hex SHA-256（流式 64 KiB 分块，复用 `sha256_file` 语义）：`.ctx`/`.ctz` 为**外层容器字节**，不是解密后的内层字节；内层提取字节哈希按 crypt-container §6 单独记录，不进本信封。
-- 现有 `sha256_bytes()`（内存字节）与 `sha256_file()`（流式）已实现；`CanonicalDump.source_sha256` 信封字段已存在，但当前 `CompareReport` 尚未回填，T1.7 接入。
+- 现有 `sha256_bytes()`（内存字节）与 `sha256_file()`（流式）已实现；`source_sha256` 只属于 `CanonicalDump` 信封，用于源完整性确认。`CompareReport` 字段集合按 §9.1 固定（仅可选 `error` 扩展字段），不强制回填 `source_sha256`，避免与非冻结报告字段冲突。
 
 ### 8.2 目录型多文件（`multifile`）——确定性提案（lib.rs 现无实现/占位，B2 按此实现）
 
