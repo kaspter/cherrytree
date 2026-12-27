@@ -241,3 +241,56 @@ cargo run -p ct-testkit -- replay --all
 | OBS-03 | 待办勾选控件外观（☐/☑/☒ 文本符号 vs 独立 checkbox 渲染） | v1 文本符号口径；独立控件待 gpui-rich 能力确认 |
 | OBS-04 | 是否在 IR 引入显式列表块类型（替代纯文本前缀解析） | v1 沿用上游纯文本模型；显式模型属后续波次评估，需同步改 core/format/storage 与回放基准 |
 | OBS-05 | 多语言 bullet/编号符号集与 `chars_listbul/chars_todo` 自定义 | 跟随配置；配置缺失/非法回退默认集（§2.3） |
+
+## 15. B 阶段回填（2026-12-27，`agent/T5.5-impl`，基线 `c58381e8`）
+
+> 本节为 B 实现落地后的回填记录；A 阶段冻结口径以 §2–§11 为准。
+
+### 15.1 实现落点
+
+| 层 | 文件 | 内容 |
+| --- | --- | --- |
+| 解析/前缀改写/层级/重排 | `crates/ct-editor/src/list_edit.rs` | 符号常量、`ListType/ListInfo/IndentConfig/ListEditError`、`parse_list_info`、`strip_body_runs`、`render_prefix`、`renumber`、`ListEditService` |
+| 段落换行回调 | `crates/ct-editor/src/paragraph_edit.rs` | `ParagraphEditService::on_enter` / `on_soft_break`（续表/空项退出/软换行） |
+| 导出 | `crates/ct-editor/src/lib.rs` | `pub mod list_edit/paragraph_edit`；类型与服务 re-export |
+| 集成测试 | `tests/list_edit.rs`、`tests/paragraph_edit.rs` | L-01..L-13、L-16..L-18 与 L-14/L-15，含只读门禁、越界、桥往返 |
+
+### 15.2 实际公开 API（替代 §10 trait 草案的 B 落地形态）
+
+服务直接作用于 `ct_core::NodeContent`，行/段以 `usize` 索引定位；`DocPos/DocRange` 与段落迭代器由 T5.1 桥/T5.3 视图层映射后传入。
+
+```text
+ListEditService::new(readonly: bool, config: IndentConfig)
+ListEditService::list_info_at(&NodeContent, index) -> Option<ListInfo>
+ListEditService::toggle_list(&mut NodeContent, Range<usize>, ListType) -> Result<bool, ListEditError>
+ListEditService::selection_indent(&mut NodeContent, Range<usize>, increase: bool) -> Result<bool, ListEditError>
+ListEditService::todo_rotate(&mut NodeContent, index) -> Result<bool, ListEditError>
+ListEditService::indent_paragraph(&mut NodeContent, Range<usize>, increase: bool) -> Result<bool, ListEditError>
+ListEditService::renumber_following(&mut NodeContent, from, start: i32, level: u32) -> Result<(), ListEditError>
+
+ParagraphEditService::new(readonly: bool)
+ParagraphEditService::on_enter(&mut NodeContent, index) -> Result<Option<usize>, ListEditError>
+ParagraphEditService::on_soft_break(&mut NodeContent, index) -> Result<Option<usize>, ListEditError>
+```
+
+- 类型：`ListType { None, Bullet, Number, Todo }`；`ListInfo { r#type, num_seq, level, aux, startoffs }`；
+  `IndentConfig { spaces_instead_tabs, tabs_width }`；`ListEditError { ReadOnly, OutOfRange, InvalidList }`。
+- 常量：`BULLET_CHARS[6]`、`TODO_CHARS[3]`、`NUM_SEPARATORS[4]`、`SPACES_PER_LEVEL=3`。
+
+### 15.3 对齐状态
+
+| 假设 | B 落地 | 状态 |
+| --- | --- | --- |
+| A1 桥提供段落迭代器/选区映射 | 服务以 `usize` 行索引接收；`startoffs` 保留在 `ListInfo` 供桥层回填 | `[T5.1-ALIGN]` 待桥视图接线核对段首/段尾偏移 |
+| A2 core 无字符级写 API | 前缀改写在本层完成后整体回写 `NodeContent`；不触碰 core 结构 | `[T5.1-ALIGN]` |
+| A3 回车/退格/软换行输入主路径归 T5.3 | `on_enter/on_soft_break` 为语义回调；点击命中待办符号位、IME、选区归 T5.3 | `[T5.3-ALIGN]` |
+| A4 事务包裹/脏标记归 T5.2 | 列表切换、缩进、重排、待办、段落缩进各出一个变更请求；重排为内部改写不单独入栈 | `[T5.2-ALIGN]` |
+
+### 15.4 B 阶段口径备注
+
+- 前缀改写保留段内多 run 字符格式：`strip_body_runs` 按字符数剥离前缀，剩余 run 原样保留（§3.2，L-01）。
+- 层级变更后的双重编号：旧层级存活兄弟按前序同级兄弟 +1 续号；新层级被移动项按选区顺序 1..k 编号，外部后续兄弟续 k+1（对照 `ct_list.cc:539-551`）。
+- 空行分隔的编号段各自独立计数；缩排续行（`None` 但有行首空格）在重排扫描中跳过，空白行才断开分段（§5）。
+- 待办防连点时间戳守卫在视图层；服务每次调用走一步（§7，OBS-03）。
+- 非列表行回车的 `auto_indent` 缩进继承 v1 未实现（OBS-01）；`on_enter` 对 `None` 行返回 `Ok(None)`。
+- 段首退格合并/跨段前缀继承口径未实现，待 T5.3 输入层定稿（OBS-02）。
