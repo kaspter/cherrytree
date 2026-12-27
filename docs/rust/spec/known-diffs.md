@@ -96,3 +96,69 @@
 - 各任务独立 C 结论：T2.1 PASS with minors（桥接已由 fix 撤销）、T2.2 PASS、T2.3 PASS with minors、T2.5 PASS、T2.6 PASS、T2.4 PASS with minors、fix-ctb-norm PASS with minors；全部 0 BLOCKER / 0 MAJOR / 0 未关闭前序 MINOR。
 - 实测基线：`compare` 10 fixtures exact 0 diff；`roundtrip --all` 9 passed + `SourCherry` excluded（KD-15 note）+ property 100/100；`check.sh` 门禁全绿。
 - **无阻断 M2 Gate 的已知差异；M2 Gate 自动判定可 PASS，待 AH/北仑人工确认后合入 `RustCT` 并打 tag `m2`。**
+## 4. M3 Gate 前复核（2026-12-27，T3.1/T3.2/T3.3/T3.5/T3.6；T3.4 受阻）
+
+复核人：A0；依据：各任务 spec/report/verify + 独立 C 审查（`/tmp/ct-t31-c-review.md`、`/tmp/ct-t32-c-review.md`、`/tmp/ct-t33-c-review.md`、`/tmp/ct-t35-c-review.md`、`/tmp/ct-t36-c-review.md`）与 `reimpl` 全量复跑。T3.4 因新增 PDF/字体依赖待 AH 选型（见 `blockers.md`），本批未含其实现。
+
+### 4.1 T3.1 `ct-search` 已知差异（KD-S1–KD-S7，均不阻断）
+
+| 编号 | 位置 | 摘要 | 证据等级 | 影响 | 处置 |
+| --- | --- | --- | --- | --- | --- |
+| KD-S1 | `ct-search` v1 | 不支持正则、多词 AND/OR、忽略变音符、时间过滤、方向/选区迭代、替换串反向引用 | `[S]` | 仅字面量子串匹配 | 接受（M3 headless 边界）；T5.11 编辑器接入时按需补 |
+| KD-S2 | `ct-search` 匹配 | 名称与标签拆为独立字段；跨 `name + 空格 + tags` 分界的模式不命中 | `[R]` | 语义影响小 | 接受 |
+| KD-S3 | `ct-search` 替换 | 跨 span 替换沿用首 span 样式，未复刻上游区间标签并集套用 | `[R]` | 替换文本样式可能较上游简化 | 接受；待 core 具备 span 标签合并能力后对齐 |
+| KD-S4 | `ct-search` 大小写/词边界 | Rust `to_lowercase` / `is_alphanumeric` 近似 ICU/PCRE，Turkic/连字符/emoji 边界可能不同 | `[R]` | 少数边缘匹配差异 | 接受并已单测固化近似口径 |
+| KD-S5 | `ct-search` 表格/File-Fold | 表格仅按原始 XML 文本查找，不支持单元格级；File/Fold 链接目标不替换 | `[S][R]` | 表格/文件链接替换受限 | 接受；依赖结构化表格访问器后续任务 |
+| KD-S6 | `ct-search` 不可替换字段 | 标签串、嵌入文件名、锚点名只查找不替换；与上游一致（非语义差异，记录备查） | `[S]` | 无 | 接受 |
+| KD-S7 | `ct-search` LinkTarget | 未启用 `ct-format` path 依赖，采用内联 Webs/Node 前缀与 base64 解码近似；未做 `LinkTarget::parse/to_raw` roundtrip | `[S][R]` | 特殊控制字符/边界序列化可能与 ct-format 微差 | 接受（B/C 复核一致）；后续批准依赖后替换并补 roundtrip 单测 |
+
+### 4.2 T3.2 TXT 导出已知差异（不阻断）
+
+| 编号 | 摘要 | 处置 |
+| --- | --- | --- |
+| KD-TXT-01 | `export_txt_document` 纯 IR 入口无源文档名，单文件 stem 固定 `document`；`export_txt_dir` 使用源基名 | 接受（API 口径，verify 固化） |
+| KD-TXT-02 | 文件名去重键用 `to_lowercase()` 近似上游 NFC+casefold；层级名按 UTF-8 字节计量并预留 `.txt` 4 字节（stem 预算 138；上游按 UTF-16/142 字节） | 接受（可复现优先；极端 Unicode 长度差异后续） |
+| KD-TXT-03 | 加密容器缺口令返回 `InvalidOption`（上游 CLI 退出码/文案未稳定取证） | 接受；T3.6 按 CLI 退出码口径处理 |
+| KD-TXT-04 | 表格间单空格行/空文档/全净化字符名等极端样例无上游 fixture，以合成向量固化；`h_rule` 冻结 33 个 `~`（不读配置自定义） | 接受；配置集成后复核 |
+| KD-TXT-05 | 扁平 `txt*.rs` 用 `#[path]` 声明子模块；oracle 门以绝对路径/`CT_ORACLE_BIN` 回退，缺失时跳过 | 接受（仅组织/测试口径） |
+
+### 4.3 T3.3 HTML 导出已知差异（不阻断）
+
+| 编号 | 摘要 | 处置 |
+| --- | --- | --- |
+| KD-20（D-10） | 目标父级为已存在普通文件：上游静默无产出，Rust 收紧为 `InvalidOutputPath` | 接受（落盘安全收紧）；待 M3 Gate 确认 |
+| KD-HTML-01（D-1） | 代码型节点/codebox 上游有语法高亮 `<span style="color:…">`；Rust core 模型无高亮 span，输出无色 `<pre>`/`<div class="codebox">` | 接受；后续 core 支持高亮后再补齐（结构/清单/富文本已对齐） |
+| KD-HTML-02（D-2/D-3） | `ImageLatex` alt 用相对路径 `images/<id>-<n>.png`；占位图为自生成 1×1 透明 PNG（68 B），非上游 `ct_warning` 48×48；不调用 latex/dvipng 子进程 | 接受（M3 不调子进程；PDF/LaTeX 栅格化转后续） |
+| KD-HTML-04（D-4） | File/Fold 相对路径 canonical 留 T3.6 组装层；导出层仅持 basename | 接受（分层职责） |
+| KD-HTML-05（OBS-7） | 内嵌 PNG 按原始 blob 落盘，上游经 GdkPixbuf 重编码导致字节差异（如 MULTI `2-1.png`）；结构/像素语义一致 | 接受（原样保留 byte 更保真） |
+| KD-HTML-06 | `base64` 为预置依赖但 v1 未 `use`；T3.6 合入后清理，不在本任务改 Cargo | 接受（依赖预置待清理） |
+| KD-HTML-07 | 无 fixture 触发的 `[O]` 分支（嵌套列表、RTL、invisible、`index_in_page=false`、书签、`roots` 子树）已按源码实现但行为断言暂缺 | 转后续补 fixture；不阻断 |
+
+### 4.4 T3.5 导入器已知差异（KD-IM-01–KD-IM-10，均不阻断）
+
+| 编号 | 摘要 | 处置 |
+| --- | --- | --- |
+| KD-IM-01 | 图片不嵌入：data-URI/HTTP/本地图片不解码为 PNG blob；MD alt 保留、其他 widget 丢弃 | 接受（v1 无 `image`/`png` 依赖与网络）；后续解码 crate 补 |
+| KD-IM-02 | 编码仅 UTF-8（BOM 剥离，非法报 `Decode`）；不转码 UTF-16/32、Windows-1252，不嗅探 | 接受（离线依赖边界） |
+| KD-IM-03 | HTML/MD 表格降级纯文本行（单元格 `" | "` 连接），不生成 `AnchoredObject::Table` | 接受（结构化表格转后续） |
+| KD-IM-04 | 节点时间戳 `ts_creation/ts_last_save = 0`（上游 `time(nullptr)`） | 接受（确定性优先；上层挂载时可补） |
+| KD-IM-05 | 颜色解析简化：近黑/近白丢弃与对比度保证未实现，颜色串透传 | 接受（渲染差异，后续颜色工具补齐） |
+| KD-IM-06 | 目录条目按文件名字典序（上游 `Glib::Dir` 顺序不定） | 接受（可复现优先） |
+| KD-IM-07 | Tomboy notebook 父节点归并：v1 同名归并为单父，上游逐 note 包一层 | 接受（树层级可能差一层；现有合成向量固化） |
+| KD-IM-08 | 无 GUI 交互：不弹父节点/编码/下载对话框；产物为游离 `Document` | 接受（调用方/T6.x 负责挂载） |
+| KD-IM-09（O1） | KeepNote 对回收站小写 `trash` 也做大小写不敏感排除（上游字面仅 `__TRASH__`/`__NOTEBOOK__`；fixture 实际为 `trash/`） | 接受（跟随 fixture/规格 §6.6；若后续严格上游可回退） |
+| KD-IM-10（O3） | Zim/KeepNote 按上游运行时丢弃无内容顶层包装节点（与规格 §3.2 文字表述的“保留”略有出入） | 接受（与上游 `ct_actions_import.cc:483-489` 一致） |
+
+### 4.5 T3.6 CLI 已知差异（不阻断）
+
+| 编号 | 摘要 | 处置 |
+| --- | --- | --- |
+| KD-CLI-01（D-1） | 导出批次中任一文件失败：上游逐文件 try/catch 继续且最终 exit 0；v1 收紧为 exit 1 | 接受（失败可感知；M3 Gate 人工确认） |
+| KD-CLI-02（D-3） | `--version` 上游输出 `CherryTree 1.7.4`；v1 输出 workspace 版本（`0.1.0`） | 记录待 A0/AH 最终确认展示策略；不阻断 |
+| KD-CLI-03 | 无参数启动上游开 GUI；v1 headless 无可执行动作 exit 2；未知/未实现选项（duplicate/name/pdf/new_window/secondary_session）exit 2；`--node-id`/`--node` 仅解析与冲突校验，聚焦动作预留 | 接受（headless 范围冻结；写操作留后续） |
+| KD-CLI-04 | oracle TXT 单文件及部分加密失败路径在沙箱挂起（timeout 124），CLI 退出码/文案以规格 §5 + 单测固化 | 接受（证据等级 `[S]+[T]`，缺口令 `[O]` 未定） |
+
+### 4.6 M3 复核结论
+
+- T3.1/T3.2/T3.3/T3.5：独立 C 审查最终 PASS / PASS with minors，所有 BLOCKER/MAJOR 已闭环；T3.6 独立 C PASS with minors，合并前将补齐 4 项 MINOR。无未登记的产品差异。
+- **T3.4（PDF 导出）受阻**：A 阶段 spike/规格/任务卡已入库，但离线锁定依赖无 PDF/字体/排版库，需 AH 按 `docs/rust/plan/blockers.md` 选择 P1/P2/P3 并批准新增依赖；T3.4 未实现，M3 Gate 不能判定通过，待 AH 决策后继续。

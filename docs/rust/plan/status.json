@@ -315,80 +315,110 @@
     },
     "T3.1": {
       "milestone": "M3",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T3.1",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 3,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.1.md",
       "report": "docs/rust/reports/T3.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-search --offline --locked && cargo test --workspace --offline --locked && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T3.1.md"
+      },
       "blocker": null
     },
     "T3.2": {
       "milestone": "M3",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T3.2",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 3,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.2.md",
       "report": "docs/rust/reports/T3.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-export --offline --locked && cargo test --workspace --offline --locked && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T3.2.md"
+      },
       "blocker": null
     },
     "T3.3": {
       "milestone": "M3",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T3.3",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 3,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.3.md",
       "report": "docs/rust/reports/T3.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-export --offline --locked && cargo test --workspace --offline --locked && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T3.3.md"
+      },
       "blocker": null
     },
     "T3.4": {
       "milestone": "M3",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "blocked",
+      "owner": "W1",
+      "branch": "agent/T3.4",
       "au_planned": 3,
       "au_spent": 0,
-      "attempts": 0,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.4.md",
       "report": "docs/rust/reports/T3.4.md",
       "last_check": null,
-      "blocker": null
+      "blocker": {
+        "reason": "PDF export backend requires new third-party dependencies (no PDF/font/layout crate in locked baseline); A stage spike+spec complete, B cannot start until AH approves backend route/crates.",
+        "options": [
+          "P1: cairo-rs 0.22.11 + pango 0.22.9 + pangocairo 0.22.9 (system libs, same stack as upstream)",
+          "P2: printpdf 0.14.0 (pure Rust, MIT AND BSD-3-Clause)",
+          "defer T3.4 to later milestone"
+        ],
+        "needs": "AH",
+        "ref": "docs/rust/plan/blockers.md#T3.4",
+        "spike": "docs/rust/spikes/pdf-typography.md"
+      }
     },
     "T3.5": {
       "milestone": "M3",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T3.5",
       "au_planned": 6,
-      "au_spent": 0,
+      "au_spent": 6,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.5.md",
       "report": "docs/rust/reports/T3.5.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-import --offline --locked && cargo test --workspace --offline --locked && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T3.5.md"
+      },
       "blocker": null
     },
     "T3.6": {
       "milestone": "M3",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W2",
+      "branch": "agent/T3.6",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 0,
       "handoff": "docs/rust/plan/handoff/T3.6.md",
       "report": "docs/rust/reports/T3.6.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-cli --offline --locked && cargo test --workspace --offline --locked && bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T3.6.md"
+      },
       "blocker": null
     },
     "T4.1": {
