@@ -12,7 +12,11 @@ workspace = true
 
 [dependencies]
 ct-core = { path = "../ct-core" }
+ct-format = { path = "../ct-format" }
 gpui-rich = { workspace = true }
 tracing = { workspace = true }
 base64 = { workspace = true }
 png = { workspace = true }
+
+[dev-dependencies]
+ct-storage = { path = "../ct-storage" }

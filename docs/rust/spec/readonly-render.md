@@ -71,22 +71,23 @@ ct-ui 接线层：节点切换、链接分发、主题/配置、树选中联动�
 - **节点粒度**：一个节点对应一份 gpui-rich `Document`；切换节点时重建该节点的 `Document` 并通过 `RichDocumentView::replace_document` 替换（§7.2），不为每个节点常驻一个 view。
 - **只读不变量**：本任务路径上不构造任何 `Transaction`/编辑命令；`Document` 组装完成后视为快照。
 
-### 1.2 模块建议（B 阶段落点）
+### 1.2 模块落点（B 阶段实际）
 
 ```text
 crates/ct-editor/src/
   lib.rs            // 重导出；#![forbid(unsafe_code)]
   render/
-    model.rs        // RenderNode/RenderBlock/RenderSpan/RenderObject 纯结构
-    style_map.rs    // NodeStyleBase + SpanStyle → InlineStyle；颜色解析（纯函数）
-    table_grid.rs   // Table.text → 解析网格（行列/列宽）；纯函数
-    codebox.rs      // CodeBox → gpui code_block BlockNode 组装
-    object.rs       // AnchoredObject → inline object / leaf block 组装
-    builder.rs      // NodeContent → gpui-rich Document（顺序与 offset 注入）
-    pane.rs         // ReadonlyPane：封装 RichDocumentView、policy、事件回调
+    mod.rs          // 子模块导出
+    model.rs        // RenderNode/RenderBlock/RenderObject 纯结构（无 gpui 类型）
+    style_map.rs    // 基底 + span → InlineStyle/BlockStyle；颜色解析（纯函数）
+    table_grid.rs   // Table.text → 纯文本网格（行列/列宽/容错）（纯函数）
+    builder.rs      // render model → gpui-rich Document（代码框/表格/图片/锚点/占位组装）
+    pane.rs         // ReadonlyPane：封装 RichDocumentView、viewer 策略、事件回调
+  tests/
+    render_fixtures.rs  // 逐节点构建快照的集成冒烟（ct-storage dev-dep）
 ```
 
-模块文件清单为建议；B 可按实现合并/拆分，但纯函数映射层（`style_map.rs`/`table_grid.rs`/颜色解析）必须与 GPUI 视图层分离并可在无显示环境下单测。
+模块文件清单为建议；B 阶段将原建议的 `codebox.rs`/`object.rs` 并入 `builder.rs`。纯函数映射层（`style_map.rs`/`table_grid.rs`/颜色解析）与 GPUI 视图层（`pane.rs`）分离，可在无显示环境下单测。
 
 ### 1.3 与上游渲染管线的对应关系
 
@@ -214,7 +215,7 @@ crates/ct-editor/src/
 | --- | --- |
 | `text` | 按 `\n` 分段进入代码块 `InlineContent`；保留原始空白/缩进/Unicode |
 | `syntax` | `CodeBlockData.language = Some(syntax)`；空串/`plain-text`/`custom-colors`/表格单元格标识 → `None` |
-| `show_line_numbers` | `true` → 配置代码行号槽宽度（gpui-rich 行号由 `code_line_number_gutter_pt` chrome metric > 0 触发，`layout/block.rs:680-696`）；`false` → 槽宽 0 |
+| `show_line_numbers` | v1 **未映射**到行号槽开关（字段保留在 render model）；行号呈现随 T5.6 代码框能力一并接入（KD-RO-11） |
 | `highlight_brackets` | v1 不实现括号匹配高亮（纯展示）；字段保留，登记 §9.2 |
 | `width/height/width_in_pixels` | v1 按内容自适应；固定宽高约束延迟 T5.6；`justification` 映射到块对齐 |
 | 折行 | v1 跟随 gpui-rich 代码块默认折行；不做上游 `codeboxAutoResize*` 配置映射 |
@@ -347,30 +348,32 @@ crates/ct-editor/src/
 - 正文/等宽/代码字体名由 T4.1 配置层提供（上游 `rtFont/codeFont/monospaceFont`，`ct_config.h:213-224`）；v1 builder 接收字体名覆盖，缺省回退 gpui-rich 主题字体与 `"monospace"`。
 - CJK 字体回退依赖系统 fontconfig（`gpui-linux.md` §2.2：WQY Zen Hei / Noto Sans CJK）；CI/新环境需预装 CJK 字体，否则中文显示豆腐块（R6 跟踪项）。
 
-## 7. 节点切换、滚动、锚点定位与 T4.1/T4.2 接口假设
+## 7. 节点切换、滚动、锚点定位与 T4.1/T4.2 接口对接
 
-> T4.1（`ct-ui` 外壳）与 T4.2（树侧栏）在本基线尚未落盘规格（`docs/rust/spec/ui-shell.md` 未存在）；以下为 **T4.3 对上游接口的假设**，T4.1/T4.2 落地后由 A0 对齐；若实际接口签名不同，以契约对齐记录回填本节。
+> [O] B 阶段复核：T4.1 外壳已合入 `reimpl`（`ui-shell.md` + `crates/ct-ui/src/app.rs`），其内容区仍是占位槽（`app.rs` "Editor (T4.3 slot)"），`ShellApp`/`ShellState` 尚未持有 `Document`。本轮 ct-editor 落地了 `ReadonlyPane`，但**未在 ct-ui 接线**（避免与 T4.2 树侧栏冲突）；外壳接入、Document 持有与链接/节点跳转动作分发随 T4.4 完成。T4.2 树选中事件签名尚未落地，仍为假设。
 
-### 7.1 接口假设（T4.1 外壳）
-
-- ct-ui 拥有 `App`/窗口/主题/配置；构造 ct-editor 提供的只读 pane 元素并放入内容区。
-- ct-editor 暴露（建议签名，`pane.rs`）：
+### 7.1 实际落地的 ct-editor 接口（`render/pane.rs`）
 
 ```rust
 // ct-editor（W2 界面层 crate，可使用 gpui 类型）
-pub struct ReadonlyPane { view: Entity<RichDocumentView> }
+pub struct ReadonlyPane { view: Entity<RichDocumentView>, _link_subscription: Option<Subscription> }
 
 impl ReadonlyPane {
-    /// 用指定节点内容构建只读视图；document 为只读引用。
-    pub fn new(document: &Document, node_id: NodeId, cx: &mut Context<Self>) -> Self;
-    /// 切换节点：重建 gpui Document 并替换当前视图。
-    pub fn show_node(&mut self, document: &Document, node_id: NodeId, cx: &mut Context<Self>);
-    /// 事件订阅：链接激活（host 分发）、请求上下文菜单等。
-    pub fn on_link_activated(&mut self, f: impl Fn(LinkTarget, &mut App) + 'static, cx: &mut Context<Self>);
+    /// 用指定节点内容构建只读视图；节点不存在返回 `None`。
+    pub fn new(document: &Document, node_id: NodeId, cx: &mut Context<Self>) -> Option<Self>;
+    /// 切换节点：重建 gpui Document 并 `replace_document`；节点不存在返回 `false`，保留旧快照。
+    pub fn show_node(&mut self, document: &Document, node_id: NodeId, cx: &mut Context<Self>) -> bool;
+    /// 链接激活回调；href 在 pane 内重新解析为 `ct_format::LinkTarget` 后上交 host。
+    pub fn on_link_activated<F>(&mut self, cx: &mut Context<Self>, handler: F)
+        where F: FnMut(LinkTarget, &mut Context<Self>) + 'static;
+    /// 底层视图句柄，供 ct-ui 装配 `RichEditor` 框架。
+    pub fn view(&self) -> &Entity<RichDocumentView>;
 }
 ```
 
-- 主题/配置变化时，pane 通过 `ViewConfigPatch` 重新配置（`RichDocumentView::configure`），不重建视图。
+- 构造：`ViewConfig::default()` + `with_policy(InteractionPolicy::viewer())` + `with_theme(ThemeSource::FollowApp)`，`open_external_links = false`。
+- 主题/配置变化时，pane 可经 `RichDocumentView::configure(ViewConfigPatch)` 重配，不重建视图（T4.4 接线时使用）。
+- 与 T4.1 的对接点：`ShellApp` 在内容槽持有 `Entity<ReadonlyPane>`，Document 引用由 T4.2/动作层提供；`ReadonlyPane::view()` 交给 `RichEditor::new` + `focus_ring(false)` 框架。
 
 ### 7.2 节点切换与滚动
 
@@ -403,6 +406,8 @@ impl ReadonlyPane {
 | 容错向量 | 超长单行文本、空文本 span、损坏 PNG 字节、LaTeX 源码截断、嵌入文件空 blob、未知 scale/family/justification token |
 
 ### 8.2 走查与冒烟（Xvfb，产物不入库）
+
+> [O] B 阶段实际：`ct-editor` 本轮无窗口宿主（pane 未接入 ct-ui），窗口级 Xvfb 截图走查随 T4.4 外壳接线执行；本轮已完成无显示环境冒烟——13 个纯函数/模型单测 + 5 个 fixtures 逐节点集成构建测试全部通过（§8.1）。下列六条判据为 T4.4 窗口走查口径。
 
 - fixtures 范围：`test_документ.ctb/.ctd`（覆盖全部 8 类对象 + 全样式槽）、`MULTI_NODE_TEST_FIXTURE.ctd`（codebox/table/image 重复组合）、其余可打开 fixtures 逐个节点走查。
 - 冒烟判据：

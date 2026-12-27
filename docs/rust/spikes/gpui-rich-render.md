@@ -36,7 +36,7 @@
 
 - `TableBlock { columns: Vec<ColumnSpec>, column_kinds, rows: Vec<TableRow>, border_style: TableBorderStyle }`（`:395`）；`ColumnSpec::FixedPt(f32)/Ratio(f32)/Auto`；`TableBorderStyle { width_pt, color }`（默认 0.75pt / `#d0d7de`）。
 - `TableRow { is_header, cells: Vec<TableCell> }`；`TableCell { id, colspan, rowspan, background, padding_pt, valign: CellVAlign, blocks: Vec<BlockNode> }`。
-- 内置表构造：`BlockNode::table(TableBlock)`（`:715`，`kind = block_kinds::TABLE`）；`Document::push_block` 入树；`is_builtin_table()`（`:977`）。
+- 内置表构造：`BlockKind::table(TableBlock)`（`:715`，`kind = block_kinds::TABLE`）→ `BlockNode::new(id, BlockKind::table(table), BlockStyle::default())` → `Document::push_block` 入树；无 `BlockNode::table` 便捷构造器。`is_builtin_table()`（`:977`）。
 - 内置表格渲染在 `gpui/element.rs` + `gpui/element/paint.rs`：画边框、单元格背景、表头背景；border 取 `TableBorderStyle`。
 
 ## 5. 代码块（`model/block.rs` / `layout/block.rs`）
@@ -56,6 +56,6 @@
 
 ## 8. 未在 0.1.0-pre.3 验证 / 缺口
 
-- 自定义 leaf/grid 渲染器注册链路（`BlockRenderer`/`register_block_renderer`）签名已见（`gpui/view.rs:1113`），B 阶段首次实现占位块（LaTeX/嵌文件/锚点图标）时在 Xvfb 复核渲染回调契约。
+- 自定义 leaf/grid 渲染器注册链路（`BlockRenderer`/`register_block_renderer`）签名已见（`gpui/view.rs:1113`），B 阶段未使用：v1 占位全部走内置 `SmartChip`（锚点/破损图片）或普通段落（LaTeX/嵌文件标签），未注册自定义块/内联渲染器。
 - 资产管线返回图片原生尺寸的路径未确认；v1 经 `png` crate 读 IHDR 取值（规格 §4.4.1）。
-- 未冷编译：API 结论以 registry 源码为准；首次编译在 B 阶段复用共享 `target`，不做冷启动。
+- B 阶段已在共享 `target` 冷编译通过（`cargo test -p ct-editor`）；API 结论与 registry 源码一致，未见签名漂移。
