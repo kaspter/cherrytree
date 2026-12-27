@@ -34,6 +34,7 @@ all = { level = "warn", priority = -1 }
 [workspace.dependencies]
 base64 = "=0.23.1"
 bitflags = "=2.13.2"
+printpdf = { version = "=0.14.0", default-features = false, features = ["png"] }
 clap = { version = "=4.6.10", features = ["derive"] }
 quick-xml = "=0.43.0"
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
@@ -73,7 +74,6 @@ encoding_rs = "=0.8.44"
 cairo-rs = "=0.22.11"
 pango = "=0.22.9"
 pangocairo = "=0.22.9"
-printpdf = "=0.14.0"
 typst = "=0.15.1"
 rust-ini = "=0.21.3"
 gettext-rs = "=0.9.0"
