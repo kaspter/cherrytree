@@ -1,3 +1,32 @@
+//! GPUI shell for the CherryTree Rust reimplementation.
+//!
+//! T4.1 delivers the bootable main window shell: command registry, shortcut
+//! mapping, theme scheme loading, startup configuration and the placeholder
+//! layout slots consumed by T4.2 (tree sidebar), T4.3 (read-only rendering)
+//! and T4.4 (status bar). The pure logic modules ([`commands`], [`keys`],
+//! [`theme`], [`config`], [`shell_state`]) are display-free and unit-tested
+//! headless; only [`app`] touches GPUI types.
+//!
+//! T4.4 adds the status bar / bookmark / link navigation / read-only models
+//! and adapter traits: [`statusbar`], [`bookmarks`], [`navigation`],
+//! [`readonly`]. These are display-free; T4.2/T4.3 implement the tree and
+//! rendering adapters and the GPUI views attach behind the reserved slots.
+//!
+//! Spec: `docs/rust/spec/ui-shell.md`, `docs/rust/spec/statusbar-navigation.md`.
+
 #![forbid(unsafe_code)]
 
-//! GPUI shell: main window, tree sidebar, menus, dialogs, preferences, themes.
+pub mod app;
+pub mod bookmarks;
+pub mod commands;
+pub mod config;
+pub mod error;
+pub mod keys;
+pub mod navigation;
+pub mod readonly;
+pub mod shell_state;
+pub mod statusbar;
+pub mod theme;
+pub mod tree;
+
+pub use error::UiError;

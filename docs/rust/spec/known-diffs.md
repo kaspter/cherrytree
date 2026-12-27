@@ -181,3 +181,18 @@
 - T3.4 经 AH 选定 P2 `printpdf 0.14.0`（`decisions.md` D7），B 提交 `c8a1d5a6`/`f8b1f27c`，A0 预置 `4827313f`，合并 `6e7dddc3`；单轮聚焦 C/AV 审查结论 **PASS with minors**（`/tmp/ct-t34-c-review.md`，无 BLOCKER；1 项潜在 MAJOR 记为 KD-PDF-07 非阻断跟进）。
 - C 独立验收（offline + locked）：`cargo test -p ct-export` 69 passed、`cargo test --workspace` 511 passed、fmt/clippy/check.sh 全绿；外部抽查 unicode 链接 1 页 4 条 `/URI` 与上游逐串一致、`%%EOF`、双跑 SHA-256 一致；依赖闭包全为宽松许可（MIT/Apache/BSD/Zlib/0BSD/Unlicense），无 fontconfig/GTK/Pango/azul 系统绑定。
 - 前述 KD-S/TXT/HTML/IM/CLI 与新增 KD-PDF-01…08 均已登记；无阻断 M3 Gate 的已知差异。D-1/KD-CLI-01、KD-CLI-02 仍待 AH 人工确认展示策略，不影响自动 Gate。
+
+### 4.9 M4 GPUI 外壳与只读浏览已知差异（均不阻断 M4 Gate；按北仑提速规则登记不返工）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-UI-01（T4.1 m1/m2/m3/m4） | T4.1 C/AV | `Other` 命令类别未使用且文案与上游不完全一致；`ActionContext` 预留变体未标注 reserved；书签分类偏离上游（`handle_bookmarks` 暂归 Navigation）；`tests/shell.rs` 类别集合缺 Bookmarks | 记录；T4.5+/菜单接线时统一 |
+| KD-UI-02（T4.1 m5/m9/m11） | T4.1 C/AV | `fallback_fg/bg` 预留未消费；smoke 未校验 Xvfb 存活（本轮已改为进程组清理+超时，仍以应用存活为准）；命名色表为 CSS 命名色子集 | 记录；T5 主题完善 |
+| KD-TREE-01（T4.2 OBS） | T4.2 B/C | 树视图仅只读投影：拖拽重排未接 `NodeTree::move_node` 写路径；展开/折叠点击、↑↓←→/Home/End/Enter、Ctrl/Shift 修饰键、行缓存、tooltip、树线、右布局、图标明暗变体、长名换行、会话展开态恢复、行内粗/斜/下划线/删除线未落地；未知语法图标回落 `ct_code`（规格要求默认文本图标）；图标线性查找；`TargetNotFound` 缺单测；资产体积报告文案 4.8 MB 与实测 4.02 MiB 偏差 | 记录；展开/拖拽/修饰键随 T4.4+交互或 T5 波次补齐；共享 master 选中去重 MAJOR 已由 `8e7dceec` 修复 |
+| KD-RO-01..12 | T4.3 spec §9.2 / C 审查 | 代码框纯等宽无语法高亮/无行号映射/无括号高亮/固定宽高未映射（01/11）；LaTeX 仅 200 字符占位不编译（02）；嵌入文件仅占位不可打开（03）；`invisible` 暂按普通文本（04）；48 位色截 24 位（05）；链接单击激活（06）；表格格内富文本不呈现（07）；Anchor 静态 chip 无折叠展开（08）；缩进 pt 近似（09）；标题取 gpui-rich 内置字号（10）；重/轻表格列宽边框近似（12） | 已登记；T5.6/后续对象交互补齐 |
+| KD-RO-C | T4.3 C/AV | 解码失败的 `[image]` 占位 chip 未携带 link；段内 scalar→byte 定位未做；CodeBox/Table justification 丢弃；代码框语言隐藏口径不全；alt 占位简化；`scroll_to_anchor` 预留未实现；集成测试多为存在性断言；8/16 位色单测缺口；实体转义顺序、文档锁口径偏差 | 记录；非阻断 minor |
+| KD-NAV-01（T4.4 OBS-1/OBS-A/OBS-B/OBS-C） | T4.4 B + 接线 | 外部 opener 只记录 web/file/folder/custom argv，不真实 spawn 外部进程；锚点命中仅记消息，pane 内滚动未接 `AnchorNav`；书签增删与只读翻转仅内存态 `BookmarkSet`/描述符，未写 `Document`/落盘（写路径留 M5） | 记录；真实 opener/anchor 滚动/写路径随 M5 补齐 |
+| KD-NAV-02（T4.4 OBS-3/4/5/6/7/9） | T4.4 B | 书签管理对话框、后台进度条/停止按钮、头部上一/下一访问按钮、`from_wheel` 打开父目录暂缓；字数按空白分词而非上游细分词法；时间格式化为自包含 UTC+最小 strftime（无 chrono/本地时区）；自定义模板为简化 shell 解析（argv 数组边界保证无 shell 拼接） | 记录；后续 UI/时间/词法器任务 |
+| KD-NAV-03（接线 OBS-D/E/F） | T4.4 接线 | 树展开/折叠、拖拽、修饰键选择、tooltips 等交互仍为 T4.2 后续；实体级 headless GPUI 测试受离线缓存缺 `gpui-fast` 阻塞，当前以编译+单测+Xvfb 冒烟/截图验证；menu bar/toolbar 仍为 T4.1 占位 | 记录；不作为 M4 Gate 阻断 |
+| KD-ENV-01 | A0 环境 | 沙箱缺 `libxkbcommon-x11.so` 开发符号链接；所有 M4 构建统一 `source scripts/m4-env.sh`（`RUSTFLAGS="-L /tmp/ct-ui-lib"`、`CARGO_TARGET_DIR=spikes/gpui_linux/target`、`CARGO_BUILD_JOBS=1`、offline）；CI/镜像需安装 `libxkbcommon-x11-dev`。`smoke.sh` 已强制 `timeout`+独立进程组清理，避免孤儿 `ct-ui`/`Xvfb` | 环境项；镜像构建时安装 dev 包即可消除 workaround |
+
