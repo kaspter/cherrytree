@@ -366,7 +366,7 @@
     },
     "T3.4": {
       "milestone": "M3",
-      "state": "blocked",
+      "state": "in_progress",
       "owner": "W1",
       "branch": "agent/T3.4",
       "au_planned": 3,
@@ -374,18 +374,7 @@
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T3.4.md",
       "report": "docs/rust/reports/T3.4.md",
-      "last_check": null,
-      "blocker": {
-        "reason": "PDF export backend requires new third-party dependencies (no PDF/font/layout crate in locked baseline); A stage spike+spec complete, B cannot start until AH approves backend route/crates.",
-        "options": [
-          "P1: cairo-rs 0.22.11 + pango 0.22.9 + pangocairo 0.22.9 (system libs, same stack as upstream)",
-          "P2: printpdf 0.14.0 (pure Rust, MIT AND BSD-3-Clause)",
-          "defer T3.4 to later milestone"
-        ],
-        "needs": "AH",
-        "ref": "docs/rust/plan/blockers.md#T3.4",
-        "spike": "docs/rust/spikes/pdf-typography.md"
-      }
+      "last_check": null
     },
     "T3.5": {
       "milestone": "M3",

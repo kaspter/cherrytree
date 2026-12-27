@@ -39,3 +39,10 @@
 - 结论: `tests/data_данные` fixtures 只读入库（约 400 KB）；`out/`、`target/`、截图、导出物、>1 MB 文件不入库；`manifest.sha256` 记录生成物哈希
 - 记录时间: 2026-12-26
 - 批准人: AH（2026-12-26 确认，M0 Gate 人工确认点）
+
+## D7 — T3.4 PDF 后端选型（P2 printpdf）
+- 状态: approved
+- 结论: AH 选定 T3.4 PDF 导出后端为 P2：`printpdf 0.14.0`（纯 Rust，许可证 MIT AND BSD-3-Clause）；禁用默认 `html` 特性，仅启用 `png` 图像解码特性；不引入 cairo/pango 系统绑定，不引入 GTK。字体从系统字体目录按固定候选顺序加载（CJK 优先 WQY Zen Hei / Noto Sans CJK，拉丁/等宽 DejaVu），不读取 `/home` 或 `out/`。
+- 记录时间: 2026-12-27
+- 批准人: AH（北仑 2026-12-27 选择 P2）
+- 影响: T3.4 blocker 关闭；`printpdf = "=0.14.0"` 从 baseline metadata 移入 `[workspace.dependencies]` 并由 `ct-export` 采用；C2 复核许可证/传递依赖。

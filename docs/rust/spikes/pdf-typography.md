@@ -1,7 +1,7 @@
 # Spike：PDF 导出/打印排版路线与中文字体可行性（T3.4，A 阶段）
 
 - 日期：2026-12-27
-- 状态：**A 阶段定稿**；结论供 T3.4 B 实现与 AH 依赖审批使用。本阶段不改产品代码、不改 `Cargo.toml`/`Cargo.lock`、不新增三方依赖。
+- 状态：**A 阶段定稿；2026-12-27 AH 已选定 P2 `printpdf 0.14.0`（见 `decisions.md` D7、`spec/pdf-export.md` §7）**。本文件记录路线对比与原始实验；实现口径以 spec §7 为准。
 - 关联任务：T3.4（`crates/ct-export/src/pdf*.rs`、本文件）；上游基线 `giuspen/cherrytree` `master @ 1d4923ea`（v1.7.4 时代）。
 - 输出目录：全部实验产物落在 `/tmp/ct-t34-spike/` 与 `/tmp/ct-t34-oracle/`，不入库。
 

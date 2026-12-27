@@ -1,6 +1,6 @@
-# PDF 导出规格（T3.4，v1.0，A 阶段冻结）
+# PDF 导出规格（T3.4，v1.1，A 阶段冻结 + P2 补充）
 
-> 状态：**spec v1.0（A 阶段定稿，供 B 实现 / C 独立审查）**。写域：本文件；B 阶段代码写域见任务卡 `docs/rust/plan/tasks/T3.4.md`。
+> 状态：**spec v1.1（A 阶段定稿 + 2026-12-27 AH 选定 P2 printpdf 0.14.0）**。写域：本文件；B 阶段代码写域见任务卡 `docs/rust/plan/tasks/T3.4.md`。
 > 上游基线：`giuspen/cherrytree` `master @ 1d4923ea`（与 `docs/rust/oracle.md` §0 同一基线）。核心模型字段以 `docs/rust/spec/core-model.md` v1.0 为准；富文本 IR/span 样式以 `docs/rust/spec/richtext-markup.md` v1.0 为准；链接结构化类型 `ct_format::LinkTarget`；排版/spike 结论见 `docs/rust/spikes/pdf-typography.md`。
 > 本文件只冻结 **PDF 导出契约**（公开 API、落盘布局、分页/字体/文本/链接/图片/代码框/表格语义、验收口径、已知差异与边界）；不实现产品代码，不改 Cargo、fixtures、scripts、status.json、known-diffs。
 
@@ -341,3 +341,45 @@ pdftotext -layout <out>/<stem>.pdf -
 - T3.6（CLI）：复用 `export_pdf` + `PdfExportOptions`；`--node`/`--node-id` → `roots`；`--export_overwrite` → `overwrite`；退出码与选项矩阵由 T3.6 对齐 `ct_app.cc`。
 - 测试/harness（ct-testkit）：消费 `PdfExportReport` 的 `rel_path/size/sha256/pages/links/images` 做结构与清单校验；不依赖 `pdf.rs` 内部私有函数。
 - T4.3（只读渲染）与本任务各自独立排版；不反向依赖 `ct-editor`/`ct-ui`。
+
+## 7. P2 实施补充（2026-12-27 AH 选定 `printpdf 0.14.0`）
+
+> 本节为 v1.1 对前述 v1.0 条款的**路线补充与覆盖**；与前述条款冲突处以本节为准。
+
+### 7.1 后端与依赖基线
+
+- 后端：**P2 `printpdf 0.14.0`**（纯 Rust，许可证 `MIT AND BSD-3-Clause`；`default-features = false, features = ["png"]`，不启用默认 `html` / `text_layout` / `rust-fontconfig` / GTK/Pango 绑定）。
+- `Cargo.toml` 在工作区基线将 `printpdf = "=0.14.0"` 移入 `[workspace.dependencies]`，`ct-export` 增加 `printpdf = { workspace = true }`；`Cargo.lock` 由 `cargo fetch` 生成并锁定；B 阶段不得再改 Cargo 文件。
+- 许可证/传递依赖由 C2 独立复核（R7）；A0 预置后 C 需核对 `Cargo.lock`、无 `unsafe`、无新系统绑定。
+
+### 7.2 字体策略（纯 Rust 无 fontconfig）
+
+- 运行时从系统字体目录按固定候选顺序发现字体文件（仅 `/usr/share/fonts` 等系统目录，不读 `/home`、`out/`、源码树）：
+  - CJK/正文：`/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`（优先，face 0）→ `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`（face 0）→ 不存在时回退 PDF 内置 Helvetica（仅拉丁/ASCII 可抽取，CJK 不保证）；
+  - 等宽/代码：`/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf` → `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`。
+- 字体通过 `printpdf::ParsedFont::from_bytes(bytes, face_index, &mut warnings)` 加载并 `PdfDocument::add_font` 注册；`PdfSaveOptions::subset_fonts = true`（子集嵌入，保持 ToUnicode 可抽取）。字体解析失败/缺失按 `PdfExportError::Renderer` 上抛，不 panic；允许在测试/文档中记录实际回退字体名。
+- 加粗/斜体/下划线/删除线：printpdf 无 Pango attribute 栈；实现用显式字体变体（若候选粗体/斜体字体存在则加载，否则用字号/颜色/绘制线模拟，文本抽取不丢失），`underline`/`strikethrough` 可用绘制线或能保证语义的等价方式；不要求视觉与上游逐像素一致。
+- 字号：正文 11 pt，代码 11 pt；行高/换行由实现基于字形度量或固定 1.35×字号布局，允许与上游行距不同但不得丢字、截断文本；标题/缩放档位按 §3.3 口径。
+
+### 7.3 `printpdf` 排版/对象映射
+
+- 页面：`PdfPage::new(Mm(210.0), Mm(297.0), ops)`（A4 纵向 595.276×841.89 pt）；分页由导出器按可用页面高度（扣除页边距/页脚）在布局阶段切页，文本/代码框/表格/图片不跨越页边界时截断文本。
+- 文本：`Op::StartTextSection` / `Op::SetTextCursor` / `Op::SetFont` / `Op::ShowText { items: vec![TextItem::Text(...)] }` / `Op::AddLineBreak` / `Op::EndTextSection`；每行/每页独立设置绝对坐标（top-left 模型转 PDF bottom-left）。
+- 链接注释：用 `Op::LinkAnnotation { link: LinkAnnotation::new(rect, action) }`；`Webs`/`File`/`Fold` 用 URI Action（`Actions::uri(...)` 或 printpdf 等价 API），`Node` 目标用内部 GoTo 目标/命名目标（有目标则生成；目标缺失降级纯文本）；`LinkAnnotation` API 以 crate 实际导出为准，验收不绑定内部 Op 细节，以生成 PDF 中 `/URI`/链接注释数量与目标串为准。
+- 图片：`RawImage::decode_from_bytes(png_bytes, &mut warnings)` → `doc.add_image(&image)` → `Op::UseXobject`（等比缩放；RGBA 透明通道合成白底由 `RawImage`/实现处理，若 printpdf 不直接支持则按白底 RGB 预处理）；`ImagePng` 全部登记 `images` 报告；`ImageLatex` 复用 `tex_placeholder.png` 同样走图片 XObject。
+- 代码框/表格：按 §3.5 语义绘制（`Op::DrawRectangle`/线段 + 等宽/正文字体文本）；超页时按可用高度切页并继续，保证文本不丢失；表格表头/网格可简化但文本与行列顺序必须保持。
+- 颜色：`Color::Rgb(Rgb::new(r,g,b,None))`；背景可用矩形填充；近白反色/链接蓝下划等规则沿用 §3.3/§3.4。
+- 页码：每页底部居中 `n/N`（灰色）用正文小字号绘制，不影响 `pdftotext` 主文本抽取集合的比对口径（比对时可按页脚 `n/N` 归一化；正文抽取不得缺失）。
+
+### 7.4 P2 验收口径调整（不改 §4.1 的验收层级）
+
+- 结构层：页数/链接注释/图片 XObject 与 oracle 矩阵对比时，允许因打印后端分页/布局差异产生页数差异（需在报告中逐 fixture 给出差异说明与文本/链接/图片完整性证据）；`test_pdf_unicode_link.ctd` 必须 1 页且 4 条 `/URI` 链接对齐上游真值；`%%EOF` 存在、poppler/pypdf 解析无致命错误。
+- 文本层：`pdftotext -layout` 抽取字符集合必须覆盖 `Document.plain_text()` 所有非空白字符（标题/代码/表格文本不丢失）；由于 printpdf 字体/空白度量的差异，允许行内空白/换行与上游不同（登记 KD-PDF-01），不允许字符缺失/乱码/`non_supported_encoding`。
+- 链接层：4 条 File 链接 URI 真值对齐；`Webs`/`Node` 语义与 §3.4 一致；链接注释总数在报告中与 oracle 差异说明。
+- 图片层：`images` 报告数量与实际 XObject 数量一致；`ImagePng`/`ImageLatex` 不丢图；像素级/编码字节不比对。
+- 可复现性：同 Document+选项两次导出 SHA-256 一致（`printpdf` 不写墙钟时间，元数据固定为常量；若后端默认写 Producer 固定字符串，需在实现中锁定）。
+
+### 7.5 写域与交付补充
+
+- B 允许修改：`crates/ct-export/src/pdf*.rs`（可拆 `pdf/` 模块）、`crates/ct-export/src/lib.rs`（仅追加 `pub mod pdf;`）、本规格 `[O]` 回填、任务卡、handoff/报告。不得改 `Cargo.toml`/`Cargo.lock`（A0 已预置）、`html*.rs`/`txt*.rs`、其他 crate、fixtures、scripts、status.json、known-diffs.md。
+- B 报告需给出：printpdf 实际字体文件/face、每个 fixture 的页数/链接/图片/文本覆盖结果、与 oracle 的已知差异（KD-PDF-01 等建议）、`pdftotext`/`pdfinfo`/`pdffonts`/pypdf 命令输出摘要。
