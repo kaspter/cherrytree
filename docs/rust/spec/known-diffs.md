@@ -162,3 +162,22 @@
 
 - T3.1/T3.2/T3.3/T3.5：独立 C 审查最终 PASS / PASS with minors，所有 BLOCKER/MAJOR 已闭环；T3.6 独立 C PASS with minors，合并前将补齐 4 项 MINOR。无未登记的产品差异。
 - **T3.4（PDF 导出）受阻**：A 阶段 spike/规格/任务卡已入库，但离线锁定依赖无 PDF/字体/排版库，需 AH 按 `docs/rust/plan/blockers.md` 选择 P1/P2/P3 并批准新增依赖；T3.4 未实现，M3 Gate 不能判定通过，待 AH 决策后继续。
+
+### 4.7 T3.4 PDF 导出已知差异（P2 printpdf 0.14.0，AH 2026-12-27 选定，均不阻断 M3 Gate）
+
+| 编号 | 摘要 | 证据等级 | 处置 |
+| --- | --- | --- | --- |
+| KD-PDF-01 | 行内空白/换行度量与上游 Pango 不同（MULTI 38 页 vs oracle 37 页；字符集合覆盖 1.00，不丢字） | `[T]` | 接受（P2 纯 Rust 排版度量差异；spec §7.4 允许） |
+| KD-PDF-02 | 代码框/表格未做行内/单元格二分切分；超高行整体跳页 | `[R]` | 接受（不丢文本；跨页细分转后续） |
+| KD-PDF-03 | RTL/双向文本未实现，按 LTR 输出 | `[R]` | 接受（M3 范围外；后续补） |
+| KD-PDF-04 | 内嵌文件附件图标未绘制（仅文件名标签；test_doc/mimetype 图片计数各少 1） | `[T]` | 接受（缺上游图标资产；不影响文本/链接） |
+| KD-PDF-05 | File/Fold 相对路径 URI 不补 `file://` 前缀（按 oracle 真值） | `[T]` | 接受（与 oracle 一致；spec §5.4 已回填） |
+| KD-PDF-06 | 未启用 printpdf `text_layout` 特性，整字体嵌入不能子集化（单份约 6.30–6.53 MB；`pdffonts sub=no`） | `[T]` | 接受（避免引入 azul-layout 额外依赖；后续评估子集化瘦身） |
+| KD-PDF-07 | 单趟排版导致**前向内部 Node 链接**被误判为缺失而降级纯文本（`node_page` 仅当前/已渲染节点入表；`include_node_name=false` 时内部链接均降级）；当前 M3 fixtures 仅回溯/自引用未触发，文本不丢 | `[R]`（C 审查指出） | 接受为已知限制/后续修复（C 判为非阻断跟进项；按北仑提速指令不扩大 T3.4 返工范围，后续 PDF 迭代优先改两趟排版） |
+| KD-PDF-08 | C 非阻断 MINOR 汇总：跨度背景色未渲染、ImageAnchor 未留占位空格、EmbFile 标签未加粗、代码框跨页边框不连续、Web URL 未 XML 转义（当前 fixtures 未触发）、超长不可断词横向溢出、子树 happy path 缺 fixture | `[R]`（C 审查） | 记录不返工；后续 PDF/字体增强任务处理 |
+
+### 4.8 M3 复核结论（T3.4 收口后更新）
+
+- T3.4 经 AH 选定 P2 `printpdf 0.14.0`（`decisions.md` D7），B 提交 `c8a1d5a6`/`f8b1f27c`，A0 预置 `4827313f`，合并 `6e7dddc3`；单轮聚焦 C/AV 审查结论 **PASS with minors**（`/tmp/ct-t34-c-review.md`，无 BLOCKER；1 项潜在 MAJOR 记为 KD-PDF-07 非阻断跟进）。
+- C 独立验收（offline + locked）：`cargo test -p ct-export` 69 passed、`cargo test --workspace` 511 passed、fmt/clippy/check.sh 全绿；外部抽查 unicode 链接 1 页 4 条 `/URI` 与上游逐串一致、`%%EOF`、双跑 SHA-256 一致；依赖闭包全为宽松许可（MIT/Apache/BSD/Zlib/0BSD/Unlicense），无 fontconfig/GTK/Pango/azul 系统绑定。
+- 前述 KD-S/TXT/HTML/IM/CLI 与新增 KD-PDF-01…08 均已登记；无阻断 M3 Gate 的已知差异。D-1/KD-CLI-01、KD-CLI-02 仍待 AH 人工确认展示策略，不影响自动 Gate。
