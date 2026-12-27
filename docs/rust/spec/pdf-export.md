@@ -226,7 +226,7 @@ pub enum PdfExportError {
 | `LinkTarget` | PDF 注释 | 说明 |
 | --- | --- | --- |
 | `Webs { url }` | `/A << /S /URI /URI (<escaped url>) >>` | URL 先 XML 转义再入 URI；不补全 scheme；不做额外 percent-encoding（除上游转义规则） |
-| `File { path }` | `file://` + 转义路径 | 绝对路径 `filename_to_uri` 后 `'` → `%27`；相对路径按上游 `uri_escape_string(path, "/:", false)`；`\` 在 URI 串内按上游实测保留（spike §1.2 链接真值） |
+| `File { path }` | 绝对路径 `file://` + 转义路径；相对路径裸转义 | 〔B 回填，KD-PDF-05〕oracle 实测相对路径不补 `file://`；绝对路径 `filename_to_uri` 后 `'` → `%27`；`\` 在 URI 串内按上游实测保留（spike §1.2 链接真值） |
 | `Fold { path }` | 同 `File` | 目录链接同文件链接口径 |
 | `Node { node_id, anchor }` | 内部命名目标 / `GoTo` 动作 | 目标存在：`n.<node_id>.<anchor>`（无锚点时 `n.<node_id>`）；目标不存在：降级为纯文本，不生成可点注释 |
 | `Unknown(raw)` | 不生成注释 | 文本照常输出（上游 `None` 类型回退纯文本槽，`ct_export2pdf.cc:373–375`） |
@@ -239,11 +239,11 @@ pub enum PdfExportError {
 | 锚点类型 | PDF 输出 |
 | --- | --- |
 | `CodeBox` | 等宽字体排版的带框代码块；框线 + 背景按上游 `_draw_codebox_box/_draw_codebox_code`（`ct_export2pdf.cc:1018–1100+`）；代码块过高时跨页切分（§5.4 [O]）；语法高亮 token 颜色随既有 span，无色 span 输出无色文本（与 HTML 导出 §5.4 同一已知位图差异） |
-| `TableHeavy` / `TableLight` | 网格表格：首行表头，其余单元格按原序；边框线 + 单元格文本（上游 `_draw_table_grid/_draw_table_text`）；超宽/超高表格跨页切分（§5.4 [O]） |
+| `TableHeavy` / `TableLight` | 网格表格：XML 末行为表头（上游 `write_strings_matrix`，与 HTML 导出同口径），其余单元格按原序；边框线 + 单元格文本（上游 `_draw_table_grid/_draw_table_text`）；超宽/超高表格跨页切分（§5.4 [O]） |
 | `ImagePng` | 图片 XObject：`png` 原始字节解码后按可用宽/高等比缩放，超出页面宽度/高度时缩放到页内（上游 `_process_pango_image`，`ct_export2pdf.cc:910–1016`）；RGBA 透明通道合成到白底；报告 `images` 登记 |
 | `ImageAnchor` | 命名目标锚点（`n.<node_id>.<anchor_name>`），不输出可见字形；占位空格口径同上游 `<sup> </sup>` |
 | `ImageLatex` | 占位位图（复用 `crates/ct-export/assets/tex_placeholder.png`，与 T3.3 同一资产）；LaTeX 源码不执行、不写临时文件、不调 `latex`/`dvipng` 子进程 |
-| `ImageEmbFile` | 标签行：粗体小字号文件名；标签文本挂 `File` 链接注释指向内嵌文件名；**blob 不进入 PDF**（上游仅标签，`ct_export2pdf.cc:972–975`）；文件名消毒口径同 §2.1 |
+| `ImageEmbFile` | 标签行：粗体小字号文件名；**blob 不进入 PDF**；文件名消毒口径同 §2.1 | 〔B 回填，KD-PDF-04〕oracle 实测标签不挂 `File` 链接注释；上游另绘制内置附件人形/文档图标占位，本实现未绘图标（§5.4） |
 
 - 锚点相对顺序 = `NodeContent.anchors` 顺序；占位 offset 不进入 PDF 文本。
 - 图片缩放记录：缩放到页内时上游置 `any_image_resized` 警告（`ct_export2pdf.cc:684–687`）；Rust 侧不弹警告对话框，是否在报告/日志登记缩放图片留 B 实现约定 [R]。
@@ -318,11 +318,15 @@ pdftotext -layout <out>/<stem>.pdf -
 
 ### 5.4 未实现 / [O] 待复核项
 
-- **RTL/双向段落**：上游行内方向切换算法（`ct_export2pdf.cc:300–331, 804–823`）；当前 fixtures 未触发，M3 先按 LTR 口径，触发 fixture 到位后补测。
-- **代码框/表格跨页切分**：上游 `_codebox_split_content`/`_table_split_content` 按页面高度二分切分；本规格冻结“可跨页、不丢文本”的口径，切分点算法细节 [O]，B 阶段对照 oracle 分页走查回填。
-- **嵌套列表**：列表层级缩进/序号还原依赖 markup 既有结构；未触发分支同 html-export.md §4.3 [O]。
-- **书签**：上游 PDF 不渲染书签面板（`ct_export2pdf.cc` 无大纲写入）；M3 不生成 PDF 大纲。
-- **代码型节点语法高亮**：无色 span 输出无色文本，位图差异登记为已知项，不阻止文本/链接/图片结构对齐。
+> B 阶段回填（2026-12-27，T3.4 实现后复核）：标注实现现状；未触发/未对齐项保留为后续任务待办，不在代码中静默放宽口径。
+
+- **RTL/双向段落**：上游行内方向切换算法（`ct_export2pdf.cc:300–331, 804–823`）；当前 fixtures 未触发，B 阶段按 LTR 单向排版，未实现方向探测/行内切换；触发 fixture 到位后补测（KD-PDF-03）。
+- **代码框/表格跨页切分**：上游 `_codebox_split_content`/`_table_split_content` 按页面高度二分切分；B 阶段实现为代码框逐行、表格逐行 `reserve` 换页继续，单行/单元格文本不丢；**未实现行内/单元格内二分切分**，超高行整体跳到下一页（KD-PDF-02）。
+- **嵌套列表**：列表层级缩进/序号还原依赖 markup 既有结构；本轮 fixtures 未触发嵌套列表，按普通文本行输出（同 html-export.md §4.3 [O]）。
+- **书签**：上游 PDF 不渲染书签面板（`ct_export2pdf.cc` 无大纲写入）；B 阶段不生成 PDF 大纲，与上游一致。
+- **代码型节点语法高亮**：无色 span 输出无色文本，位图差异登记为已知项（同 KD-05/06 口径），不阻止文本/链接/图片结构对齐。
+- **内嵌文件附件图标**：上游为每个 `ImageEmbFile` 绘制内置附件人形/文档图标占位；B 阶段仅输出消毒后的文件名标签行，未绘制图标（图标资产缺失，KD-PDF-04）。标签不挂 File 链接注释、blob 不入 PDF 与 oracle 实测一致（KD-PDF-04 仅指图标缺失）。
+- **File/Fold 相对路径 URI**：上游 oracle 实测相对路径不补 `file://` 前缀；实现按绝对路径（`/` 开头）补 `file://`、相对路径裸转义（KD-PDF-05）。spec §3.4 早期措辞“`file://` + 转义路径”按 oracle 真值回填。
 
 ### 5.5 错误与边界
 
@@ -358,7 +362,9 @@ pdftotext -layout <out>/<stem>.pdf -
   - CJK/正文：`/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc`（优先，face 0）→ `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc`（face 0）→ 不存在时回退 PDF 内置 Helvetica（仅拉丁/ASCII 可抽取，CJK 不保证）；
   - 等宽/代码：`/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf` → `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`。
 - 字体通过 `printpdf::ParsedFont::from_bytes(bytes, face_index, &mut warnings)` 加载并 `PdfDocument::add_font` 注册；`PdfSaveOptions::subset_fonts = true`（子集嵌入，保持 ToUnicode 可抽取）。字体解析失败/缺失按 `PdfExportError::Renderer` 上抛，不 panic；允许在测试/文档中记录实际回退字体名。
+  - **B 阶段回填（2026-12-27）**：子集化依赖 printpdf `text_layout` 特性（本基线仅启用 `png`，未启用 `text_layout`）；未启用该特性时 `ParsedFont` 无法 subset，故实现置 `subset_fonts = false`，整字体嵌入（KD-PDF-06）。产物体积偏大（CJK/等宽整字体入流），但 ToUnicode 可抽取、文本不丢；如需瘦身，后续再评估启用 `text_layout` 特性或换子集方案。
 - 加粗/斜体/下划线/删除线：printpdf 无 Pango attribute 栈；实现用显式字体变体（若候选粗体/斜体字体存在则加载，否则用字号/颜色/绘制线模拟，文本抽取不丢失），`underline`/`strikethrough` 可用绘制线或能保证语义的等价方式；不要求视觉与上游逐像素一致。
+  - **B 阶段回填（2026-12-27）**：本机候选环境无可用粗/斜 CJK 字体，printpdf Op 亦未暴露文本描边/合成粗体；`weight=heavy`/`italic` 回退常规正文字体，节点标题为 19pt 常规字重（OBS-3）。`underline`/`strikethrough` 与链接文本蓝色下划线用绘制线实现；文本抽取不丢。
 - 字号：正文 11 pt，代码 11 pt；行高/换行由实现基于字形度量或固定 1.35×字号布局，允许与上游行距不同但不得丢字、截断文本；标题/缩放档位按 §3.3 口径。
 
 ### 7.3 `printpdf` 排版/对象映射
