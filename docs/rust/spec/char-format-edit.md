@@ -279,3 +279,86 @@ cargo run -p ct-testkit -- replay --all
 | OBS-03 | 最近标签复用（`latest_tag_prop/val`）与配置持久化 | v1 评估是否纳入 M5；不纳入则登记降级后续波次 |
 | OBS-04 | `invisible` 属性编辑入口 | gpui-rich 无标志位；v1 只读保留，编辑入口待能力确认 |
 | OBS-05 | 段落级 h1..h6/justify/indent 与 T5.5 接口边界 | 桥层段落迭代器签名待 T5.1/T5.5 定稿后对齐 |
+
+## 13. B 阶段回填（2026-12-27，分支 `agent/T5.4-impl`，基线 `1d66c12f`）
+
+> 本节为 B 实现落地后的对齐记录；§2–§5、§7 冻结语义未改。实现落点：
+> `crates/ct-editor/src/char_format.rs`（纯函数服务层）、
+> `crates/ct-editor/tests/char_format_edit.rs`（F-01..F-20 + 容错用例）。
+
+### 13.1 落地范围与边界（与 §1.2 一致）
+
+- B 阶段只交付 **core 上的纯函数服务层**：`CharFormatService` 直接变异
+  `&mut NodeContent`，不构造 gpui-rich `Document`、不持有事务栈、不接线命令/对话框。
+- GPUI 视图接线（命令分派、取色/链接对话框回调、菜单启用态/按钮高亮的视图层绑定、
+  空选区自动取词边界展开）随 T5.3 选区层 / pane 层落地；本任务以 trait 边界隔离。
+- 段落级 h1..h6 的段落范围展开、justify/indent/列表归 T5.5（OBS-05 不变）。
+
+### 13.2 实际公开 API（§7 草案对齐结果）
+
+```text
+pub struct DocRange { pub start: usize, pub end: usize }
+pub enum CharFormatOp {
+    ToggleWeight, ToggleItalic, ToggleUnderline, ToggleStrikethrough,
+    Foreground(Option<String>), Background(Option<String>),
+    Scale(Option<TextScale>), ToggleMonospace, Link(Option<String>),
+    ClearFormatting { dismiss_link: bool },
+}
+pub enum FormatState { On, Off, Mixed }
+pub enum FormatProp { Weight, Italic, Underline, Strikethrough, Foreground,
+    Background, Scale, Family, Link }
+pub enum CharFormatError { ReadOnly, Highlighted, InvalidRange }
+
+pub trait CharFormatEditor {
+    fn apply_format(&mut self, content: &mut NodeContent, range: DocRange,
+        op: CharFormatOp) -> Result<bool, CharFormatError>;
+    fn format_state(&self, content: &NodeContent, range: DocRange,
+        prop: FormatProp) -> FormatState;
+}
+```
+
+与 §7 草案的差异（不改冻结语义）：
+
+1. `apply_format`/`format_state` 显式传入 `&mut NodeContent` / `&NodeContent`
+   （草案省略了 content 形参）；服务层不持有视图模型，偏移口径保持 scalar。
+2. 错误类型命名 `CharFormatError`（草案 `FormatError`），语义不变。
+3. `char_format_pane.rs` 未在本阶段创建；视图接线归 T5.3/pane。
+
+### 13.3 T5.1 / T5.2 对齐核对（spec §10 假设 A1–A4）
+
+| 假设 | B 阶段核对结果 |
+| --- | --- |
+| A1 桥层提供选区到 core 内容的回写入口 | **对齐假设保留**：服务层直接吃 scalar `DocRange` + `NodeContent`；桥层/pane 把视图选区换算为 scalar 偏移后调用。T5.1 bridge 未做字符级格式回写（其职责为 core↔rich 模型映射），不构成阻塞。 |
+| A2 格式变更先在视图模型完成，桥层回写；T5.4 不直接改 core 结构 | **已落实**：服务层只变异既有 `NodeContent` 的 `Block/TextSpan`，未新增 core 类型/字段；core/format 零改动。 |
+| A3 段落级动作复用 T5.5/T5.3 段落迭代器 | **保留**：服务层按 scalar 选区落 span；h1..h6 的整段范围展开待 T5.3/T5.5 提供段落迭代器（OBS-05）。 |
+| A4 事务包裹、`break_coalescing`、脏标记由 T5.2 执行 | **已落实对接点**：服务层仅返回 `Ok(true/false)` 表示是否产生实际变更；`Ok(false)` 即等价空变更，调用方（T5.2/action 层）不得入栈。每次显式格式动作一个 `Atomic` 步、动作前 `break_coalescing()` 归 T5.2 `TxnController`，本模块不直连 txn。 |
+
+### 13.4 语义落地核对
+
+- **toggle 集合**（§3.2）：weight/italic/underline/strikethrough/family/scale；
+  遍历选区内非 `\n`/`\r` 字符，全带目标值 → 清除，否则落目标值；混合选区不反选；
+  计数 0 不切换。scale 的 toggle-off 按「同级别全带」判定，而非「任意 scale 全带」。
+- **覆盖型**（§3.3）：foreground/background/scale/link 直接替换同属性旧值；
+  颜色 `None` / 空 / 全空白 → `None` 继承；非法色串不落 `SpanStyle`，不 panic。
+- **颜色/链接保真**（§2.1）：前景/背景色存原始串，不规范化、不截断；12 位色原样保留。
+  链接经 `LinkTarget::parse` → `to_raw()` 回写；`Unknown` 保留原串；空串 → `None`。
+- **清除格式**（§5.3）：`dismiss_link=true` 仅清 `link`；`false` 清
+  weight/foreground/background/italic/underline/strikethrough/indent/scale/invisible/family，
+  保留 link 与块级 justification；文本不变。
+- **门禁**（§3.5）：`ReadOnly` / `Highlighted` 拒绝写入并返回对应错误；`format_state`
+  查询为只读，不受门禁影响。
+- **空选区**（§3.1）：纯函数层 collapsed caret 返回 `Ok(false)`，不产生变更/事务；
+  自动取词边界展开归 T5.3/pane。
+- **span 合并**（§5.5）：同块内相邻同 `SpanStyle` span 合并；跨块不合并；
+  `plain_text()` 与字符偏移语义不变。
+
+### 13.5 OBS 状态（B 阶段复核）
+
+| 编号 | B 阶段状态 |
+| --- | --- |
+| OBS-01 | 不变：v1 仅 solid 下划线；gpui-rich 无 double 取值，不开放入口（KD-RO-05）。 |
+| OBS-02 | 不变：标题字号取 gpui-rich 内置值；与上游 Pango 配置字号差异待截图走查（KD-RO-10）。 |
+| OBS-03 | **未实现**：`latest_tag_prop/val` 复用缓存与配置持久化不在 v1；服务层无最近标签 API，F-20 用例仅登记降级状态。 |
+| OBS-04 | 不变：`invisible` 无 gpui-rich 标志位，v1 只读保留，无编辑入口（KD-RO-04）。 |
+| OBS-05 | 保留：段落级 h1..h6/justify/indent 边界待 T5.3/T5.5 段落迭代器定稿。 |
+| D-T5.4-01 | T5.1 bridge 已在基线 `1d66c12f` 落地；§10 A1–A4 核对结果见 13.3，无新增阻塞项。 |
