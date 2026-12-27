@@ -12,3 +12,6 @@ workspace = true
 
 [dependencies]
 gpui-kit = { workspace = true }
+ct-storage = { path = "../ct-storage" }
+quick-xml = { workspace = true }
+thiserror = { workspace = true }
