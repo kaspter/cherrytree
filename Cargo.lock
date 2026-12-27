@@ -1310,6 +1310,8 @@ version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
  "ct-core",
+ "ct-format",
+ "ct-storage",
  "gpui-rich",
  "png 0.18.1",
  "tracing",
