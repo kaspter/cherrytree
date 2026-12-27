@@ -48,10 +48,11 @@ pub fn import_file(
                     let level: i32 = line.parse().map_err(|_| {
                         ImportError::invalid_data(path, "Treepad level is out of range")
                     })?;
-                    pages.last_mut().expect("node exists before level").level = level;
+                    if let Some(last) = pages.last_mut() {
+                        last.level = level;
+                    }
                     state = State::CollectingContent;
-                } else {
-                    let last = pages.last_mut().expect("node exists");
+                } else if let Some(last) = pages.last_mut() {
                     last.name.push(' ');
                     last.name.push_str(line);
                 }
@@ -59,8 +60,7 @@ pub fn import_file(
             State::CollectingContent => {
                 if line.starts_with("<end node>") {
                     state = State::WaitingTag;
-                } else {
-                    let last = pages.last_mut().expect("node exists before body");
+                } else if let Some(last) = pages.last_mut() {
                     last.contents.push_str(line);
                     last.contents.push('\n');
                 }

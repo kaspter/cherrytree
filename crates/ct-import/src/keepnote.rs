@@ -35,7 +35,16 @@ fn keepnote_file_node(path: &Path, warnings: &mut Vec<ImportWarning>) -> Option<
         ));
         return None;
     }
-    let text = read_utf8(path).ok()?;
+    let text = match read_utf8(path) {
+        Ok(text) => text,
+        Err(err) => {
+            warnings.push(ImportWarning::new(
+                "unreadable_note",
+                format!("KeepNote page '{path:?}' could not be read: {err}"),
+            ));
+            return None;
+        }
+    };
     let name = path
         .parent()
         .and_then(|p| p.file_stem())

@@ -73,7 +73,7 @@ pub fn import_tomboy_file(
         })?;
 
     let mut builder = RichBuilderLocal::default();
-    walk_el(&content_el, &mut builder, warnings);
+    walk_el(&content_el, &SpanStyle::default(), &mut builder, warnings);
     let node = RawNode::new(name, Syntax::Rich).with_content(builder.finish());
 
     Ok(match parent_name {
@@ -187,8 +187,15 @@ impl RichBuilderLocal {
     }
 }
 
-fn walk_el(el: &DomEl, builder: &mut RichBuilderLocal, warnings: &mut Vec<ImportWarning>) {
-    let mut style = SpanStyle::default();
+fn walk_el(
+    el: &DomEl,
+    parent: &SpanStyle,
+    builder: &mut RichBuilderLocal,
+    warnings: &mut Vec<ImportWarning>,
+) {
+    // Child style inherits the accumulated parent context, then this tag's own
+    // attributes are overlaid on top (upstream `_curr_attributes` accumulation).
+    let mut style = parent.clone();
     let mut list_item = false;
     let mut internal = false;
     match el.name.as_str() {
@@ -208,7 +215,7 @@ fn walk_el(el: &DomEl, builder: &mut RichBuilderLocal, warnings: &mut Vec<Import
 
     for child in &el.children {
         match child {
-            DomNode::El(child_el) => walk_el(child_el, builder, warnings),
+            DomNode::El(child_el) => walk_el(child_el, &style, builder, warnings),
             DomNode::Text(text) => {
                 let mut text = text.clone();
                 if list_item {

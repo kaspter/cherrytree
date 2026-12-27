@@ -3,7 +3,7 @@
 
 mod common;
 
-use ct_core::TextScale;
+use ct_core::{TextScale, Weight};
 use ct_import::{ImportError, import_html};
 
 #[test]
@@ -89,4 +89,49 @@ fn malformed_utf8_is_decode() {
     let (_, path) = file.keep().expect("keep");
     let err = import_html(&path).expect_err("must fail");
     assert!(matches!(err, ImportError::Decode { .. }));
+}
+
+/// M1 regression: a closing `<p>`/`<div>` inside an ancestor `<b>` must not pop
+/// the ancestor bold frame; the text after the inner block stays heavy.
+#[test]
+fn bold_frame_survives_inner_block_close() {
+    let path = common::write_tmp("b.html", "<b><p>para</p> after</b>");
+    let result = import_html(&path).expect("import");
+    let id = result
+        .document
+        .tree
+        .children_of(ct_core::NodeId::ROOT)
+        .unwrap()[0];
+    let spans = common::node_spans(&result.document, id);
+    let para = spans
+        .iter()
+        .find(|(t, _)| t.contains("para"))
+        .expect("para span");
+    assert_eq!(para.1.weight, Some(Weight::Heavy));
+    let after = spans
+        .iter()
+        .find(|(t, _)| t.contains("after"))
+        .expect("after span");
+    assert_eq!(
+        after.1.weight,
+        Some(Weight::Heavy),
+        "after lost bold: {spans:?}"
+    );
+}
+
+/// Table cells collapse their inline whitespace before degradation.
+#[test]
+fn table_cells_collapse_whitespace() {
+    let path = common::write_tmp(
+        "table.html",
+        "<table><tr><td>  A   B </td><td>x	y</td></tr></table>",
+    );
+    let result = import_html(&path).expect("import");
+    let id = result
+        .document
+        .tree
+        .children_of(ct_core::NodeId::ROOT)
+        .unwrap()[0];
+    let plain = common::plain_text(&result.document, id);
+    assert!(plain.contains("A B | x y"), "got {plain:?}");
 }

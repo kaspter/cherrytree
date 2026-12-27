@@ -396,7 +396,15 @@ where
 /// children directly when the top node carries no content (ct_actions_import.cc:471-477).
 pub fn unwrap_dir_wrapper(mut nodes: Vec<RawNode>) -> Vec<RawNode> {
     if nodes.len() == 1 {
-        nodes.pop().unwrap().children
+        let mut node = nodes.pop().unwrap();
+        // A sole wrapper that carries its own content is retained (it maps to a
+        // real note); only the content-less directory shell is unwrapped, so its
+        // children attach directly to the root (ct_actions_import.cc:483-489).
+        if has_content(&node) {
+            vec![node]
+        } else {
+            std::mem::take(&mut node.children)
+        }
     } else {
         nodes
     }
@@ -571,6 +579,27 @@ impl RichBuilder {
         }
         NodeContent::from_parts(self.blocks, self.anchors)
     }
+}
+
+/// Collapse ordinary whitespace (including NBSP) runs to a single space and
+/// trim leading/trailing whitespace, for degraded table cells (spec §4.4).
+pub fn collapse_inline(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut at_start = true;
+    let mut last_space = false;
+    for ch in text.chars() {
+        if ch.is_ascii_whitespace() || ch == '\u{a0}' {
+            if !at_start && !last_space {
+                out.push(' ');
+                last_space = true;
+            }
+        } else {
+            out.push(ch);
+            at_start = false;
+            last_space = false;
+        }
+    }
+    out
 }
 
 fn collapse_ws(

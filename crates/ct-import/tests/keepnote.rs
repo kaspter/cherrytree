@@ -54,3 +54,19 @@ fn keepnote_fixture_tree() {
     assert!(!all.iter().any(|n| n == "emptyfolder"));
     assert!(!all.iter().any(|n| n == "__NOTEBOOK__"));
 }
+
+/// A page.html that cannot be decoded must surface an `unreadable_note` warning
+/// instead of being silently skipped.
+#[test]
+fn unreadable_page_reports_warning_not_silent() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    std::fs::create_dir(dir.path().join("broken")).expect("mkdir");
+    std::fs::write(dir.path().join("broken/page.html"), b"<p>\xff\xfe</p>").expect("write");
+    let result = import_keepnote(dir.path()).expect("import");
+    assert_eq!(result.node_count, 0);
+    assert!(
+        result.warnings.iter().any(|w| w.kind == "unreadable_note"),
+        "missing unreadable_note warning: {:?}",
+        result.warnings
+    );
+}

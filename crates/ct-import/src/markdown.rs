@@ -9,7 +9,8 @@ use std::path::Path;
 use ct_core::{FontFamily, NodeContent, SpanStyle, TextScale, Weight};
 
 use crate::common::{
-    CHARS_LISTBUL, HRULE, RawNode, RichBuilder, Syntax, codebox_anchor, normalize_link, read_utf8,
+    CHARS_LISTBUL, HRULE, RawNode, RichBuilder, Syntax, codebox_anchor, collapse_inline,
+    normalize_link, read_utf8,
 };
 use crate::error::{ImportError, ImportWarning};
 
@@ -32,11 +33,15 @@ pub fn import_markdown_file(
 pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeContent {
     let mut builder = RichBuilder::new();
     let mut lines = text.split('\n').peekable();
+    // A plain paragraph line is held back until the next line confirms whether it
+    // is a setext underline (`==` H1 / `----` H2, upstream ct_parser_md.cc:134-141).
+    let mut pending: Option<String> = None;
     while let Some(line) = lines.next() {
         let line = line.strip_suffix('\r').unwrap_or(line);
 
         // Fenced code block
         if let Some((fence_char, fence_len, info)) = detect_fence(line) {
+            flush_pending(&mut builder, pending.take(), warnings);
             let mut code = String::new();
             let mut closed = false;
             while let Some(next) = lines.peek() {
@@ -66,6 +71,7 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
 
         // ATX heading
         if let Some(rest) = line.strip_prefix('#') {
+            flush_pending(&mut builder, pending.take(), warnings);
             let level = line.chars().take_while(|c| *c == '#').count().min(6);
             let heading = rest.trim_start_matches('#').trim().to_owned();
             if !heading.is_empty() {
@@ -84,9 +90,26 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
             continue;
         }
 
-        // Horizontal rule
         let trimmed = line.trim();
-        if trimmed.len() >= 3 && trimmed.chars().all(|c| c == '*' || c == '-' || c == '_') {
+
+        // A pending plain paragraph may be promoted to a setext heading by this
+        // underline line (`==` H1 / `----` H2, upstream ct_parser_md.cc:134-141).
+        if let Some(prev) = pending.take() {
+            if let Some(scale) = setext_scale(trimmed) {
+                let style = SpanStyle {
+                    scale: Some(scale),
+                    ..Default::default()
+                };
+                parse_inline(&prev, &style, &mut builder, warnings);
+                builder.add_newline();
+                continue;
+            }
+            flush_pending(&mut builder, Some(prev), warnings);
+        }
+
+        // Horizontal rule (not a setext underline, see above)
+        if is_hrule(trimmed) {
+            flush_pending(&mut builder, pending.take(), warnings);
             builder.push_text(HRULE, &SpanStyle::default(), true);
             builder.add_newline();
             continue;
@@ -94,19 +117,29 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
 
         // Table: consecutive lines containing '|'
         if line.contains('|') {
-            let mut rows: Vec<String> = Vec::new();
-            let mut current = line;
-            while current.contains('|') {
-                rows.push(current.trim().to_owned());
-                lines.next();
-                match lines.peek() {
-                    Some(n) if n.contains('|') => current = n.strip_suffix('\r').unwrap_or(n),
-                    _ => break,
+            flush_pending(&mut builder, pending.take(), warnings);
+            let mut rows: Vec<String> = vec![line.to_owned()];
+            while let Some(next) = lines.peek().cloned() {
+                if !next.contains('|') {
+                    break;
                 }
+                lines.next();
+                rows.push(next.trim_end_matches('\r').to_owned());
             }
-            let text = rows.join("\n");
-            if !text.is_empty() {
-                builder.push_text(&text, &SpanStyle::default(), false);
+            let mut first = true;
+            for row in rows {
+                let cells = row
+                    .split('|')
+                    .map(collapse_inline)
+                    .collect::<Vec<_>>()
+                    .join(" | ");
+                if !cells.is_empty() {
+                    if !first {
+                        builder.add_newline();
+                    }
+                    builder.push_text(&cells, &SpanStyle::default(), false);
+                    first = false;
+                }
             }
             builder.add_newline();
             continue;
@@ -116,6 +149,7 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
         let trimmed_left = line.trim_start();
         let indent = line.len() - trimmed_left.len();
         if let Some(rest) = bullet_item(trimmed_left) {
+            flush_pending(&mut builder, pending.take(), warnings);
             let level = (indent / 2).min(CHARS_LISTBUL.len().saturating_sub(1));
             let marker = format!("{} ", CHARS_LISTBUL[level]);
             builder.push_text(&marker, &SpanStyle::default(), false);
@@ -131,6 +165,7 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
 
         // Ordered list
         if let Some((number, rest)) = ordered_item(trimmed_left) {
+            flush_pending(&mut builder, pending.take(), warnings);
             let marker = format!("{number}. ");
             builder.push_text(&marker, &SpanStyle::default(), false);
             parse_inline(
@@ -143,11 +178,41 @@ pub fn parse_markdown(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeCont
             continue;
         }
 
-        // Plain paragraph line
-        parse_inline(line, &SpanStyle::default(), &mut builder, warnings);
+        // Plain paragraph: hold this line back in case the next one is a setext
+        // underline (handled at the top of the loop).
+        pending = Some(line.to_owned());
+    }
+    flush_pending(&mut builder, pending.take(), warnings);
+    builder.finish()
+}
+
+fn flush_pending(
+    builder: &mut RichBuilder,
+    pending: Option<String>,
+    warnings: &mut Vec<ImportWarning>,
+) {
+    if let Some(line) = pending {
+        parse_inline(&line, &SpanStyle::default(), builder, warnings);
         builder.add_newline();
     }
-    builder.finish()
+}
+
+/// Horizontal rule: three or more `*` on their own line (upstream `***\n`,
+/// ct_parser_md.cc:151-155). A run of `-`/`_` is a setext underline or plain text,
+/// not a divider.
+fn is_hrule(trimmed: &str) -> bool {
+    trimmed.len() >= 3 && trimmed.chars().all(|c| c == '*')
+}
+
+/// Setext underline scale: `==` (2+) → H1, `----` (4+) → H2 (upstream ct_parser_md.cc:134-141).
+fn setext_scale(trimmed: &str) -> Option<TextScale> {
+    if trimmed.chars().all(|c| c == '=') && trimmed.len() >= 2 {
+        Some(TextScale::H1)
+    } else if trimmed.chars().all(|c| c == '-') && trimmed.len() >= 4 {
+        Some(TextScale::H2)
+    } else {
+        None
+    }
 }
 
 fn detect_fence(line: &str) -> Option<(char, usize, String)> {
@@ -287,7 +352,6 @@ fn match_delimiter<'a>(rest: &'a str, base: &SpanStyle) -> Option<(&'a str, Span
     } else if let Some(inner) = rest.strip_prefix("___") {
         let _ = inner;
         style.weight = Some(Weight::Heavy);
-        style.italic = true;
         Some(("___", style, "___"))
     } else if let Some(inner) = rest.strip_prefix("**") {
         let _ = inner;
@@ -295,7 +359,7 @@ fn match_delimiter<'a>(rest: &'a str, base: &SpanStyle) -> Option<(&'a str, Span
         Some(("**", style, "**"))
     } else if let Some(inner) = rest.strip_prefix("__") {
         let _ = inner;
-        style.italic = true;
+        style.weight = Some(Weight::Heavy);
         Some(("__", style, "__"))
     } else if let Some(inner) = rest.strip_prefix("~~") {
         let _ = inner;

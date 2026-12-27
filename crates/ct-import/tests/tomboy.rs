@@ -3,7 +3,7 @@
 
 mod common;
 
-use ct_core::NodeId;
+use ct_core::{NodeId, Weight};
 use ct_import::{ImportError, import_tomboy};
 
 #[test]
@@ -96,4 +96,33 @@ fn missing_note_content_is_invalid_data() {
     let note = "<note><title>NoBody</title><tags><tag></tag></tags></note>";
     let err = import_tomboy(&common::write_tmp("nobody.note", note)).expect_err("must fail");
     assert!(matches!(err, ImportError::InvalidData { .. }));
+}
+
+/// M2 regression: nested `<italic>` inside `<bold>` keeps both parent and child
+/// styles; the outer text outside the inner tag keeps the inherited bold.
+#[test]
+fn nested_styles_accumulate() {
+    let note = concat!(
+        "<note><title>Nest</title><tags><tag></tag></tags>",
+        "<text><note-content><bold>ab <italic>cd</italic> ef</bold></note-content></text></note>"
+    );
+    let result = import_tomboy(&common::write_tmp("nest.note", note)).expect("import");
+    let id = result.document.tree.children_of(NodeId::ROOT).unwrap()[0];
+    let spans = common::node_spans(&result.document, id);
+    let mid = spans
+        .iter()
+        .find(|(t, _)| t.contains("cd"))
+        .expect("cd span");
+    assert_eq!(mid.1.weight, Some(Weight::Heavy), "lost bold: {spans:?}");
+    assert!(mid.1.italic, "lost italic: {spans:?}");
+    for (t, style) in &spans {
+        if t.contains("ab") || t.contains("ef") {
+            assert_eq!(
+                style.weight,
+                Some(Weight::Heavy),
+                "{t:?} lost bold: {spans:?}"
+            );
+            assert!(!style.italic, "{t:?} wrongly italic: {spans:?}");
+        }
+    }
 }

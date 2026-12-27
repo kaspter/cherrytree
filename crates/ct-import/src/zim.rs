@@ -52,26 +52,30 @@ pub fn parse_zim(text: &str, warnings: &mut Vec<ImportWarning>) -> NodeContent {
             continue;
         }
 
-        // Heading: leading '=' run
+        // Heading: leading '=' run. Upstream count = 5 − n_eq; count<0 falls back
+        // to plain text, count>3 clamps to H3 (ct_parser.cc:646-670, spec §6.5):
+        // n_eq=2 → H3, 3 → H2, 4 → H1, ≥5 → plain text.
         let leading_eq = line.chars().take_while(|c| *c == '=').count();
         if leading_eq >= 2 {
             let body = line.trim_matches('=').trim().to_owned();
-            if !body.is_empty() {
-                let scale = match leading_eq {
-                    6 => Some(TextScale::H1),
-                    5 => Some(TextScale::H2),
-                    4 => Some(TextScale::H3),
-                    3 => Some(TextScale::H4),
-                    _ => Some(TextScale::H5),
-                };
-                let style = SpanStyle {
-                    scale,
-                    ..Default::default()
-                };
-                builder.push_text(&body, &style, true);
+            let scale = match leading_eq {
+                2 => Some(TextScale::H3),
+                3 => Some(TextScale::H2),
+                4 => Some(TextScale::H1),
+                _ => None,
+            };
+            if let Some(scale) = scale {
+                if !body.is_empty() {
+                    let style = SpanStyle {
+                        scale: Some(scale),
+                        ..Default::default()
+                    };
+                    builder.push_text(&body, &style, true);
+                }
+                builder.add_newline();
+                continue;
             }
-            builder.add_newline();
-            continue;
+            // n_eq ≥ 5: false alarm, fall through to the plain paragraph path.
         }
 
         // List bullet: leading tabs then '* '

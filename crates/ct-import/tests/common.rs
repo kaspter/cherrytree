@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use ct_core::{Document, NodeId};
+use ct_core::{Document, NodeId, SpanStyle};
 
 /// Resolve a path under the shared read-only fixtures directory.
 pub fn fixture(name: &str) -> PathBuf {
@@ -75,6 +75,18 @@ pub fn node_scales(doc: &Document, id: NodeId) -> Vec<Option<ct_core::TextScale>
         .iter()
         .flat_map(|b| b.spans.iter())
         .map(|s| s.style.scale)
+        .collect()
+}
+
+/// Collect all (span text, style) pairs in the node, in block/span order.
+pub fn node_spans(doc: &Document, id: NodeId) -> Vec<(String, SpanStyle)> {
+    let entry = doc.node(id).expect("node exists");
+    entry
+        .content
+        .blocks
+        .iter()
+        .flat_map(|b| b.spans.iter())
+        .map(|s| (s.text.clone(), s.style.clone()))
         .collect()
 }
 

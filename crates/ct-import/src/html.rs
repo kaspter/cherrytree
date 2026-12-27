@@ -8,7 +8,9 @@ use std::path::Path;
 
 use ct_core::{FontFamily, Justification, NodeContent, SpanStyle, TextScale, Weight};
 
-use crate::common::{CHARS_LISTBUL, RawNode, RichBuilder, Syntax, normalize_link, read_utf8};
+use crate::common::{
+    CHARS_LISTBUL, RawNode, RichBuilder, Syntax, collapse_inline, normalize_link, read_utf8,
+};
 use crate::error::{ImportError, ImportWarning};
 
 /// Import an HTML file as a single rich-text node named by the file stem.
@@ -79,7 +81,7 @@ pub fn parse_html(html: &str, warnings: &mut Vec<ImportWarning>) -> NodeContent 
         builder: RichBuilder::new(),
         warnings,
         state: State::WaitBody,
-        style_stack: Vec::new(),
+        style_stack: vec![StyleFrame::default()],
         valid: true,
         preserve_stack: vec![false],
         list_type: 'u',
@@ -232,25 +234,46 @@ impl<'a> HtmlParser<'a> {
     fn dispatch(&mut self, event: HtmlEvent) {
         let invalid = INVALID_TAGS.contains(&event.name.as_str());
         if invalid {
-            // Upstream mirrors a `_parsing_valid_tag` bool: an invalid subtree is
-            // dropped, and control returns once the invalid tag closes.
-            self.valid = event.close;
+            // Upstream mirrors a `_parsing_valid_tag` bool: every open tag pushes a
+            // frame and every close tag pops one, so invalid tags participate in
+            // the same 1:1 stack balance before the subtree is dropped.
+            if event.close {
+                self.valid = true;
+                self.pop_frame();
+            } else {
+                self.valid = false;
+                self.push_frame();
+            }
             return;
         }
         self.valid = true;
 
         if event.close {
             self.handle_endtag(&event.name);
-            self.style_stack.pop();
-            self.preserve_stack.pop();
+            self.pop_frame();
             return;
         }
 
-        self.preserve_stack
-            .push(self.preserve_stack.last().copied().unwrap_or(false));
+        self.push_frame();
         self.handle_starttag(&event);
         if event.self_close {
+            self.pop_frame();
+        }
+    }
+
+    /// Push a cloned baseline frame for the just-opened tag (upstream 1:1).
+    fn push_frame(&mut self) {
+        let frame = self.style_stack.last().cloned().unwrap_or_default();
+        self.style_stack.push(frame);
+        self.preserve_stack.push(self.preserve_ws());
+    }
+
+    /// Pop the frame for the just-closed tag; the baseline frame never leaves.
+    fn pop_frame(&mut self) {
+        if self.style_stack.len() > 1 {
             self.style_stack.pop();
+        }
+        if self.preserve_stack.len() > 1 {
             self.preserve_stack.pop();
         }
     }
@@ -272,12 +295,12 @@ impl<'a> HtmlParser<'a> {
                 }
             }
             State::Body => match event.name.as_str() {
-                "strong" | "b" => self.push_frame(|f| f.bold = true),
-                "i" | "em" => self.push_frame(|f| f.italic = true),
-                "u" => self.push_frame(|f| f.underline = true),
-                "s" => self.push_frame(|f| f.strike = true),
+                "strong" | "b" => self.apply_frame(|f| f.bold = true),
+                "i" | "em" => self.apply_frame(|f| f.italic = true),
+                "u" => self.apply_frame(|f| f.underline = true),
+                "s" => self.apply_frame(|f| f.strike = true),
                 "code" => {
-                    self.push_frame(|f| f.family = Some(FontFamily::Monospace));
+                    self.apply_frame(|f| f.family = Some(FontFamily::Monospace));
                     self.parse_style_attrs(event);
                 }
                 "span" | "font" => self.parse_style_attrs(event),
@@ -285,8 +308,8 @@ impl<'a> HtmlParser<'a> {
                     self.builder.trim_trailing_space();
                     self.parse_style_attrs(event);
                 }
-                "sup" => self.push_frame(|f| f.scale = Some(TextScale::Sup)),
-                "sub" => self.push_frame(|f| f.scale = Some(TextScale::Sub)),
+                "sup" => self.apply_frame(|f| f.scale = Some(TextScale::Sup)),
+                "sub" => self.apply_frame(|f| f.scale = Some(TextScale::Sub)),
                 "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                     self.builder.trim_trailing_space();
                     self.builder.add_newline();
@@ -298,11 +321,11 @@ impl<'a> HtmlParser<'a> {
                         "h5" => Some(TextScale::H5),
                         _ => Some(TextScale::H6),
                     };
-                    self.push_frame(|f| f.scale = scale);
+                    self.apply_frame(|f| f.scale = scale);
                     if let Some(align) = Self::attr(event, "align")
                         && let Some(j) = Justification::parse(align.trim())
                     {
-                        self.push_frame(|f| f.justify = Some(j));
+                        self.apply_frame(|f| f.justify = Some(j));
                     }
                 }
                 "a" => {
@@ -310,7 +333,7 @@ impl<'a> HtmlParser<'a> {
                         && href.len() > 7
                     {
                         let link = normalize_link(href);
-                        self.push_frame(|f| f.link = Some(link.clone()));
+                        self.apply_frame(|f| f.link = Some(link.clone()));
                     }
                 }
                 "br" => {
@@ -499,7 +522,7 @@ impl<'a> HtmlParser<'a> {
             .iter()
             .map(|row| {
                 row.iter()
-                    .map(|cell| cell.text.replace('\u{a0}', " ").trim().to_owned())
+                    .map(|cell| collapse_inline(&cell.text))
                     .collect::<Vec<_>>()
                     .join(" | ")
             })
@@ -533,10 +556,10 @@ impl<'a> HtmlParser<'a> {
         }
     }
 
-    fn push_frame(&mut self, f: impl Fn(&mut StyleFrame)) {
-        let mut frame = self.style_stack.last().cloned().unwrap_or_default();
-        f(&mut frame);
-        self.style_stack.push(frame);
+    fn apply_frame(&mut self, f: impl Fn(&mut StyleFrame)) {
+        if let Some(top) = self.style_stack.last_mut() {
+            f(top);
+        }
     }
 
     fn parse_style_attrs(&mut self, event: &HtmlEvent) {
@@ -546,7 +569,7 @@ impl<'a> HtmlParser<'a> {
         if let Some(color) = Self::attr(event, "color") {
             let color = color.trim().to_owned();
             if !color.is_empty() {
-                self.push_frame(|f| f.fg = Some(color.clone()));
+                self.apply_frame(|f| f.fg = Some(color.clone()));
             }
         }
     }
@@ -595,7 +618,10 @@ impl<'a> HtmlParser<'a> {
     }
 }
 
-fn parse_style(style: &str, stack: &mut Vec<StyleFrame>, preserve: &mut [bool]) {
+fn parse_style(style: &str, stack: &mut [StyleFrame], preserve: &mut [bool]) {
+    let Some(top) = stack.last_mut() else {
+        return;
+    };
     for part in style.split(';') {
         let Some((name, value)) = part.split_once(':') else {
             continue;
@@ -605,30 +631,30 @@ fn parse_style(style: &str, stack: &mut Vec<StyleFrame>, preserve: &mut [bool]) 
         match name.as_str() {
             "text-align" => {
                 if let Some(j) = Justification::parse(&value) {
-                    push(stack, |f| f.justify = Some(j));
+                    top.justify = Some(j);
                 }
             }
-            "color" => push(stack, |f| f.fg = Some(value.clone())),
-            "background" | "background-color" => push(stack, |f| f.bg = Some(value.clone())),
+            "color" => top.fg = Some(value.clone()),
+            "background" | "background-color" => top.bg = Some(value.clone()),
             "text-decoration" => {
                 if value == "underline" || value.starts_with("underline") {
-                    push(stack, |f| f.underline = true);
+                    top.underline = true;
                 } else if value == "line-through" {
-                    push(stack, |f| f.strike = true);
+                    top.strike = true;
                 }
             }
             "font-weight" if value == "bold" || value == "bolder" || value == "700" => {
-                push(stack, |f| f.bold = true);
+                top.bold = true;
             }
-            "font-style" if value == "italic" => push(stack, |f| f.italic = true),
+            "font-style" if value == "italic" => top.italic = true,
             "font-size" => {
                 if let Ok(size) = value.replace("pt", "").parse::<i32>() {
                     if size > 0 && size < 11 {
-                        push(stack, |f| f.scale = Some(TextScale::Small));
+                        top.scale = Some(TextScale::Small);
                     } else if (13..19).contains(&size) {
-                        push(stack, |f| f.scale = Some(TextScale::H3));
+                        top.scale = Some(TextScale::H3);
                     } else if size >= 19 {
-                        push(stack, |f| f.scale = Some(TextScale::H2));
+                        top.scale = Some(TextScale::H2);
                     }
                 }
             }
@@ -640,12 +666,6 @@ fn parse_style(style: &str, stack: &mut Vec<StyleFrame>, preserve: &mut [bool]) 
             _ => {}
         }
     }
-}
-
-fn push(stack: &mut Vec<StyleFrame>, f: impl Fn(&mut StyleFrame)) {
-    let mut frame = stack.last().cloned().unwrap_or_default();
-    f(&mut frame);
-    stack.push(frame);
 }
 
 /// Decode HTML entities. Unknown entities are kept verbatim with a warning.

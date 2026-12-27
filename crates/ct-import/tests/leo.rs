@@ -12,7 +12,10 @@ fn leo_fixture_outline() {
     assert_eq!(result.node_count, 80);
 
     let startup = common::find_by_name(&result.document, NodeId::ROOT, "Startup").expect("Startup");
-    assert!(common::child_names(&result.document, startup).is_empty() || true);
+    assert!(
+        common::child_by_name(&result.document, startup, "@button make-sphinx").is_some(),
+        "Startup is missing its child node"
+    );
 
     let cheat = common::find_by_name(&result.document, NodeId::ROOT, "===== Leo's cheat sheet")
         .expect("cheat sheet root");

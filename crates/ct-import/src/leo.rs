@@ -2,7 +2,7 @@
 //!
 //! `<tnodes>` carry node bodies keyed by `tx`; `<vnodes>` carry names and the
 //! nesting tree. Dangling gnx references are skipped with a warning; the upstream
-//! "Leo Root" wrapper node is preserved.
+//! "Leo Root" wrapper node is discarded.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -175,7 +175,7 @@ fn collect_tnodes(el: &XmlEl, model: &mut LeoModel) {
     if el.name == "t"
         && let Some(tx) = el.attrs.get("tx")
     {
-        model.contents.insert(tx.clone(), el.text.trim().to_owned());
+        model.contents.insert(tx.clone(), el.text.clone());
     }
     for child in &el.children {
         if let DomNode::El(child_el) = child {

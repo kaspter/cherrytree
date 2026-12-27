@@ -2,7 +2,7 @@
 //!
 //! Notes are separated by `<DT style="font-weight: bold;"><A name="22 chars"></A>`;
 //! the capture text between `</A>` and `</DT>` is the note name, and the following
-//! HTML fragment is the note body. The wrapper "NoteCase Root" node is preserved.
+//! HTML fragment is the note body. The wrapper "NoteCase Root" node is discarded.
 
 use std::path::Path;
 
