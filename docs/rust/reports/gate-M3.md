@@ -3,7 +3,7 @@
 - 时间/触发：2026-12-27（UTC+8）；T3.1、T3.2、T3.3、T3.4、T3.5、T3.6 全部完成并通过独立 C 审查、已合入 `reimpl`。
 - AH/北仑选定 T3.4 P2 `printpdf 0.14.0`（`docs/rust/plan/decisions.md` D7，`MIT AND BSD-3-Clause`，`default-features=false, features=["png"]`）；A0 更新依赖基线并关闭 `blockers.md` T3.4 blocker。
 - 自动判定：`bash scripts/gate.sh M3` → `PASS M3: 6 个任务均 done 且检查通过` / `GATE M3: PASS`（exit 0）。
-- 放行状态：`gates.M3` 仍为 `pending / approved_by: null`，**待 AH/北仑人工确认后再合并 `reimpl → RustCT`、打 tag `m3`**；本轮未合并 `RustCT`、未打 `m3`、未改 `RustCT`。
+- 放行状态：AH/北仑于 2026-12-27 人工确认通过，接受 KD-CLI-01、KD-CLI-02 与 KD-PDF-01…08；`gates.M3 = passed / approved_by: AH`，合并 `reimpl → RustCT` 并打 annotated tag `m3`。
 
 ## 1. 逐任务验收矩阵
 
@@ -47,3 +47,7 @@
 
 - `bash scripts/gate.sh M3`（最终提交后 clean worktree）：**PASS**，6 个任务 state=done、无 blocker、报告文件存在、last_check.exit=0；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md` 存在；无跟踪 `out/`、无 >1MB 入库文件。
 - **结论：M3 Gate 自动判定通过，待 AH/北仑人工确认后合并 `reimpl → RustCT`、打 tag `m3`；在此之前未合并 `RustCT`、未打 `m3`。**
+## 6. AH/北仑人工确认与发布
+
+- AH/北仑确认：接受 KD-CLI-01、KD-CLI-02 及 KD-PDF-01…08；KD-PDF-07 排入后续 PDF 迭代做两趟排版修复，KD-PDF-06 字体子集化瘦身后续评估。
+- `status.json` 的 `gates.M3 = passed / approved_by: AH`；合并 `reimpl → RustCT`，annotated tag `m3`；推送 `RustCT`、`m3`、`reimpl` 并复核远端。

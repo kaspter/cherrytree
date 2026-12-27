@@ -745,9 +745,9 @@
       "approved_by": "AH"
     },
     "M3": {
-      "state": "pending",
+      "state": "passed",
       "report": "docs/rust/reports/gate-M3.md",
-      "approved_by": null
+      "approved_by": "AH"
     },
     "M4": {
       "state": "pending",
