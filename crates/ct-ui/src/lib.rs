@@ -7,16 +7,25 @@
 //! [`theme`], [`config`], [`shell_state`]) are display-free and unit-tested
 //! headless; only [`app`] touches GPUI types.
 //!
-//! Spec: `docs/rust/spec/ui-shell.md`. Plan: `docs/rust/plan/tasks/T4.1.md`.
+//! T4.4 adds the status bar / bookmark / link navigation / read-only models
+//! and adapter traits: [`statusbar`], [`bookmarks`], [`navigation`],
+//! [`readonly`]. These are display-free; T4.2/T4.3 implement the tree and
+//! rendering adapters and the GPUI views attach behind the reserved slots.
+//!
+//! Spec: `docs/rust/spec/ui-shell.md`, `docs/rust/spec/statusbar-navigation.md`.
 
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod bookmarks;
 pub mod commands;
 pub mod config;
 pub mod error;
 pub mod keys;
+pub mod navigation;
+pub mod readonly;
 pub mod shell_state;
+pub mod statusbar;
 pub mod theme;
 pub mod tree;
 
