@@ -1,6 +1,6 @@
-# 编辑器事务 / 撤销重做规格（T5.2，v1.0 A 阶段定稿）
+# 编辑器事务 / 撤销重做规格（T5.2，v1.0 A 阶段定稿 / B 阶段对齐回填）
 
-> 阶段：M5 编辑波次 A 阶段。本规格只冻结**语义、分层边界、分组/粒度规则、API 假设与测试矩阵**；B 阶段实现前 T5.1 文档桥 API 尚未合入，凡依赖桥面的签名均标注 `[T5.1-ALIGN]`，待 T5.1 合入后由 B 对齐，不在本规格写死未定型签名。
+> 阶段：M5 编辑波次。本规格冻结**语义、分层边界、分组/粒度规则、API 假设与测试矩阵**；B 阶段实现后已回填 `[T5.1-ALIGN]` 落点（见 §6.1、§8、§11）。T5.1 文档桥已合入基线 `674b0367`：`core_to_rich(&NodeContent) -> Document`、`rich_to_core(&Document) -> NodeContent`。
 > 上游取证：`out/oracle-src/src/ct/ct_state_machine.cc/.h`、`ct_treestore.cc`（1400–1447 信号接线）、`ct_actions_edit.cc`（40–110）、`ct_actions_format.cc`、`ct_actions_tree.cc`、`ct_main_win_buffer.cc`（490–560）、`ct_main_win_file.cc:119`、`ct_main_win.h:192/470`、`ct_types.h:59`、`ct_config.h:277`。
 > 本地基线：gpui-rich 0.1.0-pre.3（registry 源码 `~/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-rich-0.1.0-pre.3/src/`），`crates/ct-core/src/**`（M2 写 API）。
 > 关联规格：`core-model.md`（char offset = Unicode scalar、锚定对象有序、共享 master 语义）、`ctb-write.md` §8（存储层事务，**与本规格的编辑器事务是不同层，不得混用**）、`readonly-render.md`（M4 只读边界：不构造 Transaction/编辑命令）。
@@ -93,6 +93,8 @@
 | 节点删除清栈 | 节点移除时释放对应视图/历史；桥层 `[T5.1-ALIGN]` 提供节点销毁钩子 |
 | 纯文本节点 | T5.x 阶段纯文本/代码节点编辑策略随 T5.6 代码框任务细化；本规格先约定：非富文本节点不进入本 History 分组 |
 
+> **B 阶段取证结论（OBS-4）**：实读 gpui-rich 0.1.0-pre.3 `model/transaction.rs`：`History` **不自带容量上限**，`undo_stack/redo_stack` 字段私有、无裁剪/长度以外的访问器。因此 `TxnController` **不包装 gpui-rich `History`**，而是在 ct-editor 层自研一份按节点隔离的逆操作差量栈（复用 `Transaction/Step/ChangeSet/AppliedTransaction/HistoryMergeGroup/DocumentSelection` 类型，回放经 `Document::apply`）。容量裁剪、空变更去重、程序槽抑制均落在 controller 层。
+
 ## 4. 分层与 core 关系
 
 ### 4.1 分层事实（取证现状）
@@ -137,9 +139,9 @@
 
 ### 6.1 栈结构
 
-- 栈归属：视图层 History；ct-editor `txn` 模块提供 `TxnController` 包装 `[T5.1-ALIGN]`。
-- 每节点独立栈；undo/redo 命令经 `TxnController` 转发，禁止直接对视图 History 旁路调用。
-- 能力查询：`can_undo()` / `can_redo()` 供命令启用/禁用与菜单项刷新。
+- 栈归属：B 落地为 ct-editor `txn` 模块自研逆操作差量栈（取证见 §3 尾注）；`TxnController` 持有 `BTreeMap<NodeId, NodeHistory>`，每节点独立 undo/redo 条目。
+- 每节点独立栈；undo/redo 命令经 `TxnController` 转发，禁止旁路直接操作历史。
+- 能力查询：`can_undo()` / `can_redo()` 供命令启用/禁用与菜单项刷新；`undo_len()/redo_len()` 与 `undo_len_for(node)/redo_len_for(node)` 供隔离校验。
 
 ### 6.2 容量与裁剪
 
@@ -160,19 +162,20 @@
 - 保存：保存成功后 `mark_saved()` 刷新令牌；保存失败保留脏标记。
 - 跨节点：脏标记按文档（`Document`）维度，不按单节点栈维度；多节点共享文档的脏语义随 T5.12 分节编辑器细化。
 
-## 8. 公开 API 假设（`crates/ct-editor/src/txn*.rs`）
+## 8. 公开 API（`crates/ct-editor/src/txn.rs`，B 阶段落地）
 
-> 以下为 A 阶段接口假设，**签名待 T5.1 桥合入后 B 对齐**（`[T5.1-ALIGN]`）；命名与模块划分可在不改变语义的前提下调整。
+> A 阶段假设签名已按 T5.1 桥定稿对齐；模块为单文件 `src/txn.rs`，`lib.rs` 追加 `pub mod txn;` 并 re-export `Savepoint`、`TxnController`。
 
-- 模块：`crates/ct-editor/src/txn.rs`（或 `txn/mod.rs` + `txn/controller.rs`、`txn/groups.rs`）；`lib.rs` 追加 `pub mod txn;`。
-- 类型假设：
-  - `TxnController`：持有当前节点视图 History 句柄；`can_undo() -> bool`、`can_redo() -> bool`、`undo(cx) -> Option<ChangeSet>`、`redo(cx) -> Option<ChangeSet>`。
-  - 动作包裹：`begin_programmatic(&mut self)` / `end_programmatic(&mut self, dirty: bool)`；或 RAII guard `ProgrammaticSlot`。
-  - 合并控制：`break_coalescing()`；`record_inverse(tx: Transaction, group: HistoryMergeGroup)`。
-  - 保存点：`mark_saved()`、`is_dirty() -> bool`。
-  - 节点生命周期：`on_node_switched(node_id)`、`on_node_removed(node_id)`。
-- 依赖桥面 `[T5.1-ALIGN]`：core↔rich 内容双向映射、节点→视图实例缓存、选区/事务落点回写。
-- 不向 core 暴露 History 类型；core 不感知 undo/redo。
+- 类型：`TxnController`、`Savepoint`（文档级不透明保存点令牌）。
+- 构造：`TxnController::with_defaults()`（容量 10）、`TxnController::new(capacity)`（clamp `1..=10_000`）；`capacity() -> usize`。
+- 能力查询：`can_undo() -> bool`、`can_redo() -> bool`、`undo_len()/redo_len() -> usize`、`undo_len_for(node)/redo_len_for(node) -> usize`、`active_node() -> Option<NodeId>`。
+- 动作记录：`record_applied(&mut self, &AppliedTransaction, HistoryMergeGroup) -> bool`（空变更去重）、`record_inverse(Transaction, HistoryMergeGroup) -> bool`、`record_inverse_at(Transaction, HistoryMergeGroup, HistoryInstant) -> bool`（确定性测试用）。
+- 动作包裹：`begin_programmatic(&mut self)` / `end_programmatic(&mut self, dirty: bool)`；`in_programmatic() -> bool`。
+- 合并控制：`break_coalescing()`。
+- 回放：`undo(&mut self, &mut Document) -> Option<(ChangeSet, Option<DocumentSelection>)>`、`redo(...)`；回放本身入非记录槽。
+- 保存点：`savepoint() -> Savepoint`、`mark_saved()`、`is_dirty() -> bool`、`is_dirty_since(&Savepoint) -> bool`。
+- 节点生命周期：`on_node_switched(NodeId)`、`on_node_removed(NodeId)`、`set_node_recordable(NodeId, bool)`。
+- 分层：不向 core 暴露 History 类型；core 不感知 undo/redo。core↔rich 内容映射走 T5.1 桥；节点→视图实例缓存与选区/事务落点回写随 T5.3 输入层接入（本任务 controller 不持有 `Document` 内容，仅回放时借用传入的 `&mut Document`）。
 
 ## 9. 测试用例矩阵
 
@@ -204,11 +207,11 @@
 - `bash scripts/check.sh`（exit 0；fmt/clippy/测试/依赖守卫/unsafe 全绿）
 - 无新增三方依赖；`ct-editor` 不直连 `gpui`；无 `unsafe`。
 
-## 11. 风险 / 未决项（OBS）
+## 11. 风险 / 未决项（OBS，B 阶段复核回填）
 
-- **OBS-1**：上游 indicator 字符分类（alnum/标点）与 gpui-rich 合并窗口（500ms + block 分组）的对应关系。B 阶段核对 gpui-rich 打字合并实现；无法对齐的字符级切断规则登记 `known-diffs.md`。
-- **OBS-2**：上游全量快照 vs 本地逆操作差量。内存与还原等价性由 B 阶段用矩阵 T5.2-7/8 验证；差量构建遗漏风险在 C 审查清单中逐项核对。
-- **OBS-3**：T5.1 桥面未合入：节点→视图缓存、core↔rich 回写、选区落点签名均为假设；B 开工前先核对 T5.1 定稿，冲突回填本规格 §8。
-- **OBS-4**：gpui-rich History 原生容量上限/合并窗口是否可配置，需 B 阶段读 `transaction.rs` 实现确认；裁剪落点（History 内或 TxnController 层）随之定稿。
-- **OBS-5**：纯文本/代码框节点 undo 归属随 T5.6 细化；本规格不预设 GtkSourceBuffer 等价物。
+- **OBS-1**（未闭环，KD 候选）：上游 indicator 字符分类（alnum/标点）在 gpui-rich 侧无等价分类器；B 落地为「同块 + 同组 + 500ms 窗口」合并，标点/字符级切断由调用方（T5.3 输入/IME 路径）在边界 `break_coalescing()`。字符分类器是否在 T5.3 补建，留待下游决策；本任务不改 `known-diffs.md`，候选项见报告 §8。
+- **OBS-2**（B 已验证）：本地采用逆操作差量而非上游全量 XML 快照；还原等价性由 T5.2-7（undo/redo 回放）、T5.2-8（中段切尾）集成用例覆盖。差量构建遗漏风险列入 C 审查清单。
+- **OBS-3**（B 已对齐）：T5.1 桥 `core_to_rich/rich_to_core` 已合入基线 `674b0367`；§8 签名已按定稿回填。节点→视图实例缓存、选区落点回写随 T5.3 接入。
+- **OBS-4**（B 已闭环）：gpui-rich `History` 无容量上限且栈字段私有；容量裁剪落在 `TxnController` 层（头部最旧条目裁剪，不动当前态）。合并窗口取 gpui-rich 默认 500ms，controller 常量 `COALESCE_WINDOW`；窗口数值配置化待下游需求。
+- **OBS-5**（未闭环，随 T5.6）：纯文本/代码框节点 undo 归属；本任务以 `set_node_recordable` 开关预留，非富文本节点不入栈。
 - 无需要 AH 立即决策项；新增依赖、阈值放宽、范围变化按计划 §8.4 升级。
