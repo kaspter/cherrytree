@@ -16,8 +16,9 @@
 - 提交拆分：feat 提交含 `src/clipboard.rs`、`src/clipboard_provider.rs`、`src/lib.rs`、
   `tests/clipboard_edit.rs`；docs 提交含 `spec/clipboard-edit.md`、`handoff/T5.9.md`、
   `reports/T5.9.md`、本文件。
-- `bridge*.rs`/`render/**`/`txn.rs`/`char_format.rs`/`table_edit.rs`/`codebox_edit.rs`/
-  `object_edit.rs` 既有语义零改动；`Cargo.toml`/`Cargo.lock` 未改；无新三方 crate。
+- `bridge*.rs`/`render/**`/`txn.rs`/`table_edit.rs`/`codebox_edit.rs`/
+  `object_edit.rs` 既有语义零改动；`char_format.rs` 本轮仅做零语义 clippy 归一（折叠/布尔断言），
+  无格式行为/API/事务路径改动；`Cargo.toml`/`Cargo.lock` 未改；无新三方 crate。
 - `unsafe`：crate root `#![forbid(unsafe_code)]` 保留；clipboard 源扫描无 `unsafe`/
   `no_mangle`/`std::process`/`std::net`/`std::fs`/墙钟读取。
 - 生产路径无 `panic!`/`unwrap`/`expect`/`unreachable!`；`unwrap_or` 为边界回退；
@@ -28,9 +29,17 @@
 
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-editor --offline --locked` | partial | 一次拿到锁的 lib 运行：**66 passed / 1 failed**；唯一失败为本任务单元测试 `plain_split_lines`（跨 block `plain_text()` 不插换行的断言口径错误），已改为逐 block 断言。全量（lib + 集成 C-01..C-20）在共享 target 锁等待中多次 124 超时，待队列空闲复跑。 |
-| 2 | `cargo fmt --check -p ct-editor` | 0 | 干净；先 `cargo fmt -p ct-editor`，复查 `--check` exit 0。 |
-| 3 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | pending | 未执行：共享 target 被并行 worker 占用；队列空闲后单跑（`timeout 1800s`）。 |
+| 1 | `cargo test -p ct-editor --test clipboard_edit --offline --locked` | 0 | **25 passed / 0 failed**（C-01..C-20 + 跨 block 剪切 `c13b` + 变体/错误可达性用例）。 |
+| 2 | `cargo test -p ct-editor --offline --locked` | 0 | **170 passed / 0 failed**：lib 67；bridge 5；char_format 21；clipboard_edit 25；codebox 4；object 6；render 5；table 23；txn 14。 |
+| 3 | `cargo fmt --check -p ct-editor` | 0 | 干净。 |
+| 4 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | 0 | 干净；0 error / 0 warning。`clipboard.rs` 4 项（collapsible_if ×2、field_reassign_with_default、byte_char_slices）已清零；测试 crate 6 项 field_reassign、`char_format.rs` 2 项 bool 断言 +1 项折叠为零语义机械归一。 |
+
+### C/AV 二轮修复核对
+
+- **BLOCKER E0432**：`TextScale`/`Weight` 已从 `ct_core` 引入，`LinkTarget` 保留在 `ct_format`；测试 crate 编译通过，25 例全部执行。
+- **MAJOR 跨块擦除**：`erase_range` 改为跨 block/span 全局游标累加（口径对齐 T5.4 `char_format.rs`）；新增 `c13b_cut_cross_block_offsets`：`["ab","cd"]` 全局 `1..3` → 载荷 `bc`，剩余 `ad`。
+- 连带修复：cut 复制侧新增 `slice_range` 快照选区；测试 host 改 `Rc<RefCell<...>>` 共享录制向量；纯 HTML 无信封头时 `unwrap_win32_html` 返回整段。
+- 无公共 API 签名变更；`Cargo.toml`/`Cargo.lock` 未改。
 
 > workspace 全量 `cargo test --workspace` / `scripts/check.sh` 按任务边界由 A0 合并前统一执行；
 > 本任务仅跑目标 crate ct-editor。
@@ -52,6 +61,7 @@
 | C-11 | URI 图片文件（T5.8 交接） | `c11_uri_image_file_deferred` | ✅ 登记降级 |
 | C-12 | URI 列表混合 / 注释跳过 | `c12_uri_list_mixed` | ✅ |
 | C-13 | 剪切复制后擦除 | `c13_cut_erases_selection` | ✅ |
+| C-13b | 跨块剪切全局偏移 | `c13b_cut_cross_block_offsets` | ✅ |
 | C-14 | 只读节点粘贴拒绝 | `c14_read_only_paste_refused` | ✅ |
 | C-15 | 只读节点复制允许 | `c15_read_only_copy_allowed` | ✅ |
 | C-16 | 代码框/纯文本节点强制纯文本 | `c16_force_plain_text_degrades` | ✅ |
@@ -83,8 +93,7 @@
 
 ## 6. 待 C / A0 复核项
 
-- **队列空闲后补跑**：`cargo test -p ct-editor --offline --locked`（记录全量计数）、
-  `cargo fmt --check -p ct-editor`、`cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings`。
+- 全量测试、fmt、clippy 均已在本轮 §2 实测记录（exit 0）。
 - KD-CB-01/02/03/04/05 状态见主报告 §8；OBS-01..05 见 spec §13.5。
 - 候选 KD：`FallbackHost` 目录/文件区分仅按扩展名；目录判定需 pane 适配器接文件系统状态；
   URI 图片文件当前以纯路径 span 保留，锚点构造待 T5.8。

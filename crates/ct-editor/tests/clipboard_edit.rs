@@ -10,20 +10,21 @@
 #![forbid(unsafe_code)]
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
-use ct_core::{AnchoredObject, Block, NodeContent, SpanStyle, TextSpan};
+use ct_core::{AnchoredObject, Block, NodeContent, SpanStyle, TextScale, TextSpan, Weight};
 use ct_editor::{
     ClipFormat, ClipHost, ClipImage, ClipboardError, ClipboardService, CopyPayload, DocRange,
     LocalUriKind, PasteOutcome, ResolvedUri, content_from_plain,
 };
-use ct_format::{LinkTarget, TextScale, Weight};
+use ct_format::LinkTarget;
 
 /// Recording host: captures the HTML handed to the importer and classifies
 /// local URIs by extension (same shape as the pane adapter would expose).
 #[derive(Default, Clone)]
 struct RecordingHost {
-    html: RefCell<Vec<String>>,
-    uri_kinds: RefCell<Vec<(String, LocalUriKind)>>,
+    html: Rc<RefCell<Vec<String>>>,
+    uri_kinds: Rc<RefCell<Vec<(String, LocalUriKind)>>>,
 }
 
 impl ClipHost for RecordingHost {
@@ -58,12 +59,18 @@ fn styled(text: &str, style: SpanStyle) -> TextSpan {
 }
 
 fn bold_link_scale() -> NodeContent {
-    let mut bold = SpanStyle::default();
-    bold.weight = Some(Weight::Heavy);
-    let mut link = SpanStyle::default();
-    link.link = Some("webs https://example.com".to_owned());
-    let mut scale = SpanStyle::default();
-    scale.scale = Some(TextScale::H1);
+    let bold = SpanStyle {
+        weight: Some(Weight::Heavy),
+        ..Default::default()
+    };
+    let link = SpanStyle {
+        link: Some("webs https://example.com".to_owned()),
+        ..Default::default()
+    };
+    let scale = SpanStyle {
+        scale: Some(TextScale::H1),
+        ..Default::default()
+    };
     NodeContent {
         blocks: vec![Block::new(
             None,
@@ -362,6 +369,27 @@ fn c13_cut_erases_selection() {
     assert_eq!(content.plain_text(), "c");
 }
 
+// C-13b: cross-block cut uses global offsets, carrying the cursor across
+// paragraph boundaries rather than restarting at zero in each block.
+#[test]
+fn c13b_cut_cross_block_offsets() {
+    let host = RecordingHost::default();
+    let mut service = ClipboardService::with_host(false, false, host);
+    let mut content = NodeContent::from_parts(
+        vec![
+            Block::new(None, vec![TextSpan::plain("ab")]),
+            Block::new(None, vec![TextSpan::plain("cd")]),
+        ],
+        Vec::new(),
+    );
+    let payload = service
+        .cut_selection(&mut content, DocRange::new(1, 3))
+        .expect("cut ok");
+    assert_eq!(payload.plain, "bc");
+    assert_eq!(content.plain_text(), "ad");
+    assert_eq!(content.blocks.len(), 2);
+}
+
 // C-14: read-only node refuses paste; document and history unchanged.
 #[test]
 fn c14_read_only_paste_refused() {
@@ -464,10 +492,14 @@ fn c19_dnd_reuses_paste_path() {
 // C-20: copied node links are collected one reference per line in the URI list.
 #[test]
 fn c20_node_links_collected() {
-    let mut first = SpanStyle::default();
-    first.link = Some("node 5 anchor".to_owned());
-    let mut second = SpanStyle::default();
-    second.link = Some("webs https://b.example".to_owned());
+    let first = SpanStyle {
+        link: Some("node 5 anchor".to_owned()),
+        ..Default::default()
+    };
+    let second = SpanStyle {
+        link: Some("webs https://b.example".to_owned()),
+        ..Default::default()
+    };
     let content = NodeContent {
         blocks: vec![Block::new(
             None,
@@ -484,8 +516,10 @@ fn c20_node_links_collected() {
 // C-20b: link URI deduplication keeps first occurrence.
 #[test]
 fn c20b_link_uris_deduplicated() {
-    let mut style = SpanStyle::default();
-    style.link = Some("webs https://x.example".to_owned());
+    let style = SpanStyle {
+        link: Some("webs https://x.example".to_owned()),
+        ..Default::default()
+    };
     let content = NodeContent {
         blocks: vec![Block::new(
             None,
