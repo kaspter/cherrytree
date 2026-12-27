@@ -6,7 +6,9 @@ pub mod bridge;
 pub mod char_format;
 pub mod codebox_edit;
 pub mod find;
+pub mod list_edit;
 pub mod object_edit;
+pub mod paragraph_edit;
 pub mod render;
 pub mod table_edit;
 pub mod table_service;
@@ -25,10 +27,15 @@ pub use ct_search::{
     MatchField, MatchLocation, ReplaceReport, SearchError, SearchMatch, SearchOptions,
 };
 pub use find::{Direction, FindController, FindError, FindService, FindSession, Scope};
+pub use list_edit::{
+    BULLET_CHARS, IndentConfig, ListEditError, ListEditService, ListInfo, ListType, NUM_SEPARATORS,
+    SPACES_PER_LEVEL, TODO_CHARS,
+};
 pub use object_edit::{
     ImageSize, MAX_EMB_FILE_BYTES, ObjectCopy, ObjectEditService, ObjectError, ObjectKind,
     ObjectTarget,
 };
+pub use paragraph_edit::ParagraphEditService;
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
 pub use table_edit::{CellPos, NavDir, TableEditError, TableGrid};
