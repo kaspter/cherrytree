@@ -355,7 +355,7 @@ cargo run -p ct-cli -- --export_to_html_dir /tmp/ct-t36-rust/html-single --expor
 
 ### 8.2 [O] 待复核项
 
-1. 加密容器缺口令打开时上游 CLI 的退出码与 stderr 文案（沙箱内挂起，未取得稳定证据；`txt-export.md` §7 同项）。v1 不挂起、不弹对话框，口令缺失/错误走 crypt 错误映射（§5.5）。
+1. 加密容器缺口令打开时上游 CLI 的退出码与 stderr 文案（沙箱内挂起，未取得稳定证据；`txt-export.md` §7 同项）。v1 不挂起、不弹对话框，口令缺失/错误走 crypt 错误映射（§5.5）。**B 阶段复核（2026-12-27）**：本沙箱内 TXT 单文件模式 oracle 进程同样挂起（`timeout 60` → 124），缺失源/口令失败路径的 oracle 退出码不稳定；成功导出路径（TXT/HTML 目录、HTML 单文件、ctz 目录）清单与静态资源已与 Rust 侧逐字节对齐，详见 `reports/T3.6.md`。
 2. 上游 GIO 对未知选项/缺参数的具体退出码（GIO 框架行为，未在 `ct_app.cc` 内显式返回）；v1 以 clap 行为 + exit 2 对齐“拒绝非法命令行”的总口径。
 3. `--node`/`--anchor` 在导出路径被忽略的行为，已由源码 ct_app.cc:590 证实；headless 下无 GUI 聚焦可测，聚焦语义留 T4.x 复核。
 
