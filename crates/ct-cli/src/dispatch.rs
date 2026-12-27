@@ -131,10 +131,7 @@ fn classify_txt_error(error: &TxtExportError, source: &Path) -> CliFailure {
 /// HTML 导出：CLI 先加载文档，再调 IR 级入口（spec §3.2）。
 fn export_html_one(source: &Path, out_dir: &Path, cli: &Cli) -> Result<(), CliFailure> {
     let document = load_document(source, cli.password.as_deref())?;
-    let basename = source
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "document".to_owned());
+    let basename = document_basename(source)?;
     let options = HtmlExportOptions {
         roots: None,
         include_subnodes: true,
@@ -150,6 +147,30 @@ fn export_html_one(source: &Path, out_dir: &Path, cli: &Cli) -> Result<(), CliFa
     }
 }
 
+/// 取源路径文件名作为 HTML `document_basename`（spec §3.2）。
+///
+/// `file_name()` 为 `None`（根路径等无文件名形态）或 basename 为空/含路径分隔符时，
+/// 不兜底占位名，直接报 InvalidOptions 口径的运行期错误，避免静默掩盖非法输入。
+pub(crate) fn document_basename(source: &Path) -> Result<String, CliFailure> {
+    let name = source
+        .file_name()
+        .ok_or_else(|| {
+            CliFailure::runtime(format!(
+                "cannot determine document basename from source path: {}",
+                source.display()
+            ))
+        })?
+        .to_string_lossy()
+        .into_owned();
+    if name.is_empty() || name.contains('/') || name.contains('\\') {
+        return Err(CliFailure::runtime(format!(
+            "invalid document basename `{name}` for source path: {}",
+            source.display()
+        )));
+    }
+    Ok(name)
+}
+
 /// 把 HTML 导出器错误映射为 CLI 运行期失败（spec §5.5；落盘失败 exit 1）。
 fn classify_html_error(error: &HtmlExportError) -> CliFailure {
     match error {
@@ -163,15 +184,21 @@ fn classify_html_error(error: &HtmlExportError) -> CliFailure {
 
 /// 按 §2.3 格式探测规则经 `ct-storage` 加载文档（HTML 路径复用；selftest 亦调用）。
 pub(crate) fn load_document(source: &Path, password: Option<&str>) -> Result<Document, CliFailure> {
-    if !source.exists() {
-        return Err(CliFailure::runtime(format!(
-            "cannot read {}: source document not found",
-            source.display()
-        )));
-    }
+    // `symlink_metadata` 不跟随符号链接：缺失/不可读归运行期 IO 错误。
+    let metadata = match std::fs::symlink_metadata(source) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            return Err(CliFailure::runtime(format!(
+                "cannot read {}: {error}",
+                source.display()
+            )));
+        }
+    };
 
-    // 目录（非符号链接）→ 多文件文档。
-    if source.is_dir() {
+    // 目录（非符号链接）→ 多文件文档；指向目录的符号链接不按目录形态处理，
+    // 落到下方扩展名分支（spec §2.3 表注）。
+    let is_real_dir = metadata.file_type().is_dir() && !metadata.file_type().is_symlink();
+    if is_real_dir {
         return multifile::load_multifile(source)
             .map_err(|e| CliFailure::runtime(format!("cannot load document: {e}")))
             .map(|result| result.document);
@@ -202,14 +229,50 @@ pub(crate) fn load_document(source: &Path, password: Option<&str>) -> Result<Doc
 }
 
 /// 供 selftest/测试使用的 fixtures 目录定位。
-pub(crate) fn fixtures_dir() -> PathBuf {
-    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("manifest dir");
-    PathBuf::from(manifest).join("../ct-testkit/fixtures")
+///
+/// 不 panic（spec §9）：依次按 `CARGO_MANIFEST_DIR`、可执行文件相对路径、当前工作目录
+/// 候选定位；全部不可用时返回明确错误。裸跑二进制不得因缺环境变量 exit 101。
+pub(crate) fn fixtures_dir() -> Result<PathBuf, String> {
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").ok();
+    let exe = std::env::current_exe().ok();
+    let cwd = std::env::current_dir().ok();
+    resolve_fixtures_dir(manifest.as_deref(), exe.as_deref(), cwd.as_deref()).ok_or_else(|| {
+        "cannot locate ct-testkit fixtures directory: CARGO_MANIFEST_DIR is unset \
+         and no executable- or cwd-relative candidate exists"
+            .to_owned()
+    })
+}
+
+/// 纯函数：按候选基目录推导 fixtures 路径，返回第一个真实存在的目录。
+fn resolve_fixtures_dir(
+    manifest: Option<&str>,
+    exe: Option<&Path>,
+    cwd: Option<&Path>,
+) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(manifest) = manifest {
+        // `crates/ct-cli` → `crates/ct-testkit/fixtures`。
+        candidates.push(PathBuf::from(manifest).join("../ct-testkit/fixtures"));
+    }
+    if let Some(exe) = exe
+        && let Some(exe_dir) = exe.parent()
+    {
+        // 默认布局 `target/debug|release/ct-cli`，仓库根向上两级后位于 `crates/` 下。
+        candidates.push(exe_dir.join("../../crates/ct-testkit/fixtures"));
+    }
+    if let Some(cwd) = cwd {
+        candidates.push(cwd.join("crates/ct-testkit/fixtures"));
+        candidates.push(cwd.join("../ct-testkit/fixtures"));
+        candidates.push(cwd.join("../../ct-testkit/fixtures"));
+        candidates.push(cwd.join("ct-testkit/fixtures"));
+    }
+    candidates.into_iter().find(|candidate| candidate.is_dir())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::args::parse_node_id;
     use std::env;
     use std::fs;
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -244,6 +307,11 @@ mod tests {
 
     fn v(path: &Path) -> String {
         path.to_string_lossy().into_owned()
+    }
+
+    /// 测试专用 fixtures 路径；测试环境下定位失败视为夹具缺失（单测豁免 panic）。
+    fn fixtures() -> PathBuf {
+        fixtures_dir().expect("ct-testkit fixtures must be locatable in tests")
     }
 
     #[test]
@@ -323,7 +391,7 @@ mod tests {
     #[test]
     fn txt_export_real_ctb_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctb");
+        let src = fixtures().join("test_документ.ctb");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -338,7 +406,7 @@ mod tests {
     #[test]
     fn html_export_real_ctb_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctb");
+        let src = fixtures().join("test_документ.ctb");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -353,7 +421,7 @@ mod tests {
     #[test]
     fn txt_export_real_ctd_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctd");
+        let src = fixtures().join("test_документ.ctd");
         assert_eq!(
             run_code(vec!["ct-cli".into(), "-t".into(), v(out.path()), v(&src)]),
             0
@@ -363,7 +431,7 @@ mod tests {
     #[test]
     fn txt_export_multifile_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_папка");
+        let src = fixtures().join("test_папка");
         assert_eq!(
             run_code(vec!["ct-cli".into(), "-t".into(), v(out.path()), v(&src)]),
             0
@@ -373,7 +441,7 @@ mod tests {
     #[test]
     fn txt_export_ctx_with_password_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctx");
+        let src = fixtures().join("test_документ.ctx");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -390,7 +458,7 @@ mod tests {
     #[test]
     fn html_export_ctz_with_password_exits_zero() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctz");
+        let src = fixtures().join("test_документ.ctz");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -407,7 +475,7 @@ mod tests {
     #[test]
     fn missing_source_exits_one() {
         let out = TestTempDir::new();
-        let missing = fixtures_dir().join("does_not_exist.ctb");
+        let missing = fixtures().join("does_not_exist.ctb");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -422,7 +490,7 @@ mod tests {
     #[test]
     fn unsupported_format_exits_two() {
         let out = TestTempDir::new();
-        let note = fixtures_dir().join("test.export.txt");
+        let note = fixtures().join("test.export.txt");
         assert_eq!(
             run_code(vec!["ct-cli".into(), "-t".into(), v(out.path()), v(&note)]),
             2
@@ -432,7 +500,7 @@ mod tests {
     #[test]
     fn missing_password_exits_one() {
         let out = TestTempDir::new();
-        let ctx = fixtures_dir().join("test_документ.ctx");
+        let ctx = fixtures().join("test_документ.ctx");
         assert_eq!(
             run_code(vec!["ct-cli".into(), "-t".into(), v(out.path()), v(&ctx)]),
             1
@@ -442,7 +510,7 @@ mod tests {
     #[test]
     fn wrong_password_exits_one() {
         let out = TestTempDir::new();
-        let ctx = fixtures_dir().join("test_документ.ctx");
+        let ctx = fixtures().join("test_документ.ctx");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -459,8 +527,8 @@ mod tests {
     #[test]
     fn one_failing_file_exits_one_even_if_others_ok() {
         let out = TestTempDir::new();
-        let ok = fixtures_dir().join("test_документ.ctb");
-        let missing = fixtures_dir().join("does_not_exist.ctb");
+        let ok = fixtures().join("test_документ.ctb");
+        let missing = fixtures().join("does_not_exist.ctb");
         assert_eq!(
             run_code(vec![
                 "ct-cli".into(),
@@ -476,7 +544,7 @@ mod tests {
     #[test]
     fn non_overwrite_creates_suffixed_sibling_and_overwrite_replaces() {
         let out = TestTempDir::new();
-        let src = fixtures_dir().join("test_документ.ctb");
+        let src = fixtures().join("test_документ.ctb");
         let defaults = TxtExportOptions::default();
         let first = export_txt_dir(&src, out.path(), &defaults, None).expect("first export");
         let second = export_txt_dir(&src, out.path(), &defaults, None).expect("second export");
@@ -488,5 +556,61 @@ mod tests {
         };
         let third = export_txt_dir(&src, out.path(), &overwrite, None).expect("third export");
         assert_eq!(third.root_dir, first.root_dir);
+    }
+
+    #[test]
+    fn node_id_parses_i64_boundaries() {
+        // i64::MAX 合法；MAX+1 溢出、零、负数、前导 `+`、空白均非法（spec §5.4 R6）。
+        assert!(parse_node_id("9223372036854775807").is_ok());
+        assert!(parse_node_id("9223372036854775808").is_err());
+        assert!(parse_node_id("0").is_err());
+        assert!(parse_node_id("-1").is_err());
+        assert!(parse_node_id("+5").is_err());
+        assert!(parse_node_id(" 5").is_err());
+        assert!(parse_node_id("5 ").is_err());
+    }
+
+    #[test]
+    fn fixtures_resolves_without_manifest_env_without_panic() {
+        // 裸跑二进制：manifest 缺失时回退 cwd 候选；全部缺失返回 None（不 panic）。
+        assert!(resolve_fixtures_dir(None, None, None).is_none());
+
+        let root = TestTempDir::new();
+        let fixtures = root
+            .path()
+            .join("crates")
+            .join("ct-testkit")
+            .join("fixtures");
+        fs::create_dir_all(&fixtures).expect("create fixture candidate");
+        let resolved = resolve_fixtures_dir(None, None, Some(root.path()));
+        assert_eq!(resolved, Some(fixtures));
+    }
+
+    #[test]
+    fn html_basename_rejects_root_path_without_fallback() {
+        // 根路径无文件名：不兜底占位名，直接返回错误（spec §3.2）。
+        assert!(document_basename(Path::new("/")).is_err());
+        let src = fixtures().join("test_документ.ctb");
+        assert_eq!(
+            document_basename(&src).expect("basename"),
+            "test_документ.ctb"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlink_to_directory_is_not_treated_as_multifile() {
+        use std::os::unix::fs::symlink;
+        let dir = TestTempDir::new();
+        let target = fixtures().join("test_папка");
+        let link = dir.path().join("link_to_dir");
+        symlink(&target, &link).expect("create symlink to multifile directory");
+
+        let out = TestTempDir::new();
+        // 无扩展名符号链接：不跟随为目录，落到扩展名分支 → 不可识别格式 exit 2。
+        assert_eq!(
+            run_code(vec!["ct-cli".into(), "-x".into(), v(out.path()), v(&link)]),
+            2
+        );
     }
 }

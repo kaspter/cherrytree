@@ -100,14 +100,14 @@ impl Cli {
     }
 }
 
-/// 正整数解析：纯 ASCII 数字、非空、`> 0`（spec §5.4 R6）。
+/// 正整数解析：纯 ASCII 数字、非空、十进制解析为 `i64`、`> 0`（spec §5.4 R6）。
 ///
-/// 前导/尾随空白、符号、非数字字符与 `0` 均判非法；解析结果仅供后续聚焦动作使用，
-/// v1 导出动作不校验节点是否存在（R15 预留）。
-pub fn parse_node_id(raw: &str) -> Result<u64, ()> {
+/// 前导/尾随空白、正负号、非数字字符、`0` 以及超出 `i64` 范围均判非法；
+/// 解析结果仅供后续聚焦动作使用，v1 导出动作不校验节点是否存在（R15 预留）。
+pub fn parse_node_id(raw: &str) -> Result<i64, ()> {
     if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(());
     }
-    let value = raw.parse::<u64>().map_err(|_| ())?;
+    let value = raw.parse::<i64>().map_err(|_| ())?;
     if value > 0 { Ok(value) } else { Err(()) }
 }

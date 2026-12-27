@@ -111,7 +111,8 @@ fn check_help() -> Result<(), String> {
 
 /// 向量 3：TXT 目录模式 / 单文件模式导出 `test_документ.ctb`。
 fn check_txt_export() -> Result<(), String> {
-    let source = dispatch::fixtures_dir().join("test_документ.ctb");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let source = fixtures.join("test_документ.ctb");
 
     let dir = TempDir::new().map_err(|e| e.to_string())?;
     let dir_report = export_txt_dir(&source, dir.path(), &TxtExportOptions::default(), None)
@@ -138,12 +139,10 @@ fn check_txt_export() -> Result<(), String> {
 
 /// 向量 4：HTML 目录模式 / 单文件模式导出 `test_документ.ctb`（清单数量对齐 html-export §5.3）。
 fn check_html_export() -> Result<(), String> {
-    let source = dispatch::fixtures_dir().join("test_документ.ctb");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let source = fixtures.join("test_документ.ctb");
     let document = dispatch::load_document(&source, None).map_err(|e| format!("html load: {e}"))?;
-    let basename = source
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "document".to_owned());
+    let basename = dispatch::document_basename(&source).map_err(|e| format!("basename: {e}"))?;
 
     let dir = TempDir::new().map_err(|e| e.to_string())?;
     let dir_report = export_html_dir(
@@ -186,8 +185,9 @@ fn check_html_export() -> Result<(), String> {
 
 /// 向量 5：`.ctx`/`.ctz` 口令 `7zr` 导出（TXT 单文件 + HTML 目录模式）。
 fn check_encrypted() -> Result<(), String> {
-    let ctx = dispatch::fixtures_dir().join("test_документ.ctx");
-    let ctz = dispatch::fixtures_dir().join("test_документ.ctz");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let ctx = fixtures.join("test_документ.ctx");
+    let ctz = fixtures.join("test_документ.ctz");
 
     let dir = TempDir::new().map_err(|e| e.to_string())?;
     let single = TxtExportOptions {
@@ -239,8 +239,8 @@ fn check_conflicts() -> Result<(), String> {
     };
     assert_usage(&cli, "--node-id cannot be combined with export options")?;
 
-    // R6：非法节点 ID（非数字 / 零 / 空）。
-    for raw in ["abc", "0", "-1", " 5", "5 "] {
+    // R6：非法节点 ID（非数字 / 零 / 负数 / 前导 `+` / 空白）。
+    for raw in ["abc", "0", "-1", "+5", " 5", "5 "] {
         let cli = Cli {
             node_id: Some(raw.to_owned()),
             ..Default::default()
@@ -263,7 +263,8 @@ fn check_conflicts() -> Result<(), String> {
     }
 
     // 不可识别格式：加载器分类为 Usage exit 2（R12）。
-    let note = dispatch::fixtures_dir().join("test.export.txt");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let note = fixtures.join("test.export.txt");
     let failure = dispatch::load_document(&note, None).expect_err("unsupported format");
     match failure {
         crate::error::CliFailure::Usage { .. } => Ok(()),
@@ -275,7 +276,8 @@ fn check_conflicts() -> Result<(), String> {
 
 /// 向量 7：口令缺失/错误的加密容器 → exit 1，stderr 含口令错误文案。
 fn check_password_failure() -> Result<(), String> {
-    let ctx = dispatch::fixtures_dir().join("test_документ.ctx");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let ctx = fixtures.join("test_документ.ctx");
     let opts = TxtExportOptions::default();
 
     let dir = TempDir::new().map_err(|e| e.to_string())?;
@@ -305,7 +307,8 @@ fn check_password_failure() -> Result<(), String> {
 
 /// 向量 8：同一输入两次导出，产物字节可复现（§5.4）。
 fn check_reproducible() -> Result<(), String> {
-    let source = dispatch::fixtures_dir().join("test_документ.ctb");
+    let fixtures = dispatch::fixtures_dir().map_err(|e| format!("locate fixtures: {e}"))?;
+    let source = fixtures.join("test_документ.ctb");
     let opts = TxtExportOptions {
         single_file: true,
         ..Default::default()
