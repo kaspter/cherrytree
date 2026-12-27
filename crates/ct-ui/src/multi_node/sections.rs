@@ -77,15 +77,15 @@ pub fn choose_resident(
     if page.is_empty() {
         return None;
     }
-    if let Some(active) = active {
-        if page.contains(&active) {
-            return Some(active);
-        }
+    if let Some(active) = active
+        && page.contains(&active)
+    {
+        return Some(active);
     }
-    if let Some(cursor) = cursor {
-        if page.contains(&cursor) {
-            return Some(cursor);
-        }
+    if let Some(cursor) = cursor
+        && page.contains(&cursor)
+    {
+        return Some(cursor);
     }
     page.first().copied()
 }

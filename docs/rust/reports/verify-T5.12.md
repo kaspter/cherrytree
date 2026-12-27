@@ -28,14 +28,14 @@
 | --- | --- | --- | --- |
 | 1 | `cargo test -p ct-editor section --offline --locked` | 0 | 5 passed; 0 failed（`section_readonly_gates_section_commands` / `section_history_stacks_are_isolated_and_released` / `section_bind_unbind_lifecycle` / `section_roots_share_parent_gate` / `section_unbound_node_does_not_panic`） |
 | 2 | `cargo fmt --check -p ct-editor` | 0 | 干净（`cargo fmt -p ct-editor` 已落盘后复跑） |
-| 3 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | 101 | **基线既有、非本批引入**：`char_format.rs:349` `collapsible_if`、`char_format.rs:592/603` `bool_assert_comparison`；该文件不在本批写域、`git status` 未改。本批 `section/**` 在追加 `-A clippy::collapsible_if -A clippy::bool_assert_comparison` 后 clippy exit 0，无新增告警 |
+| 3 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | 0 | A0 合并后最新 reimpl 复跑全绿（基线 `char_format.rs` 告警已由 T5.9 返工清零；本批 `section/**` 无新增告警） |
 | 4 | `cargo test -p ct-ui multi_node --offline --locked` | 0 | 23 passed; 0 failed（T5.12-1..23，见 §3） |
 | 5 | `cargo fmt --check -p ct-ui` | 0 | 干净（`cargo fmt -p ct-ui` 已落盘后复跑） |
-| 6 | `cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings` | 101 | 被 #3 同一基线既有 ct-editor 依赖告警阻断；本批 `multi_node/**` 与测试在追加同样两条 `-A` 后 clippy exit 0，无新增告警 |
+| 6 | `cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings` | 0 | A0 修复 `crates/ct-ui/src/multi_node/sections.rs:80-89` 两处 `collapsible_if`（let-chain 折叠，零行为变更）后复跑全绿 |
 
 > workspace 全量 `cargo test --workspace` / `scripts/check.sh` 按任务边界由 A0 合并前统一执行；
 > 本任务仅跑目标 crate ct-editor / ct-ui。Xvfb 多选/分页/回单节点/只读节走查未做，
-> 待 A0/最终 AV 补跑（见 §6）。clippy 基线既有告警归 A0 收口，本批不越写域修改。
+> 待 A0/最终 AV 补跑（见 §6）。clippy 基线既有告警已由 T5.9 返工清零；T5.12 新代码两处 collapsible_if 已由 A0 修复。
 
 ## 3. 规格矩阵核对（spec §12 T5.12-1..23）
 
