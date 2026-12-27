@@ -8,12 +8,16 @@ pub mod clipboard;
 pub mod clipboard_provider;
 pub mod codebox_edit;
 pub mod find;
+pub mod ime;
 pub mod list_edit;
 pub mod object_edit;
+pub mod offsets;
 pub mod paragraph_edit;
 pub mod render;
+pub mod selection;
 pub mod table_edit;
 pub mod table_service;
+pub mod text_input;
 pub mod txn;
 
 pub use bridge::{core_to_rich, rich_to_core};
@@ -35,6 +39,7 @@ pub use ct_search::{
     MatchField, MatchLocation, ReplaceReport, SearchError, SearchMatch, SearchOptions,
 };
 pub use find::{Direction, FindController, FindError, FindService, FindSession, Scope};
+pub use ime::{HeadlessIme, ImeStatus, ScreenRect, TextInputHost};
 pub use list_edit::{
     BULLET_CHARS, IndentConfig, ListEditError, ListEditService, ListInfo, ListType, NUM_SEPARATORS,
     SPACES_PER_LEVEL, TODO_CHARS,
@@ -43,9 +48,14 @@ pub use object_edit::{
     ImageSize, MAX_EMB_FILE_BYTES, ObjectCopy, ObjectEditService, ObjectError, ObjectKind,
     ObjectTarget,
 };
+pub use offsets::{byte_to_scalar, scalar_to_byte, scalar_to_utf16, utf16_len, utf16_to_scalar};
 pub use paragraph_edit::ParagraphEditService;
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
+pub use selection::{Affinity, DocPos, TextSelection, resolve_pos};
 pub use table_edit::{CellPos, NavDir, TableEditError, TableGrid};
 pub use table_service::{TableChange, TableEditService, TableHost, TableHostView};
+pub use text_input::{
+    EditGroup, EditOutcome, EditPolicy, InputRange, PreeditState, TextInputError, TextInputService,
+};
 pub use txn::{Savepoint, TxnController};

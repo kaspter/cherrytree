@@ -151,3 +151,45 @@
 - **OBS-3**：非 BMP 字符（emoji、家庭组/ZWJ 序列）的 gpui-rich 偏移与锚定行为需 B 阶段用 T5.3-3 用例核对；异常序列按不可编辑边界降级，不 panic。
 - **OBS-4**：多输入法/多引擎并存时的 `XMODIFIERS` 与根 `XIM_SERVERS` 选择顺序，以 zed-xim 实现为准；B 阶段复核 `x11rb.rs` 解析顺序。
 - 无需要 AH 立即决策项；新增依赖、降级范围放宽、策略变化按计划 §8.4 升级。
+
+## 9. B 阶段回填（T5.3 实现落点）
+
+> 本节为 B 实现回填，不改动 §1–§8 冻结契约；`[T5.1-ALIGN]` 项待桥定稿后复核。
+
+### 9.1 落地范围
+
+- `crates/ct-editor/src/selection.rs`：`DocPos { block, offset }`、`Affinity`、
+  `TextSelection { anchor, focus, affinity }`、`resolve_pos`；折叠/跨块混排/有序端点/
+  包含判定。
+- `crates/ct-editor/src/offsets.rs`：scalar ↔ UTF-16 code unit ↔ UTF-8 byte 换算；非 BMP
+  字符回贴到所属 scalar；越界钳制。
+- `crates/ct-editor/src/text_input.rs`：`TextInputService` + `EditPolicy` 门禁；
+  替换/删除/纯文本粘贴/preedit 生命周期；`EditOutcome` 回传 `Typing`/`Deleting`/`Atomic`
+  分组提示。
+- `crates/ct-editor/src/ime.rs`：`TextInputHost` trait、`HeadlessIme` 占位、`ImeStatus`、
+  `ScreenRect`；不开 X 连接、不引 IME 依赖、不自绘候选窗。
+
+### 9.2 与 A 阶段假设的对齐
+
+- A1 选区模型：落地，`DocPos` 以 core 块下标 + 块内 scalar 寻址；gpui-rich
+  `DocumentSelection` 的 table-grid 变体不在本层纯逻辑范围。
+- A2 偏移归属：scalar↔UTF-16↔byte 封装在 `offsets.rs`（适配层），core 只收 scalar。
+- A3 输入路径：`replace_text_in_range` / `replace_and_mark_text_in_range` / `paste` /
+  选区查询以纯函数形态落地；真实视图 trait 方法签名待 T5.1 桥对齐 `[T5.1-ALIGN]`。
+- A4 门禁：`Editable`/`Viewer`/`StaticPreview` 三态落地；`Programmatic` 未作为权限豁免。
+
+### 9.3 占位 / 降级出口
+
+- 可编辑 GPUI pane、选区回写、鼠标点位选择、caret 滚动跟随：未在 headless 实现，属
+  T5.1/pane 适配器。
+- 真实 XIM preedit/commit 回调与候选窗包围盒：`HeadlessIme` 返回 `Unavailable` 与
+  `None`；真机行为待 OBS-2 补验。
+- v1 文本手术在纯逻辑目标上把受影响块重建为纯文本 span，擦除区内联样式丢失；
+  富文档样式保留归 T5.1/pane 适配器（候选 KD）。
+
+### 9.4 OBS 状态
+
+- OBS-1：仍开放，待 T5.1 桥定稿核对可编辑 pane 装配与选区回写签名。
+- OBS-2：仍开放，沙箱无 XIM 服务，未做真机候选窗冒烟。
+- OBS-3：非 BMP 换算已由 T5.3-3 用例覆盖；富文档锚定行为待视图层复核。
+- OBS-4：仍开放，待 live XIM 环境核对 `XMODIFIERS` / `XIM_SERVERS` 解析顺序。
