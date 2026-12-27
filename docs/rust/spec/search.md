@@ -421,7 +421,7 @@ pub enum SearchError {
 
 | ID | 构造 | 操作 | 预期 |
 | --- | --- | --- | --- |
-| S-07 | 正文 "CherryTree" | query "cherry"，`match_case=false` | 命中 Content `[0,5)` |
+| S-07 | 正文 "CherryTree" | query "cherry"，`match_case=false` | 命中 Content `[0,6)` |
 | S-08 | 正文 "CherryTree" | query "cherry"，`match_case=true` | 0 条 |
 | S-09 | 正文 "Привет"（西里尔） | query "ПРИВЕТ"，`match_case=false` | 命中 1 条 |
 | S-10 | 正文 "foo bar"，query "foo"，`whole_word=true` | 默认大小写 | 命中 `[0,3)`（左侧边界，右侧为空格） |

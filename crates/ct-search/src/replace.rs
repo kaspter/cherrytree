@@ -1,9 +1,22 @@
 //! Replacement over matched search results (spec §4).
 
-use ct_core::Document;
+use ct_core::{Document, NodeEntry, NodeId};
 
-use crate::matching::{MatchField, MatchLocation, SearchError, SearchMatch};
+use crate::matching::{
+    MatchField, MatchLocation, SearchError, SearchMatch, resolve_effective_entry,
+};
 use crate::options::SearchOptions;
+
+/// Resolve the mutable effective entry: a shared alias writes back to its
+/// master entry when the master exists; a dangling master falls back to the
+/// entry itself (upstream `set_node_name` / master buffer resolution).
+fn resolve_effective_entry_mut(doc: &mut Document, id: NodeId) -> Option<&mut NodeEntry> {
+    let master = doc.node(id).and_then(|entry| entry.shared_master_id);
+    match master {
+        Some(master_id) if doc.node(master_id).is_some() => doc.node_mut(master_id),
+        _ => doc.node_mut(id),
+    }
+}
 
 /// Outcome of a replacement pass.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -80,11 +93,14 @@ fn replace_all_in_str(text: &str, query: &str, repl: &str, options: &SearchOptio
 
 /// Rewrite a raw link property value, replacing the query inside the replaceable
 /// tail (spec §4.5). File/Fold/Unknown values are reported as unsupported.
+/// `field` records the originating match field in the unsupported error so the
+/// caller can distinguish a span link from an image PNG link.
 fn replace_link_raw(
     raw: &str,
     query: &str,
     repl: &str,
     options: &SearchOptions,
+    field: MatchField,
 ) -> Result<String, SearchError> {
     match classify_link(raw) {
         LinkKind::Webs => {
@@ -104,7 +120,7 @@ fn replace_link_raw(
                 Ok(format!("node {id} {new_anchor}"))
             }
         }
-        LinkKind::Unsupported => Err(SearchError::ReplaceUnsupported(MatchField::LinkTarget)),
+        LinkKind::Unsupported => Err(SearchError::ReplaceUnsupported(field)),
     }
 }
 
@@ -195,6 +211,10 @@ fn replace_in_content(
 }
 
 /// Apply one validated match to the mutable document.
+///
+/// For a shared alias the write-back lands on the resolved master entry
+/// (master dangling falls back to the alias itself), matching upstream
+/// `set_node_name` / master text buffer behavior.
 fn apply_match(
     doc: &mut Document,
     query: &str,
@@ -202,7 +222,7 @@ fn apply_match(
     m: &SearchMatch,
     options: &SearchOptions,
 ) -> Result<(), SearchError> {
-    let entry = doc.node_mut(m.node_id).ok_or(SearchError::MatchNotFound)?;
+    let entry = resolve_effective_entry_mut(doc, m.node_id).ok_or(SearchError::MatchNotFound)?;
 
     match m.field {
         MatchField::NodeName => {
@@ -231,13 +251,23 @@ fn apply_match(
             let MatchLocation::Content { block, span, .. } = m.location else {
                 return Err(SearchError::MatchNotFound);
             };
-            let raw = entry.content.blocks[block].spans[span]
-                .style
-                .link
-                .as_deref()
+            let raw = entry
+                .content
+                .blocks
+                .get(block)
+                .and_then(|b| b.spans.get(span))
+                .and_then(|s| s.style.link.as_deref())
                 .ok_or(SearchError::MatchNotFound)?;
-            let new_raw = replace_link_raw(raw, query, repl, options)?;
-            entry.content.blocks[block].spans[span].style.link = Some(new_raw);
+            let new_raw = replace_link_raw(raw, query, repl, options, MatchField::LinkTarget)?;
+            let Some(span_mut) = entry
+                .content
+                .blocks
+                .get_mut(block)
+                .and_then(|b| b.spans.get_mut(span))
+            else {
+                return Err(SearchError::MatchNotFound);
+            };
+            span_mut.style.link = Some(new_raw);
         }
         MatchField::ImagePngLinkTarget => {
             let MatchLocation::Anchor { anchor_index, .. } = m.location else {
@@ -250,7 +280,13 @@ fn apply_match(
                 .ok_or(SearchError::AnchorIndexOutOfRange(anchor_index))?;
             match anchor {
                 ct_core::AnchoredObject::ImagePng(image) => {
-                    let new_raw = replace_link_raw(&image.link, query, repl, options)?;
+                    let new_raw = replace_link_raw(
+                        &image.link,
+                        query,
+                        repl,
+                        options,
+                        MatchField::ImagePngLinkTarget,
+                    )?;
                     image.link = new_raw;
                 }
                 _ => return Err(SearchError::MatchNotFound),
@@ -279,7 +315,8 @@ pub fn replace_one(
     let Some(entry) = document.node(search_match.node_id) else {
         return Err(SearchError::MatchNotFound);
     };
-    if entry.data.is_readonly {
+    let effective = resolve_effective_entry(document, entry);
+    if effective.data.is_readonly {
         return Err(SearchError::NodeReadOnly(search_match.node_id));
     }
     if !field_is_replaceable(search_match.field) {
@@ -321,7 +358,8 @@ pub fn replace_all(
 
     for m in matches.iter().rev() {
         if let Some(entry) = document.node(m.node_id) {
-            if entry.data.is_readonly {
+            let effective = resolve_effective_entry(document, entry);
+            if effective.data.is_readonly {
                 report.skipped_readonly += 1;
                 continue;
             }

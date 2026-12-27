@@ -119,6 +119,9 @@ struct RawMatch {
     end: usize,
 }
 
+/// Dedup key for a search match.
+type MatchKey = (NodeId, MatchField, MatchLocation, usize, usize, String);
+
 /// Whether `c` counts as a word character for the v1 boundary approximation.
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
@@ -228,18 +231,37 @@ fn searchable_link_text(raw: &str) -> String {
     }
 }
 
-/// Resolve a shared node to its master entry when the master exists; fall back
-/// to the entry itself otherwise (spec §3.1, `core-model.md` §7.5).
-fn resolve_visible<'a>(doc: &'a Document, entry: &'a NodeEntry) -> (&'a NodeData, &'a NodeContent) {
+/// Resolve the effective entry for a shared alias: a shared node points at
+/// its master entry; a dangling master falls back to the entry itself
+/// (spec §3.1, `core-model.md` §7.5).
+///
+/// Shared by the exclusion-bitfield walk, readonly judgment and the
+/// replacement write-back target, aligning with upstream
+/// `ct_treestore.cc` master resolution.
+pub(crate) fn resolve_effective_entry<'a>(
+    doc: &'a Document,
+    entry: &'a NodeEntry,
+) -> &'a NodeEntry {
     if let Some(master) = entry.shared_master_id
         && let Some(master_entry) = doc.node(master)
     {
-        return (&master_entry.data, &master_entry.content);
+        return master_entry;
     }
-    (&entry.data, &entry.content)
+    entry
+}
+
+/// Resolve the visible metadata / content of a shared node from its master
+/// entry when the master exists; fall back to the entry itself otherwise.
+fn resolve_visible<'a>(doc: &'a Document, entry: &'a NodeEntry) -> (&'a NodeData, &'a NodeContent) {
+    let effective = resolve_effective_entry(doc, entry);
+    (&effective.data, &effective.content)
 }
 
 /// Map a plain-text scalar offset to `(block, span, span_start)`.
+///
+/// Defensive default for an empty block list (OBS-1): a Content match
+/// presupposes non-empty plain text, but an empty document must not index
+/// `blocks[0]`.
 fn locate_offset(content: &NodeContent, offset: usize) -> MatchLocation {
     let mut acc = 0usize;
     for (block_idx, block) in content.blocks.iter().enumerate() {
@@ -256,15 +278,18 @@ fn locate_offset(content: &NodeContent, offset: usize) -> MatchLocation {
         }
     }
     // Offset equals the end of the text: anchor it to the last span.
-    let last_block = content.blocks.len().saturating_sub(1);
-    let last_span = content.blocks[last_block].spans.len().saturating_sub(1);
+    let Some(last_block) = content.blocks.last() else {
+        return MatchLocation::Content {
+            block: 0,
+            span: 0,
+            span_start: 0,
+        };
+    };
+    let last_span = last_block.spans.len().saturating_sub(1);
     MatchLocation::Content {
-        block: last_block,
+        block: content.blocks.len().saturating_sub(1),
         span: last_span,
-        span_start: content.blocks[last_block].spans[last_span]
-            .text
-            .chars()
-            .count(),
+        span_start: last_block.spans[last_span].text.chars().count(),
     }
 }
 
@@ -283,11 +308,12 @@ fn collect_node(
     entry: &NodeEntry,
     query: &str,
     options: &SearchOptions,
-    out: &mut Vec<SearchMatch>,
+    sink: &mut dyn FnMut(SearchMatch),
 ) {
     let (data, content) = resolve_visible(doc, entry);
 
-    // 1. Body plain text matches (spec §3.5: content first).
+    // 1. Body plain text, span links and anchored objects are all gated by
+    // `match_content` (upstream `node_content` flow, ct_actions_find.cc:427).
     if options.match_content {
         let plain = content.plain_text();
         for m in scan_literal(&plain, query, options) {
@@ -295,7 +321,7 @@ fn collect_node(
                 [m.start..m.end]
                 .iter()
                 .collect();
-            out.push(SearchMatch {
+            sink(SearchMatch {
                 node_id,
                 field: MatchField::Content,
                 start: m.start,
@@ -318,7 +344,7 @@ fn collect_node(
                         [m.start..m.end]
                         .iter()
                         .collect();
-                    out.push(SearchMatch {
+                    sink(SearchMatch {
                         node_id,
                         field: MatchField::LinkTarget,
                         start: m.start,
@@ -334,72 +360,72 @@ fn collect_node(
                 }
             }
         }
-    }
 
-    // 3. Anchored objects, in stored anchor order.
-    for (anchor_index, anchor) in content.anchors.iter().enumerate() {
-        match anchor {
-            ct_core::AnchoredObject::CodeBox(codebox) => {
-                scan_field(
-                    node_id,
-                    MatchField::CodeBoxText,
-                    &codebox.text,
-                    anchor_index,
-                    query,
-                    options,
-                    out,
-                );
+        // 3. Anchored objects, in stored anchor order.
+        for (anchor_index, anchor) in content.anchors.iter().enumerate() {
+            match anchor {
+                ct_core::AnchoredObject::CodeBox(codebox) => {
+                    scan_field(
+                        node_id,
+                        MatchField::CodeBoxText,
+                        &codebox.text,
+                        anchor_index,
+                        query,
+                        options,
+                        sink,
+                    );
+                }
+                ct_core::AnchoredObject::TableHeavy(table)
+                | ct_core::AnchoredObject::TableLight(table) => {
+                    scan_field(
+                        node_id,
+                        MatchField::TableRawText,
+                        &table.text,
+                        anchor_index,
+                        query,
+                        options,
+                        sink,
+                    );
+                }
+                ct_core::AnchoredObject::ImagePng(image) => {
+                    let searchable = searchable_link_text(&image.link);
+                    scan_field(
+                        node_id,
+                        MatchField::ImagePngLinkTarget,
+                        &searchable,
+                        anchor_index,
+                        query,
+                        options,
+                        sink,
+                    );
+                }
+                ct_core::AnchoredObject::ImageEmbFile(file) => {
+                    scan_field(
+                        node_id,
+                        MatchField::EmbeddedFileName,
+                        &file.file_name,
+                        anchor_index,
+                        query,
+                        options,
+                        sink,
+                    );
+                }
+                ct_core::AnchoredObject::ImageAnchor(anchor_name) => {
+                    scan_field(
+                        node_id,
+                        MatchField::ImageAnchorName,
+                        &anchor_name.anchor_name,
+                        anchor_index,
+                        query,
+                        options,
+                        sink,
+                    );
+                }
+                // ImageLatex falls into the upstream `default` branch and is not
+                // searched (spec §3.3). The transient Link anchor view holds no
+                // persisted payload; persistent links are scanned above as spans.
+                ct_core::AnchoredObject::ImageLatex(_) | ct_core::AnchoredObject::Link(_) => {}
             }
-            ct_core::AnchoredObject::TableHeavy(table)
-            | ct_core::AnchoredObject::TableLight(table) => {
-                scan_field(
-                    node_id,
-                    MatchField::TableRawText,
-                    &table.text,
-                    anchor_index,
-                    query,
-                    options,
-                    out,
-                );
-            }
-            ct_core::AnchoredObject::ImagePng(image) => {
-                let searchable = searchable_link_text(&image.link);
-                scan_field(
-                    node_id,
-                    MatchField::ImagePngLinkTarget,
-                    &searchable,
-                    anchor_index,
-                    query,
-                    options,
-                    out,
-                );
-            }
-            ct_core::AnchoredObject::ImageEmbFile(file) => {
-                scan_field(
-                    node_id,
-                    MatchField::EmbeddedFileName,
-                    &file.file_name,
-                    anchor_index,
-                    query,
-                    options,
-                    out,
-                );
-            }
-            ct_core::AnchoredObject::ImageAnchor(anchor_name) => {
-                scan_field(
-                    node_id,
-                    MatchField::ImageAnchorName,
-                    &anchor_name.anchor_name,
-                    anchor_index,
-                    query,
-                    options,
-                    out,
-                );
-            }
-            // ImageLatex falls into the upstream `default` branch and is not
-            // searched (spec §3.3). The transient Link anchor view holds no
-            // persisted payload; persistent links are scanned above as spans.
-            ct_core::AnchoredObject::ImageLatex(_) | ct_core::AnchoredObject::Link(_) => {}
         }
     }
 
@@ -409,7 +435,7 @@ fn collect_node(
             let matched_text: String = data.name.chars().collect::<Vec<_>>()[m.start..m.end]
                 .iter()
                 .collect();
-            out.push(SearchMatch {
+            sink(SearchMatch {
                 node_id,
                 field: MatchField::NodeName,
                 start: m.start,
@@ -425,7 +451,7 @@ fn collect_node(
             let matched_text: String = data.tags.chars().collect::<Vec<_>>()[m.start..m.end]
                 .iter()
                 .collect();
-            out.push(SearchMatch {
+            sink(SearchMatch {
                 node_id,
                 field: MatchField::Tags,
                 start: m.start,
@@ -438,7 +464,7 @@ fn collect_node(
     }
 }
 
-/// Scan one anchored-object field and push matches.
+/// Scan one anchored-object field and push matches through the sink.
 fn scan_field(
     node_id: NodeId,
     field: MatchField,
@@ -446,13 +472,13 @@ fn scan_field(
     anchor_index: usize,
     query: &str,
     options: &SearchOptions,
-    out: &mut Vec<SearchMatch>,
+    sink: &mut dyn FnMut(SearchMatch),
 ) {
     for m in scan_literal(text, query, options) {
         let matched_text: String = text.chars().collect::<Vec<_>>()[m.start..m.end]
             .iter()
             .collect();
-        out.push(SearchMatch {
+        sink(SearchMatch {
             node_id,
             field,
             start: m.start,
@@ -468,13 +494,15 @@ fn scan_field(
 }
 
 /// Recursive preorder walk applying scope-root and exclusion bitfields.
+///
+/// Exclusion flags resolve to the master entry for shared aliases (MAJOR-1).
 fn walk(
     doc: &Document,
     node_id: NodeId,
     parent_excluded: bool,
     options: &SearchOptions,
     query: &str,
-    out: &mut Vec<SearchMatch>,
+    sink: &mut dyn FnMut(SearchMatch),
 ) {
     if parent_excluded {
         return;
@@ -482,15 +510,17 @@ fn walk(
     let Some(entry) = doc.node(node_id) else {
         return;
     };
-    if !options.override_exclusions && entry.data.exclude_me_from_search {
+    let effective = resolve_effective_entry(doc, entry);
+    if !options.override_exclusions && effective.data.exclude_me_from_search {
         return;
     }
-    collect_node(doc, node_id, entry, query, options, out);
+    collect_node(doc, node_id, entry, query, options, sink);
 
-    let children_excluded = !options.override_exclusions && entry.data.exclude_children_from_search;
+    let children_excluded =
+        !options.override_exclusions && effective.data.exclude_children_from_search;
     if let Ok(children) = doc.tree.children_of(node_id) {
         for &child in children {
-            walk(doc, child, children_excluded, options, query, out);
+            walk(doc, child, children_excluded, options, query, sink);
         }
     }
 }
@@ -516,23 +546,10 @@ fn run(
         None => None,
     };
 
-    let mut all = Vec::new();
-    match scope {
-        Some(scope_root) => {
-            // `walk` recurses the subtree itself; seed the scope root once.
-            walk(document, scope_root, false, options, query, &mut all);
-        }
-        None => {
-            let root_children = document.tree.children_of(NodeId::ROOT).unwrap_or(&[]);
-            for &child in root_children {
-                walk(document, child, false, options, query, &mut all);
-            }
-        }
-    }
-
-    // Dedup by (node, field, location, start, end).
-    let mut seen = HashSet::new();
-    for m in all {
+    // Dedup by (node, field, location, start, end); the match list itself is
+    // not materialized on the count path (spec §2.4).
+    let mut seen: HashSet<MatchKey> = HashSet::new();
+    let mut dedup = |m: SearchMatch, seen: &mut HashSet<MatchKey>| {
         let key = (
             m.node_id,
             m.field,
@@ -543,6 +560,23 @@ fn run(
         );
         if seen.insert(key) {
             sink(m);
+        }
+    };
+
+    match scope {
+        Some(scope_root) => {
+            // `walk` recurses the subtree itself; seed the scope root once.
+            walk(document, scope_root, false, options, query, &mut |m| {
+                dedup(m, &mut seen)
+            });
+        }
+        None => {
+            let root_children = document.tree.children_of(NodeId::ROOT).unwrap_or(&[]);
+            for &child in root_children {
+                walk(document, child, false, options, query, &mut |m| {
+                    dedup(m, &mut seen)
+                });
+            }
         }
     }
     Ok(())

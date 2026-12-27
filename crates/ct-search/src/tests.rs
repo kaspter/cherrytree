@@ -8,7 +8,8 @@ use ct_core::{
 };
 
 use crate::{
-    MatchField, MatchLocation, SearchOptions, count_matches, find_matches, replace_all, replace_one,
+    MatchField, MatchLocation, SearchError, SearchOptions, count_matches, find_matches,
+    replace_all, replace_one,
 };
 
 // ---------- helpers ----------
@@ -846,5 +847,179 @@ fn replace_one_happy_path_and_error_contracts() {
     assert_eq!(
         ro_doc.node(ro_node).expect("node").content.plain_text(),
         "hit"
+    );
+}
+
+// ---------- MAJOR-1 shared master resolution (C review) ----------
+
+#[test]
+fn s51_shared_master_exclusion_blocks_alias() {
+    let mut doc = Document::new();
+    let mut master_data = NodeData::new("Master");
+    master_data.exclude_me_from_search = true;
+    let master = doc
+        .create_node(NodeId::ROOT, master_data, plain("master body"))
+        .expect("master");
+    let copy = add_node(&mut doc, "Copy", "", NodeContent::default());
+    doc.node_mut(copy).expect("copy").shared_master_id = Some(master);
+
+    let matches = find_matches(&doc, "master", &SearchOptions::default()).expect("find");
+    assert!(matches.is_empty());
+}
+
+#[test]
+fn s52_shared_master_readonly_blocks_alias_replace() {
+    let mut doc = Document::new();
+    let mut master_data = NodeData::new("ro");
+    master_data.is_readonly = true;
+    let master = doc
+        .create_node(NodeId::ROOT, master_data, plain("hit"))
+        .expect("master");
+    let copy = add_node(&mut doc, "Copy", "", NodeContent::default());
+    doc.node_mut(copy).expect("copy").shared_master_id = Some(master);
+
+    let matches = find_matches(&doc, "hit", &SearchOptions::default()).expect("find");
+    assert!(!matches.is_empty());
+    let report = replace_all(&mut doc, "hit", "x", &SearchOptions::default()).expect("replace");
+    // Master and alias each surface one match; both resolve to the readonly
+    // master and are counted as skipped per match (spec §4.4).
+    assert_eq!(report.skipped_readonly, matches.len());
+    assert_eq!(report.replaced, 0);
+    assert_eq!(
+        doc.node(master).expect("master").content.plain_text(),
+        "hit"
+    );
+}
+
+#[test]
+fn s53_shared_name_replace_writes_back_to_master() {
+    let mut doc = Document::new();
+    let master = add_node(&mut doc, "alpha", "", NodeContent::default());
+    let copy = add_node(&mut doc, "Copy", "", NodeContent::default());
+    doc.node_mut(copy).expect("copy").shared_master_id = Some(master);
+
+    let matches = find_matches(&doc, "alpha", &SearchOptions::default()).expect("find");
+    let m = matches
+        .iter()
+        .find(|x| x.node_id == copy && x.field == MatchField::NodeName)
+        .expect("copy name match");
+    replace_one(&mut doc, "alpha", "omega", m, &SearchOptions::default()).expect("replace");
+
+    assert_eq!(doc.node(master).expect("master").data.name, "omega");
+    assert_eq!(doc.node(copy).expect("copy").data.name, "Copy");
+}
+
+#[test]
+fn s54_shared_content_replace_writes_back_to_master() {
+    let mut doc = Document::new();
+    let master = add_node(&mut doc, "m", "", plain("alpha body"));
+    let copy = add_node(&mut doc, "c", "", NodeContent::default());
+    doc.node_mut(copy).expect("copy").shared_master_id = Some(master);
+
+    let matches = find_matches(&doc, "alpha", &SearchOptions::default()).expect("find");
+    let m = matches
+        .iter()
+        .find(|x| x.node_id == copy && x.field == MatchField::Content)
+        .expect("copy body match");
+    replace_one(&mut doc, "alpha", "omega", m, &SearchOptions::default()).expect("replace");
+
+    assert_eq!(
+        doc.node(master).expect("master").content.plain_text(),
+        "omega body"
+    );
+    assert_eq!(doc.node(copy).expect("copy").content.plain_text(), "");
+}
+
+// ---------- MINOR-1 match_content gating of anchors ----------
+
+#[test]
+fn s55_match_content_off_skips_anchor_objects_and_links() {
+    let mut doc = Document::new();
+    let mut link_span = plain_span("foo");
+    link_span.style.link = Some("webs http://alpha.com".to_owned());
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![plain_span("plain"), link_span])],
+        vec![
+            codebox(0, "codebox alpha"),
+            table(12, "<row>alpha</row>"),
+            image_png(16, "webs http://alpha.com"),
+            embedded_file(20, "alpha.dat"),
+            image_anchor(24, "alpha-anchor"),
+        ],
+    );
+    add_node(&mut doc, "n", "", content);
+
+    let opts = SearchOptions {
+        match_name: false,
+        match_tags: false,
+        match_content: false,
+        ..Default::default()
+    };
+    let matches = find_matches(&doc, "alpha", &opts).expect("find");
+    assert!(matches.is_empty());
+}
+
+// ---------- MINOR-3 / MINOR-5 link guard and error field ----------
+
+#[test]
+fn s56_image_png_unsupported_error_carries_image_field() {
+    let mut doc = Document::new();
+    let content = NodeContent::from_parts(
+        vec![Block::new(None, vec![plain_span("x")])],
+        vec![image_png(0, "file L2V0Yw==")],
+    );
+    add_node(&mut doc, "n", "", content);
+    let opts = SearchOptions {
+        replace_in_link_targets: true,
+        ..Default::default()
+    };
+    let matches = find_matches(&doc, "etc", &opts).expect("find");
+    let m = matches
+        .iter()
+        .find(|x| x.field == MatchField::ImagePngLinkTarget)
+        .expect("png match");
+    let err = replace_one(&mut doc, "etc", "var", m, &opts).expect_err("expected unsupported");
+    assert_eq!(
+        err,
+        SearchError::ReplaceUnsupported(MatchField::ImagePngLinkTarget)
+    );
+}
+
+#[test]
+fn s57_out_of_range_span_location_returns_match_not_found() {
+    let mut doc = Document::new();
+    let node = add_node(&mut doc, "n", "", spans(vec![plain_span("foo")]));
+    let m = crate::SearchMatch {
+        node_id: node,
+        field: MatchField::LinkTarget,
+        start: 0,
+        end: 1,
+        matched_text: "x".to_owned(),
+        location: MatchLocation::Content {
+            block: 9,
+            span: 9,
+            span_start: 0,
+        },
+        line: None,
+    };
+    let opts = SearchOptions {
+        replace_in_link_targets: true,
+        ..Default::default()
+    };
+    let err = replace_one(&mut doc, "x", "y", &m, &opts).expect_err("expected not found");
+    assert_eq!(err, SearchError::MatchNotFound);
+}
+
+// ---------- MINOR-4 count path parity ----------
+
+#[test]
+fn s58_count_matches_equals_find_length() {
+    let mut doc = Document::new();
+    add_node(&mut doc, "alpha", "alpha", plain("alpha alpha"));
+    let opts = SearchOptions::default();
+    let found = find_matches(&doc, "alpha", &opts).expect("find");
+    assert_eq!(
+        count_matches(&doc, "alpha", &opts).expect("count"),
+        found.len()
     );
 }
