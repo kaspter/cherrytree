@@ -70,9 +70,8 @@ impl Color {
         if s.is_empty() {
             return None;
         }
-        let hex = s.strip_prefix('#')?;
-        if let Some(color) = parse_hex(hex) {
-            return Some(color);
+        if let Some(hex) = s.strip_prefix('#') {
+            return parse_hex(hex);
         }
         named_color(&s)
     }

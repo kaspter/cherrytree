@@ -10,7 +10,7 @@ use ct_ui::commands::{CommandRegistry, MenuCategory};
 use ct_ui::config::UiConfig;
 use ct_ui::keys::KeyBinding;
 use ct_ui::shell_state::ShellState;
-use ct_ui::theme::ThemeRegistry;
+use ct_ui::theme::{Color, ThemeRegistry};
 
 #[test]
 fn builtin_registry_covers_all_main_menus() {
@@ -59,9 +59,12 @@ fn embedded_themes_parse_and_resolve() {
         assert!(!scheme.id.is_empty());
         assert!(!scheme.name.is_empty());
     }
+    // Named colors are parsed rather than silently dropped to defaults.
+    assert_eq!(Color::parse("white"), Some(Color { r: 255, g: 255, b: 255 }));
+    assert_eq!(Color::parse("sky_blue"), Some(Color { r: 135, g: 206, b: 235 }));
     let colors = registry.shell_colors("cobalt-darkened");
     // Shell colors always resolve to a valid pair, even for unknown ids.
-    assert_eq!(colors, registry.shell_colors("no-such-scheme"));
+    assert_ne!(colors, registry.shell_colors("no-such-scheme"));
 }
 
 #[test]
