@@ -346,11 +346,11 @@ fn merge_adjacent(block: &mut Block) {
         if span.text.is_empty() {
             continue;
         }
-        if let Some(prev) = out.last_mut() {
-            if prev.style == span.style {
-                prev.text.push_str(&span.text);
-                continue;
-            }
+        if let Some(prev) = out.last_mut()
+            && prev.style == span.style
+        {
+            prev.text.push_str(&span.text);
+            continue;
         }
         out.push(span);
     }
@@ -589,7 +589,7 @@ mod tests {
             hl.apply_format(&mut c, DocRange::new(0, 2), CharFormatOp::ToggleItalic),
             Err(CharFormatError::Highlighted)
         );
-        assert_eq!(styles(&c)[0].italic, false);
+        assert!(!styles(&c)[0].italic);
     }
 
     #[test]
@@ -600,7 +600,7 @@ mod tests {
             !svc.apply_format(&mut c, DocRange::new(1, 1), CharFormatOp::ToggleItalic)
                 .unwrap()
         );
-        assert_eq!(styles(&c)[0].italic, false);
+        assert!(!styles(&c)[0].italic);
     }
 
     #[test]

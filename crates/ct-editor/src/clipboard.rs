@@ -285,10 +285,11 @@ pub fn unwrap_win32_html(envelope: &str) -> String {
         .map(|key| parse_offset(envelope, key))
         .collect();
 
-    if let (Some(start), Some(end)) = (offsets[0], offsets[1]) {
-        if start < end && end <= envelope.len() {
-            return envelope[start..end].to_owned();
-        }
+    if let (Some(start), Some(end)) = (offsets[0], offsets[1])
+        && start < end
+        && end <= envelope.len()
+    {
+        return envelope[start..end].to_owned();
     }
 
     let start_marker = "<!--StartFragment-->";
@@ -300,7 +301,9 @@ pub fn unwrap_win32_html(envelope: &str) -> String {
         }
     }
 
-    if header == 0 {
+    // No envelope header was found (plain HTML fragment): return the whole
+    // payload instead of slicing an empty tail.
+    if header >= lines.len() {
         return envelope.to_owned();
     }
     lines[header..].join("\n")
@@ -314,8 +317,10 @@ fn parse_offset(envelope: &str, key: &str) -> Option<usize> {
 }
 
 fn link_span(text: &str, link: String) -> TextSpan {
-    let mut style = SpanStyle::default();
-    style.link = Some(link);
+    let style = SpanStyle {
+        link: Some(link),
+        ..Default::default()
+    };
     TextSpan::new(text, style)
 }
 
@@ -465,7 +470,8 @@ impl<H: ClipHost> ClipboardService<H> {
             return Err(ClipboardError::ReadOnly);
         }
         validate_range(content, range)?;
-        let payload = self.copy_selection(content);
+        let slice = slice_range(content, range);
+        let payload = self.copy_selection(&slice);
         erase_range(content, range);
         Ok(payload)
     }
@@ -582,9 +588,7 @@ fn magic_matches(mime: &str, bytes: &[u8]) -> bool {
             bytes.len() >= 8 && bytes[..8] == [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
         }
         "image/jpeg" | "public.jpeg" => bytes.len() >= 3 && bytes[..3] == [0xff, 0xd8, 0xff],
-        "image/bmp" | "image/x-bmp" | "image/x-MS-bmp" => {
-            bytes.len() >= 2 && bytes[..2] == [b'B', b'M']
-        }
+        "image/bmp" | "image/x-bmp" | "image/x-MS-bmp" => bytes.len() >= 2 && bytes[..2] == *b"BM",
         "image/tiff" | "public.tiff" => {
             bytes.len() >= 4
                 && (bytes[..4] == [b'I', b'I', b'*', 0] || bytes[..4] == [b'M', b'M', 0, b'*'])
@@ -600,10 +604,10 @@ fn collect_link_uris(content: &NodeContent) -> Vec<String> {
     let mut uris: Vec<String> = Vec::new();
     for block in &content.blocks {
         for span in &block.spans {
-            if let Some(link) = &span.style.link {
-                if !uris.contains(link) {
-                    uris.push(link.clone());
-                }
+            if let Some(link) = &span.style.link
+                && !uris.contains(link)
+            {
+                uris.push(link.clone());
             }
         }
     }
@@ -617,17 +621,55 @@ fn validate_range(content: &NodeContent, range: DocRange) -> Result<(), Clipboar
     Ok(())
 }
 
+/// Snapshot the global `[start, end)` slice of the node, carrying the global
+/// cursor across block boundaries (same traversal口径 as [`erase_range`]).
+/// Anchors are not carried over in v1 (blob persistence belongs to T5.8).
+fn slice_range(content: &NodeContent, range: DocRange) -> NodeContent {
+    if range.is_empty() {
+        return NodeContent::default();
+    }
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut global = 0usize;
+    for block in &content.blocks {
+        let mut spans: Vec<TextSpan> = Vec::new();
+        for span in &block.spans {
+            let chars: Vec<char> = span.text.chars().collect();
+            let span_start = global;
+            let span_end = global + chars.len();
+            global = span_end;
+            if range.end <= span_start || range.start >= span_end {
+                continue;
+            }
+            let start = range.start.saturating_sub(span_start);
+            let end = range.end.min(span_end) - span_start;
+            let text: String = chars[start..end].iter().collect();
+            if !text.is_empty() {
+                spans.push(TextSpan::new(text, span.style.clone()));
+            }
+        }
+        if !spans.is_empty() {
+            blocks.push(Block::new(block.justification, spans));
+        }
+    }
+    NodeContent {
+        blocks,
+        anchors: Vec::new(),
+    }
+}
+
 fn erase_range(content: &mut NodeContent, range: DocRange) {
     if range.is_empty() {
         return;
     }
+    // `DocRange` offsets are global over the whole node plain text; walk blocks
+    // and spans once, carrying the global cursor across paragraph boundaries.
+    let mut global = 0usize;
     for block in &mut content.blocks {
-        let mut offset = 0usize;
         for span in &mut block.spans {
             let chars: Vec<char> = span.text.chars().collect();
-            let span_start = offset;
-            let span_end = offset + chars.len();
-            offset = span_end;
+            let span_start = global;
+            let span_end = global + chars.len();
+            global = span_end;
             if range.end <= span_start || range.start >= span_end {
                 continue;
             }
