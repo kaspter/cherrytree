@@ -1,9 +1,12 @@
-# T5.5 验证记录 — `ct-editor` 段落与列表编辑服务（B 实现）
+# T5.5 验证记录 — `ct-editor` 段落与列表编辑服务（B 实现，返工轮）
 
-- 结论：**B 实现完成，离线门禁全绿**（lib 既有单测 + list/paragraph 集成测试；fmt/clippy 干净）。
-  C 独立审查与 A0 合并由后续流程安排。
-- 被验分支：`agent/T5.5-impl`（基线 `reimpl @ c58381e8`）；B 实现 commit hash 见 `git log`。
-- 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；复核日期 2026-12-27。
+- 结论：**返工轮三条离线门禁全绿**：`fmt --check` exit 0、定向集成测试 27 passed / 0 failed、
+  clippy `-- -D warnings` exit 0。首轮 C/AV 标出的 MAJ-1（clippy 红灯）、MAJ-2（空项回车行为偏差）
+  已修复并实跑复核。
+- 被验分支：`agent/T5.5-impl`（基线 `reimpl @ c58381e8`）；返工 commit hash 见 `git log`。
+- 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；复核日期 2026-12-28。
+  共享 target 排队期间所有 cargo 命令以 `flock /tmp/ct-cargo.lock timeout 2400s cargo ...` 包裹，
+  排队发生在 timeout 之前；一次只跑一条 cargo。
 - 复核范围：`crates/ct-editor/src/list_edit.rs`、`src/paragraph_edit.rs`、`src/lib.rs`、
   `tests/list_edit.rs`、`tests/paragraph_edit.rs`、本批 spec/任务卡/handoff/报告；未改
   ct-core/ct-format/ct-storage/ct-testkit/ct-ui、bridge/**、render/**、txn/**、
@@ -25,22 +28,38 @@
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
 | 1 | `cargo fmt --check -p ct-editor` | 0 | clean（先 `cargo fmt -p ct-editor` 后 check） |
-| 2 | `cargo test -p ct-editor --test list_edit --test paragraph_edit --offline --locked` | 0 | **19 list_edit + 7 paragraph_edit = 26 passed, 0 failed** |
-| 3 | `cargo test -p ct-editor --offline --locked`（全量，含既有 bridge/render/codebox/object/txn 集成） | 待 A0 AV | 共享 target 多 worker 排队，本轮未完成全量编译运行，留 A0 最终 AV 复跑 |
-| 4 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | 待 A0 AV | 同上，排队拥堵未跑完；源码扫描无 `unsafe`/`unwrap`/`expect`/`panic!`/`unreachable!` |
+| 2 | `cargo test -p ct-editor --test list_edit --test paragraph_edit --offline --locked` | 0 | **19 list_edit + 8 paragraph_edit = 27 passed, 0 failed** |
+| 3 | `cargo clippy -p ct-editor --all-targets --offline --locked -- -D warnings` | 0 | clean，无 warning（`-D warnings`），无 `unsafe`/`unwrap`/`expect`/`panic!`/`unreachable!` |
+| 4 | `cargo test -p ct-editor --offline --locked`（全量，含既有 bridge/render/codebox/object/txn 集成） | 待 A0 AV | 共享 target 多 worker 排队，返工轮未完成全量编译运行，留 A0 最终 AV 复跑 |
 
 > workspace 全量 `cargo test --workspace` / `scripts/check.sh` 按任务边界由 A0 合并前
 > 统一执行；本任务仅跑目标 crate ct-editor；ct-ui 未改动，未跑 `-p ct-ui`。
 > 并行 worker 共享 target（`spikes/gpui_linux/target`），单任务拿锁编译需 15–20 分钟；
-> 本轮按指示停止排队等待，未杀他人进程、未起 GUI/孤儿进程。全量 test 与 clippy 的
+> 本轮按指示一次只跑一条 cargo，未杀他人进程、未起 GUI/孤儿进程。全量 test 的
 > 绿灯以 A0 AV 复跑记录为准。
 
-### 测试结果（本轮实测）
+### 测试结果（返工轮实测）
 
 - 定向集成测试：`tests/list_edit.rs` 19 个（L-01..L-13、L-16..L-18 + 越界 + 桥往返），
-  `tests/paragraph_edit.rs` 7 个（L-14、L-15 + 只读 + 越界），合计 26 passed / 0 failed。
+  `tests/paragraph_edit.rs` 8 个（L-14、L-15 + 只读 + 越界 + 新增空 bullet 退出用例），
+  合计 27 passed / 0 failed。
 - 既有 lib 单测在改动前基线为 58 passed / 0 failed；本次未在 lib 内新增单测，
   既有集成二进制（bridge/codebox/object/txn/render fixtures）的全量复跑留待 AV。
+
+### 返工项复核（首轮 C/AV FAIL 两项）
+
+- **MAJ-1 clippy 红灯**：实跑 clippy 后逐条修复，最终 exit 0。修复项：
+  `needless_range_loop`（`selection_indent` 前序扫描改 `iter().take(start)`）、
+  两处 `collapsible_if`（`rebuild` 尾部空段用 let-chain 合并；`next_number` 嵌套 `if let`
+  改 else-let 守卫）、`Range<usize>` 复用前捕获 `start`（避免 move 后使用）；
+  首轮静态可疑的 `clone_on_copy` 经实跑未触发（Range 未实现 Copy，保留按值遍历）。
+- **MAJ-2 空项回车行为偏差**：首轮实现对空项一律删行，与 spec §6.1 / 上游
+  `ct_text_view.cc:649-661` 不符。已改为：`level == 0` 剥标记后**保留空普通段**；
+  `level > 0` 先降一级（`level.saturating_sub(1)`）再去标记前缀；Number 空项退出后
+  按原层级重排后续同级编号。上游取证未发现与冻结 spec 的冲突，无需提 A0 决策。
+  对应断言修正：`l14_empty_level_zero_number_exits_and_renumbers` → `"\n1) second"`；
+  `l14_empty_nested_number_exits` → `"\n   1- nested"`；新增
+  `l14_empty_bullet_exits_to_plain_line`（level-0 bullet 退出留空普通段）。
 
 ## 3. 规格覆盖核对（spec §9 矩阵）
 
@@ -59,7 +78,7 @@
 | L-11 | 嵌套独立分段不受影响 | ✅ `l11_nested_separate_section_is_isolated` |
 | L-12 | 普通段→Bullet→退出，文本保留 | ✅ `l12_toggle_bullet_twice_exits_list` |
 | L-13 | Bullet→Number 前缀替换 | ✅ `l13_bullet_to_number_conversion` |
-| L-14 | 空项退出 / 非空续表 / 普通段 None | ✅ `l14_*`（4 用例） |
+| L-14 | 空项退出（留段/降级）/ 非空续表 / 普通段 None | ✅ `l14_*`（5 用例） |
 | L-15 | 软换行续行缩进，无新标记 | ✅ `l15_soft_break_inserts_continuation_indent` |
 | L-16 | 待办三态循环；非 todo 拒绝 | ✅ `l16_todo_rotates_three_states` / `l16_todo_rejects_non_todo_line` |
 | L-17 | 段落缩进仅动普通行空白 | ✅ `l17_paragraph_indent_plain_lines` |

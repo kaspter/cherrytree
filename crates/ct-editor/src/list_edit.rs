@@ -173,11 +173,11 @@ pub(crate) fn flatten(content: &NodeContent) -> (Vec<Line>, Vec<usize>) {
 
     // Drop a trailing empty line produced by an empty final block, matching
     // upstream buffer semantics where a trailing newline is not a paragraph.
-    if let Some(last) = lines.last() {
-        if last.runs.is_empty() {
-            lines.pop();
-            block_of_line.pop();
-        }
+    if let Some(last) = lines.last()
+        && last.runs.is_empty()
+    {
+        lines.pop();
+        block_of_line.pop();
     }
     (lines, block_of_line)
 }
@@ -392,7 +392,7 @@ pub(crate) fn strip_body_runs(line: &Line, info: &ListInfo) -> Vec<TextSpan> {
 }
 
 /// Compose a new prefix span with the kept body runs.
-fn compose(prefix: String, body: Vec<TextSpan>) -> Vec<TextSpan> {
+pub(crate) fn compose(prefix: String, body: Vec<TextSpan>) -> Vec<TextSpan> {
     let mut runs = Vec::new();
     if !prefix.is_empty() {
         let style = body
@@ -479,7 +479,7 @@ impl ListEditService {
         let mut num_stack: Vec<(u32, i32)> = Vec::new();
         let mut changed = false;
 
-        for index in range.clone() {
+        for index in range {
             let Some(line) = lines.get_mut(index) else {
                 return Err(ListEditError::OutOfRange);
             };
@@ -536,11 +536,12 @@ impl ListEditService {
         self.check_writable()?;
         let (mut lines, block_of_line) = flatten(content);
         self.require_range(&lines, &range)?;
+        let start = range.start;
 
         let mut list_indices: Vec<usize> = Vec::new();
         let mut plain_indices: Vec<usize> = Vec::new();
         let mut orig_number: Vec<(usize, ListInfo)> = Vec::new();
-        for index in range.clone() {
+        for index in range {
             let Some(line) = lines.get(index) else {
                 return Err(ListEditError::OutOfRange);
             };
@@ -564,8 +565,8 @@ impl ListEditService {
         // Last numbered sequence at each level before the selection, used to
         // continue an outer list when a moved item rejoins its level.
         let mut last_num: Vec<(u32, i32)> = Vec::new();
-        for i in 0..range.start {
-            let info = parse_list_info(&lines[i].text());
+        for line in lines.iter().take(start) {
+            let info = parse_list_info(&line.text());
             if info.r#type == ListType::Number {
                 set_last(&mut last_num, info.level, info.num_seq);
             }
@@ -619,7 +620,7 @@ impl ListEditService {
         old_levels.dedup();
         for level in old_levels {
             let preceding = last_at(&last_num, level);
-            renumber(&mut lines, range.start, preceding + 1, level);
+            renumber(&mut lines, start, preceding + 1, level);
         }
 
         // Target level: outside following siblings continue after the last
@@ -718,7 +719,7 @@ impl ListEditService {
         let indent_str = self.config.indent_str();
         let mut changed = false;
 
-        for index in range.clone() {
+        for index in range {
             let Some(line) = lines.get_mut(index) else {
                 return Err(ListEditError::OutOfRange);
             };
@@ -807,10 +808,11 @@ fn next_number(stack: &mut Vec<(u32, i32)>, level: u32) -> i32 {
             break;
         }
         if last_level == level {
-            if let Some(last) = stack.last_mut() {
-                last.1 += 1;
-                return last.1;
-            }
+            let Some(last) = stack.last_mut() else {
+                break;
+            };
+            last.1 += 1;
+            return last.1;
         }
         stack.pop();
     }
