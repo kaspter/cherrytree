@@ -4,7 +4,9 @@
 
 pub mod bridge;
 pub mod codebox_edit;
+pub mod list_edit;
 pub mod object_edit;
+pub mod paragraph_edit;
 pub mod render;
 pub mod txn;
 
@@ -13,10 +15,15 @@ pub use codebox_edit::{
     CodeBoxDefaults, CodeBoxEditService, CodeBoxError, CodeBoxProps, CodeBoxTarget, PERCENT_MAX,
     PERCENT_MIN, PERCENT_WIDTH_STEP, PIXEL_HEIGHT_STEP, PIXEL_WIDTH_STEP, SizeDelta, SizeUnit,
 };
+pub use list_edit::{
+    BULLET_CHARS, IndentConfig, ListEditError, ListEditService, ListInfo, ListType, NUM_SEPARATORS,
+    SPACES_PER_LEVEL, TODO_CHARS,
+};
 pub use object_edit::{
     ImageSize, MAX_EMB_FILE_BYTES, ObjectCopy, ObjectEditService, ObjectError, ObjectKind,
     ObjectTarget,
 };
+pub use paragraph_edit::ParagraphEditService;
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
 pub use txn::{Savepoint, TxnController};
