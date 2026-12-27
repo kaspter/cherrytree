@@ -44,11 +44,12 @@ fn l14_empty_level_zero_number_exits_and_renumbers() {
 
     let result = para.on_enter(&mut content, 0).expect("enter");
     assert_eq!(result, None);
-    assert_eq!(plain_text(&content), "1) second");
+    // The exited paragraph is kept as an empty plain line (spec §6.1).
+    assert_eq!(plain_text(&content), "\n1) second");
 }
 
-// L-14: empty nested numbered item exits; the following nested sibling is
-// renumbered at the original level.
+// L-14: empty nested numbered item demotes one level and exits; the following
+// nested sibling is renumbered at the original level.
 #[test]
 fn l14_empty_nested_number_exits() {
     let mut content = content_from("   1- \n   2- nested");
@@ -56,7 +57,18 @@ fn l14_empty_nested_number_exits() {
 
     let result = para.on_enter(&mut content, 0).expect("enter");
     assert_eq!(result, None);
-    assert_eq!(plain_text(&content), "   1- nested");
+    assert_eq!(plain_text(&content), "\n   1- nested");
+}
+
+// L-14: empty level-0 bullet exits to a kept plain empty paragraph.
+#[test]
+fn l14_empty_bullet_exits_to_plain_line() {
+    let mut content = content_from("- ");
+    let para = ParagraphEditService::new(false);
+
+    let result = para.on_enter(&mut content, 0).expect("enter");
+    assert_eq!(result, None);
+    assert_eq!(plain_text(&content), "");
 }
 
 // L-14: non-empty bullet continues with a fresh level-0 bullet.

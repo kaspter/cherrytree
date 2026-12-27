@@ -17,8 +17,8 @@
 use ct_core::{NodeContent, TextSpan};
 
 use crate::list_edit::{
-    Line, ListEditError, ListType, first_style, flatten, parse_list_info, rebuild, render_prefix,
-    renumber, strip_prefix,
+    Line, ListEditError, ListType, compose, first_style, flatten, parse_list_info, rebuild,
+    render_prefix, renumber, strip_body_runs, strip_prefix,
 };
 
 /// Paragraph break service bound to one node's read-only gate.
@@ -48,7 +48,7 @@ impl ParagraphEditService {
             return Err(ListEditError::ReadOnly);
         }
         let (mut lines, mut block_of_line) = flatten(content);
-        let Some(line) = lines.get(index) else {
+        let Some(line) = lines.get_mut(index) else {
             return Err(ListEditError::OutOfRange);
         };
         let text = line.text();
@@ -60,9 +60,13 @@ impl ParagraphEditService {
             ListType::None => Ok(None),
             ListType::Bullet | ListType::Todo => {
                 if body.is_empty() {
-                    // Empty item: remove the paragraph (list exit).
-                    lines.remove(index);
-                    block_of_line.remove(index);
+                    // Empty item exit (ct_text_view.cc:649-661): keep the
+                    // paragraph. Level 0 strips the marker to a plain line; a
+                    // nested item demotes one level before marker removal.
+                    let body_runs = strip_body_runs(line, &info);
+                    let demoted = info.level.saturating_sub(1);
+                    let prefix = "   ".repeat(demoted as usize);
+                    line.runs = compose(prefix, body_runs);
                     *content = rebuild(&lines, &block_of_line, content);
                     Ok(None)
                 } else {
@@ -80,11 +84,14 @@ impl ParagraphEditService {
             }
             ListType::Number => {
                 if body.is_empty() {
-                    // Empty numbered item: remove the paragraph, then renumber
-                    // following siblings at the original level.
-                    lines.remove(index);
-                    block_of_line.remove(index);
-                    renumber(&mut lines, index, info.num_seq, info.level);
+                    // Empty numbered item exit: keep the paragraph, demote a
+                    // nested item, then renumber following siblings at the
+                    // original level (spec §6.1).
+                    let body_runs = strip_body_runs(line, &info);
+                    let demoted = info.level.saturating_sub(1);
+                    let prefix = "   ".repeat(demoted as usize);
+                    line.runs = compose(prefix, body_runs);
+                    renumber(&mut lines, index + 1, info.num_seq, info.level);
                     *content = rebuild(&lines, &block_of_line, content);
                     Ok(None)
                 } else {
