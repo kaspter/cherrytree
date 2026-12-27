@@ -51,7 +51,7 @@ pub fn rich_to_core(document: &RichDocument) -> NodeContent;
 | --- | --- | --- |
 | `Block.justification` | `BlockStyle.align` | Left/Center/Right/Fill ↔ TextAlign Left/Center/Right/Justify；`None` → Left |
 | 普通段落 | `add_paragraph(content, style)` | 块 kind `paragraph` |
-| 标题 `H1..H6`（块内 span `scale`） | `add_heading(level, content)`；`BlockStyle.named_style = StyleId::heading(level)` | 取块内最高标题层级（`heading_level` 同 T4.3 口径） |
+| 标题 `H1..H6`（块内 span `scale`） | 段落块 + `BlockStyle.named_style = StyleId::heading(level)`（与 T4.3 渲染路径一致，保留对齐/缩进；不使用 `add_heading`） | 取块内最高标题层级（`heading_level` 同 T4.3 口径）；反向从 `named_style` 读层级 |
 | 缩进 `indent: Some(u32)` | `BlockStyle.indent_start_pt = level × INDENT_PT_PER_LEVEL` | 常量与 `render/style_map.rs` 一致（12.0 pt/层） |
 | 空块（无 span 文本） | 保留空 `InlineContent` 段落 | 空节点最终至少一个空段落（同 T4.3 builder 口径） |
 
