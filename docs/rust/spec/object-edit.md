@@ -183,11 +183,26 @@
 5. **假设 O5**：二进制 blob 经 base64/asset 管线传输；PNG 解码失败容错沿用只读渲染 §4.4.1。
 6. **B 对齐项**：桥合入后核对四类对象 → rich 载体（Image/SmartChip/自定义块）映射齐全；核对 `link`/`state`/`file_name`/`time`/`latex` 往返与 storage T2.x 一致。
 
+### 9.1 B 阶段回填（`agent/T5.8-impl`，基线 `cc372031`）
+
+- **落点**：服务层纯逻辑实现于 `crates/ct-editor/src/object_edit.rs`，直接作用于
+  `ct_core::NodeContent`；未构造 gpui-rich 文档，未改 bridge/render 语义。
+- **O1 核对**：桥已合入（T5.1 `674b0367`）；本服务不持有桥文档句柄，对象定位以
+  anchors 索引 `ObjectTarget` 表达；索引 → 块/文档 id 的视图层解析仍留待视图接线。
+- **O2 核对**：`char_offset` 由插入调用方传入；服务不自行计算/重排偏移。
+- **O3 核对**：只读位由 `ObjectEditService::new(readonly)` 注入；服务不查询节点状态。
+- **O4 核对**：chip/embfile/latex 编码以桥层 `bridge.rs` 现有辅助为准；桥往返可逆子集
+  由 `tests/object_edit.rs::bridge_roundtrip_keeps_reversible_subset` 覆盖。
+- **O5 核对**：PNG 校验为 8 字节魔数 + 非空；全像素解码为渲染/资产层职责，损坏 blob
+  沿用只读渲染占位容错（KD-RO-02）。
+- **遗留 KD**：KD-BR-06（PNG 宽高无 core/可逆载体）、KD-BR-07（块内中段偏移/空文档 tail）、
+  KD-BR-09（部分 justification 不可逆）；正式 known-diffs 登记由 A0 合并流程处理。
+
 ## 10. 公开 API 草案（`crates/ct-editor/src/object_edit*.rs`）
 
 > 命名与模块划分可在不改变语义的前提下调整；签名待 T5.1 桥合入后对齐（`[T5.1-ALIGN]`）。
 
-- 模块：`crates/ct-editor/src/object_edit.rs`（或 `object_edit/mod.rs` + `object_edit/image.rs/anchor.rs/embfile.rs/latex.rs`）；`lib.rs` 追加 `pub mod object_edit;`。
+- 模块：`crates/ct-editor/src/object_edit.rs`（B 阶段落点；或 `object_edit/mod.rs` + `object_edit/image.rs/anchor.rs/embfile.rs/latex.rs`）；`lib.rs` 追加 `pub mod object_edit;`。B 阶段实际签名见 `docs/rust/reports/T5.8.md` §5。
 - 类型草案：
   - `ObjectTarget`：对象定位（对象 id / 块位置，桥面 `[T5.1-ALIGN]`）。
   - `ObjectEditService`：
