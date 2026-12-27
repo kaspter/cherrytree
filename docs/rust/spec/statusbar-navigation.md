@@ -83,7 +83,7 @@ grep -n "node_bookmark\|node_unbookmark\|handle_bookmarks" out/oracle-src/src/ct
 | 6 | Date Modified | 仅当 `ts_last_save > 0`：`Date Modified: <格式化时间>` | `data.ts_last_save` + `timestamp_format` |
 | 7 | Subnodes | `Subnodes: <直接子节点数>`；直接子节点数 ≠ 子孙总数时追加 `/<子孙总数>` | `NodeTree` 遍历 |
 
-- 时间格式化：按 `timestamp_format`（strftime，默认 `%Y/%m/%d - %H:%M`，`config-keys.md` §3.3）；`chrono` 做格式化，core 不读系统时钟（`core-model.md` §3）。
+- 时间格式化：按 `timestamp_format`（strftime，默认 `%Y/%m/%d - %H:%M`，`config-keys.md` §3.3）；B 阶段在 `ct-ui::statusbar` 内用自包含 UTC 日历分解 + 最小 strftime 实现（未引入 chrono，见 OBS-9），core 不读系统时钟（`core-model.md` §3）。
 - 文本为只读展示；不做可编辑、不做本地化字符串表的完整移植（M6.5 i18n 口径），M4 先固定英文标签，标签串集中在一处便于后续替换。
 
 ### 2.3 光标位置标签（`CtStatusBar::new_cursor_pos`，`ct_main_win.cc:95-108` [S]）
@@ -262,6 +262,21 @@ bash scripts/check.sh
 | 锚点定位回调 | `scroll_to_anchor(node_id, anchor_name)` | T4.4 → T4.3 | T4.3 |
 | 可编辑态查询 | `is_editable(node_id)` | T4.3/编辑器 | T4.4/命令层 |
 
+### 8.1 B 阶段落地类型（`ct-ui`，2026-12-27）
+
+| 规格接口 | 落地类型 | 位置 |
+| --- | --- | --- |
+| 配置快照（状态栏/字数/时间/拼写/链接 opener） | `StatusbarConfig::from_file`、`LinkConfig::from_file`（读 `ct-storage::ConfigFile`） | `src/statusbar.rs`、`src/navigation.rs` |
+| 外部打开器 | `Opener` trait：`open_web/open_file/open_folder/spawn_custom`；自定义命令 argv 由纯函数 `build_custom_argv` 拆分/占位符替换，argv 数组出口 | `src/navigation.rs` |
+| 树选中/定位 | `TreeNav` trait：`reveal_and_select/cursor_node/selected_nodes/is_editable`；组合后端 `ShellNav: TreeNav + AnchorNav` | `src/navigation.rs` |
+| 链接命中回调 | `Navigator::on_link_clicked(raw, origin_node)`；解析复用 `ct_format::LinkTarget` | `src/navigation.rs` |
+| 锚点定位回调 | `AnchorNav::scroll_to_anchor(node_id, name)`；`find_anchor`、`is_header_anchor`、`truncate_anchor_name` | `src/navigation.rs` |
+| 书签模型/菜单/命令 | `is_bookmarked/bookmarked_ids/plan_add/plan_remove/menu_entries/command_for_id`；内存态 `BookmarkSet` | `src/bookmarks.rs` |
+| 只读标记/门控 | `HeaderMarkers`、`is_editable`、`batch_flip_target`、`ActionClass`、`allows` | `src/readonly.rs` |
+| 状态栏文本/光标/标题 | `node_info_text`、`StatusbarModel`/`CursorPos`、`header_title`、`count_words` | `src/statusbar.rs` |
+
+T4.2/T4.3 落盘后：`TreeNav`/`AnchorNav` 由树侧栏与渲染层实现并注入 `Navigator`；状态栏/头部 GPUI 视图挂到 T4.1 `ViewSlots.statusbar`。
+
 ## 9. 已知差异、OBS 与风险登记
 
 | 编号 | 项 | 等级 | 处置 / 待办 |
@@ -276,6 +291,7 @@ bash scripts/check.sh
 | OBS-8 | 自定义 opener 命令模板的参数转义/安全口径（`%s` 展开、路径引号）需 B 阶段对照上游 `fs::open_*` 复核 | [S] | B 阶段补安全用例；不得 shell 拼接未转义路径 |
 | R-1 | gpui-rich pre 阶段 API 变更风险（计划 R1）；本任务只用 `gpui-kit` 公开安全 API | [H] | 升级单独立任务 |
 | R-2 | Wayland 真机渲染未验证；v1 以 X11/Xvfb 为回归后端（D2） | [H] | 真机补验 |
+| OBS-9 | 时间格式化：B 阶段未引入 chrono（依赖冻结），用自包含 UTC 日历分解 + 最小 strftime；本地时区转换与 chrono  consolidated 引入留后续任务 | [R] | 后续任务对齐本地时区；补全 strftime 未覆盖编码 |
 
 ## 10. 给 C 的独立审查清单
 
