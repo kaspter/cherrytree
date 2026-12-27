@@ -202,3 +202,19 @@ cargo run -p ct-editor -- codebox-edit-walkthrough --fixtures crates/ct-testkit/
 | OBS-04 | Ctrl+Space 退出焦点、Ctrl+/-/0 框内缩放 | 上游键位；本地焦点/缩放原语待 T5.3/T4.1 定稿 | B 阶段按 gpui-rich 焦点与缩放能力落地，缺失降级 |
 | OBS-05 | 代码框属性对话框 UI | 上游 Gtk 对话框；本地面板归 T6.1 首选项/动作层 | v1 动作可调用，面板接线后续波次 |
 | OBS-06 | 代码执行（run/debug）、加载/存为文件 | 上游 spawn 子进程 / 文件 IO | v1 不开放；是否纳入后续波次由 A0 拍板 |
+
+## 14. B 阶段回填（2026-12-27，基线 `674b0367`，含 T5.1 bridge）
+
+- **实现落点**：`crates/ct-editor/src/codebox_edit.rs`；服务 `CodeBoxEditService`
+  纯逻辑作用于 `NodeContent`；`CodeBoxTarget` 为 anchors 索引；测试 `tests/codebox_edit.rs`。
+- **B1（桥变更入口）**：T5.1 桥为纯函数 core↔rich，未提供节点级写入口；v1 服务直接
+  产出 `NodeContent` 变更请求，rich 模型刷新与对象索引→块/文档 id 解析留待视图层接线。
+- **B2（char_offset）**：服务不自行重排偏移；删除保留文本后的块内偏移归桥/布局层。
+- **B3（只读位）**：`CodeBoxEditService::new(readonly)` 显式接收只读位；节点状态查询归桥/
+  视图层，本服务不查节点。
+- **B4（文本层）**：光标/选区/IME/复制序列化未接线，归 T5.3/T5.9。
+- **B5（事务分组）**：打字合并 / `Atomic` 属性尺寸动作 / 脏标记 / 历史留存归 T5.2；
+  本服务不持有 History 句柄（`[T5.2-ALIGN]`）。
+- **桥往返**：可逆子集 `text/syntax/justification` 跨桥往返一致；宽高/单位/括号/行号
+  字段在 core 层保留，桥交叉点无载体（KD-BR-04 open，见 `reports/T5.6.md` §7）。
+- 未改 bridge/render 既有语义；无新三方依赖；无 unsafe；生产路径无 panic/unwrap/expect。
