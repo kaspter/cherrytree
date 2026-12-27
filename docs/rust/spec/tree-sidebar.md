@@ -1,6 +1,6 @@
 # 树侧栏规格（tree-sidebar）v1.0（T4.2 A 阶段冻结）
 
-> 状态：**A 阶段定稿**（2026-12-27，基线 `reimpl @ f675e5f6`）。B 阶段按本规格实现 `crates/ct-ui/src/tree/**`；C 阶段按 §10 清单独立审查。
+> 状态：**B 阶段已落地**（2026-12-27，基线 `reimpl @ 63fd8a4e`，含 T4.1 shell）。`crates/ct-ui/src/tree/**` 已实现并通过单测/fmt/clippy；C 阶段按 §10 清单独立审查。
 > 范围：M4「GPUI 外壳与只读浏览」波次的树侧栏：树模型投影、虚拟列表视口、展开折叠与键盘导航、图标映射、拖拽重排语义、多选模型。本规格只冻结行为契约与接口假设；**不含**业务代码、不实现多节点分节编辑器（T5.12）、不实现节点内容编辑（M5）。
 > 上游基线：`giuspen/cherrytree` `master @ 1d4923ea`（v1.7.4）。上游 C++ 只作规格来源与 oracle，不逐行翻译（D5）。
 
@@ -33,25 +33,43 @@ sed -n '285,420p' out/oracle-src/src/ct/ct_const.h             # _NODE_CUSTOM_IC
 sed -n '587,599p' out/oracle-src/src/ct/ct_const.h             # NODE_CHERRY_ICONS
 ```
 
-## 1. 与 T4.1 Shell 的接口对接点（假设，待 A0 对齐）
+## 1. 与 T4.1 Shell 的接口对接点（B 阶段已对齐 T4.1 定稿）
 
-> T4.1 的 shell 规格 `docs/rust/spec/ui-shell.md` 在本任务取证时**尚未落盘**（`/tmp/ct-T41` 无该文件）。以下为 T4.2 对 shell 的接口假设；A0 在 A0 合并阶段以 T4.1 定稿为准对齐，冲突项回填本规格 §9。
+> T4.1 已合入 reimpl（merge `644d32a6` + lock `63fd8a4e`），真实 API 见
+> `crates/ct-ui/src/{app,shell_state,theme,config,keys,commands}.rs` 与规格
+> `docs/rust/spec/ui-shell.md`。B 阶段对接结果如下；与 A 阶段假设的差异记入
+> §9 OBS。
 
-T4.2 假定 shell（T4.1）提供：
+shell（T4.1）现状：
 
-1. **文档句柄**：`Arc<Document>`（`ct-core`）由 shell 加载并持有；树侧栏以只读引用投影，不持有 `Document` 的可变所有权。
-2. **面板槽位**：shell 主窗左右分栏（`tree_right_side` 配置，`config-keys.md` §3.2），树侧栏作为一侧面板实体挂载；侧栏可见性由 `tree_visible` 控制（同 §3.2）。
-3. **配置快照**：shell 把 `config.cfg` 类型化快照（`nodes_icons`、`default_icon_text`、`aux_icon_hide`、`tree_font`、`tree_tooltips`、`tree_click_expand`、`tree_click_focus_text`、`cherry_wrap_ena`、`cherry_wrap_width` 等，键表见 `config-keys.md` §3.2/§3.6/§3.9）以只读结构传给树视图；树视图不直接读 `config.cfg` 文件。
-4. **主题与字体**：shell 提供主题 token（前景/背景/选中色/字体族）与 GPUI 焦点管理；树行配色映射 `tt_def_fg/tt_def_bg/tt_sel_fg/tt_sel_bg`（§3.6）。
-5. **命令/快捷键注册表**：树相关命令（展开/折叠/上移下移/书签等）的注册由 shell 统一收口；T4.2 提供命令处理器并登记命令名，不自行绑定全局快捷键。
-6. **回调出口**：shell 预留「节点选中变更」「请求跳转到节点」「请求打开外链/文件/目录」三个事件出口；T4.2 经这些出口与 T4.3 渲染层、T4.4 状态栏/书签/链接跳转对接（§7、§8）。
+1. **文档句柄**：`TreeView::new(doc: Arc<Document>, config: TreeIconConfig,
+   colors: ShellColors)`。shell 加载并持有 `Arc<Document>`，树侧栏只读投影，
+   不持有 `Document` 可变所有权。
+2. **面板槽位**：`ShellState.slots.tree: Slot { Empty, Reserved, Attached }`，
+   可见性 `ShellState.visibility.tree`；`app.rs` body 行内 180 px 树槽位。
+   `TreeView` 实体自包含，可由 shell `cx.new(...)` 构造；**本阶段尚未把实体
+   挂进 `ShellApp`**，槽位接线留 shell/T4.3 合并阶段（见 §9 OBS-接线-1）。
+3. **配置快照**：`TreeIconConfig { mode, default_icon_text, aux_icon_hide }`
+   由 shell 从 `UiConfig` 快照传入；`tree_font / tree_tooltips /
+   tree_click_expand / tree_click_focus_text / cherry_wrap_ena /
+   cherry_wrap_width` 本阶段尚未消费（OBS-3、OBS-6）。
+4. **主题与字体**：`ShellColors { background, foreground }` 传入；选中高亮
+   暂用中性占位色，`tt_sel_fg/tt_sel_bg` 与字体族待 T4.3 主题 token
+   （OBS-8）。
+5. **命令/快捷键注册表**：树命令由 shell `CommandRegistry` 统一收口；T4.2
+   不自行绑定全局快捷键。
+6. **回调出口**：`TreeView::set_on_select(SelectCallback)` 预留 T4.4 选中
+   回调；`on_selection_change` / `on_activate_node` 事件出口本阶段未接线
+   （OBS-接线-2，待 shell/T4.3 对接）。
 
-T4.2 向 shell 暴露（B 阶段定型，命名可在不破坏语义前提下微调）：
+T4.2 对外定型 API（`crates/ct-ui/src/tree/**`）：
 
-- `TreeSidebarView`：GPUI 实体，承载虚拟列表、展开折叠状态、多选状态。
-- 当前选中查询：`selected_nodes() -> Vec<NodeId>`（树序、去重）、`cursor_node() -> Option<NodeId>`、`selected_roots() -> Vec<NodeId>`。
-- 外部请求：`reveal_and_select(node_id: NodeId)`（展开祖先链并滚动到行，供书签跳转/节点链接跳转/T4.4 调用）。
-- 事件：`on_selection_change`（选中集与游标变更）、`on_activate_node(node_id)`（双击/回车进入节点）。
+- GPUI 实体：`TreeView::new / set_on_select / cursor_node / selected_nodes /
+  selected_roots / reveal_and_select / toggle_expand`。
+- 纯逻辑（display-free，可无头单测）：`visible_rows / ancestor_chain /
+  descendant_counts`；`SelectionModel`；`resolve_drop / moving_roots /
+  DropIntent / DropPosition / DndError / ResolvedDrop`；`primary_icon /
+  aux_icon / icon_bytes / NodeIconMode / TreeIconConfig`。
 
 ## 2. 树模型与数据来源
 
@@ -295,6 +313,23 @@ bash scripts/check.sh
 | OBS-8 | 树线（`tree_lines_visible`）、树右侧布局（`tree_right_side`）的 GPUI 等价呈现 | [S] | B 阶段按 GPUI 布局能力实现；差异登记 known-diffs |
 | R-1 | gpui-rich 处于 pre 阶段，API 可能破坏性变更（计划 R1）；T4.2 只用 `gpui-kit` 公开安全 API，不直接依赖 `gpui` | [H] | 升级单独立任务，只改 ct-ui/ct-editor 与测试 |
 | R-2 | Wayland 真机渲染未验证（spike §5）；v1 以 X11/Xvfb 为回归后端（D2） | [H] | 真机环境补验，记录差异 |
+
+### 9.1 B 阶段落地情况（2026-12-27 回填）
+
+| 编号 | B 阶段落地 |
+| --- | --- |
+| OBS-1 | 拖拽语义层已实现：`dnd.rs` 落点解析、四类拒绝规则、选中根裁剪、`keep_focus` 标志；**未**调用 `NodeTree::move_node`，实际写路径留 M5。 |
+| OBS-2 | master 缺失时回退影子 `entry` 展示，不 panic；当前无 `tracing::warn`（ct-ui 未引入日志依赖）。 |
+| OBS-3 | 长名换行（`cherry_wrap_ena/width`）未实现；行内按单行文本渲染，换行/截断+tooltip 降级待 T4.3 渲染层。 |
+| OBS-4 | 展开集合初始为空（顶层可见、子层折叠）；`rest_exp_coll` 与 `expcol_<N>` 恢复串未消费，会话恢复留 T4.1/shell。 |
+| OBS-5 | 折叠即从展开集合移除该节点，子孙展开态未持久保留（降级：再次展开时子层重新折叠）。 |
+| OBS-6 | 树 tooltip 未实现。 |
+| OBS-7 | 仅内嵌根平铺 372 个 SVG（4.8 MB，无单文件 >1 MB）；`48px/`、`Breeze_Light_icons/`、`Breeze_Dark_icons/` 主题变体目录未拷贝，明暗变体映射延后。 |
+| OBS-8 | 树线（`tree_lines_visible`）未绘制；树槽位固定左侧 180 px；选中高亮为中性占位色（非 `tt_sel_bg`）。 |
+| OBS-接线-1 | `TreeView` 实体已定型但**尚未挂载**进 `ShellApp`；`slots.tree` 仍为 `Reserved` 占位，shell 组装留合并阶段。 |
+| OBS-接线-2 | Ctrl/Shift 修饰检测与键盘导航（↑/↓/←/→/Home/End/回车）GPUI 事件接线未完成；`SelectionModel::click/move_cursor` 语义已就绪，修饰解析与 key dispatch 待 shell/T4.3。 |
+| OBS-接线-3 | `on_selection_change` / `on_activate_node` 事件出口未接线；`set_on_select` 回调已预留供 T4.4。 |
+| OBS-性能 | 派生值未按 `NodeId` 缓存；当前每次 `render` 重算 `visible_rows`。10,000 节点投影实测 14 ms（见报告 §6），缓存按需在 M5 数据变更接线后补。 |
 
 ## 10. 给 C 的独立审查清单
 
