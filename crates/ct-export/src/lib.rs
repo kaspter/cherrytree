@@ -2,6 +2,7 @@
 
 //! Exporters: txt, html, pdf and printing.
 
+pub mod html;
 pub mod txt;
 
 pub use txt::{
