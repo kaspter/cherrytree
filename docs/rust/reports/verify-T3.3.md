@@ -1,7 +1,7 @@
-# T3.3 验证记录 — HTML 导出器（B 实现阶段，待 C 独立审查）
+# T3.3 验证记录 — HTML 导出器（B 实现 + C 一轮审查整改，待独立复审）
 
-- 结论：**B 阶段本地 PASS**（单测 + 全量门禁 + fmt/clippy 全绿；committed 真值 token 级 diff 仅余已登记的代码高亮差异）。独立 C AV 审查与 A0 合并由 organizer 后续安排，本文件 §9 留 A0 回填。
-- 被验分支：`agent/T3.3`（基线 `reimpl @ 80472769`，A 规格提交 `05ba1650`；B 代码 commit hash 见 `git log`）
+- 结论：**B 实现与 C 一轮审查整改完成，本地门禁全绿**（19 个 ct-export 单测 + 全量 workspace 测试 + fmt/clippy/check.sh 全绿；oracle 进程对照目录/单文件清单与 index 树数量对齐；committed 真值 token 级 diff 仅余已登记的代码高亮差异）。独立复审与 A0 合并由 organizer 后续安排，§9 为一轮 C findings 收口记录。
+- 被验分支：`agent/T3.3`（基线 `reimpl @ 80472769`，A 规格提交 `05ba1650`；B/整改 commit hash 见 `git log`）
 - 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；复核日期 2026-12-27。
 - 复核范围：`crates/ct-export/src/html.rs`、`crates/ct-export/assets/**`、`crates/ct-export/src/lib.rs`；未改 ct-core/ct-format/ct-storage/ct-testkit、fixtures、scripts、status.json、known-diffs、其他 crate。
 
@@ -16,13 +16,13 @@
 
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-export --offline --locked` | 0 | **14 passed, 0 failed, 0 ignored** |
-| 2 | `cargo test --workspace --offline --locked` | 0 | **320 passed, 0 failed**（ct-core 35 / ct-format 18+4+5 / ct-storage 194+4+7 / ct-testkit 39 / ct-export 14） |
+| 1 | `cargo test -p ct-export --offline --locked` | 0 | **19 passed, 0 failed, 0 ignored** |
+| 2 | `cargo test --workspace --offline --locked` | 0 | **325 passed, 0 failed**（ct-core 35 / ct-format 18+4+5 / ct-storage 194+4+7 / ct-testkit 39 / ct-export 19） |
 | 3 | `cargo fmt --all --check` | 0 | OK |
-| 4 | `cargo clippy -p ct-export --all-targets --offline --locked -- -D warnings` | 0 | 无 warning/error |
+| 4 | `cargo clippy -p ct-export --all-targets --offline --locked -- -D warnings` | 0 | 无 warning/error（ct-cli 与 ct-export manifest unused-dep 警告为既有基线，见 §6 OBS-3/OBS-5） |
 | 5 | `bash scripts/check.sh` | 0 | 依赖守卫 OK、unsafe 守卫 OK、fmt OK、clippy `-D warnings` OK、workspace 测试绿；`[check] all checks passed` |
 
-`ct-export` 用例清单（14 个，`mod tests`）：
+`ct-export` 用例清单（19 个，`mod tests`）：
 
 ```
 embedded_assets_match_baseline
@@ -39,6 +39,11 @@ fixture_matrix_file_counts
 real_fixture_single_fragments_and_resources
 plain_render_functions_are_pure
 node_name_with_html_is_escaped
+index_tree_lists_each_node_once_with_unique_hrefs
+multi_tree_lists_each_node_once_with_unique_hrefs
+single_file_node_pages_record_filename_only
+utf16_units_count_bmp_and_supplementary
+embedded_same_name_overwrites_to_single_disk_file
 ```
 
 ## 3. 清单层与静态资源（spec §5.1/§5.3）
@@ -77,8 +82,12 @@ node_name_with_html_is_escaped
 
 ### 4.1 方法
 
-- 环境内无已构建 oracle 二进制（`out/oracle-src` 缺失），本轮以 Rust 加载 `test_документ.ctb`，单文件模式导出到 `/tmp/ct-t33-oracle-*`（仓库外，未写 fixtures）；产物 `index.html` 与 `crates/ct-testkit/fixtures/test.export.html` 按 §5.2 归一化（`<title>` 占位替换）后做 token 级 `difflib` 对照（`<[^>]+>` 与文本分别成 token）。
+- committed 真值：Rust 加载 `test_документ.ctb`，单文件模式导出到 `/tmp/ct-t33-oracle-*`（仓库外，未写 fixtures）；产物 `index.html` 与 `crates/ct-testkit/fixtures/test.export.html` 按 §5.2 归一化（`<title>` 占位替换）后做 token 级 `difflib` 对照（`<[^>]+>` 与文本分别成 token）。
 - 产物清单：`index.html`、`images/5-1.png`（2870 B，模型 PNG 原样落盘）、`images/5-2.png`（68 B 占位）、`EmbeddedFiles/5-йцукенгшщз.txt`（21 B，模型 blob 原样落盘）、`res/styles4.css`、`res/script3.js`，共 6 个，与 §5.3 一致。
+- oracle 进程对照：使用绝对路径 oracle 二进制
+  `/home/user/Doubao/chats/38461984709403650/cherrytree/out/oracle-src/build/cherrytree`，
+  `--export_to_html_dir`（`-x`）/ `--export_single_file`（`-s`）/ `--export_overwrite`（`-w`），
+  输出落 `/tmp/ct-t33-oracle-*`（仓库外，未改 fixtures）；`HOME` 重定向到临时目录避免写 `~/.config/cherrytree`。
 
 ### 4.2 diff 结论
 
@@ -91,9 +100,17 @@ node_name_with_html_is_escaped
   - 链接重写：`<a href="#d_4.html">`（单文件无锚点节点链接）、`<a href="#йцукенгшщз">`（带锚点节点链接）、`<a href="file:///etc">`、`<a href="file:///etc/fstab">`；Web 链接原样。
   - 共享节点 `e_10` 页面引用主节点 `5-1.png`/`5-2.png`/内嵌文件，清单归属主节点 5。
 
-### 4.3 未做的对照
+### 4.3 oracle 进程对照（一轮整改）
 
-- 无 oracle 进程互读（二进制未构建）：§5.3 矩阵文件数由 Rust 模型加载核对，未经过上游进程二次产出；待 oracle 二进制可用后补一轮 `--export_to_html_dir` / `--export_single_file` 进程级对照。
+| Fixture | 模式 | oracle 文件数 | Rust 文件数 | oracle 树 `<li>` / href | Rust 树 `<li>` / href | 结论 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `test_документ.ctb` | 目录 | 17 | 17 | 10 / 10 唯一 | 10 / 10 唯一 | 清单与树条目对齐 |
+| `test_документ.ctb` | 单文件 | 6 | 6 | — | — | 清单对齐（无 home.svg） |
+| `MULTI_NODE_TEST_FIXTURE.ctd` | 目录 | 51 | 51 | 46 / 46 唯一 | 46 / 46 唯一 | 清单与树条目对齐 |
+| `test_pdf_unicode_link.ctd` | 目录 | 5 | 5 | 1 / 1 | 1 / 1 | 清单与树条目对齐 |
+
+- `test_документ.ctb` 目录模式 index 树（`<div class='two-panels'>` 起）与 oracle 逐行 `difflib` 对照为空：树条目顺序、嵌套、`changeFrame('<文件名>')` href、`<ul class='subtree'>` 拼接位置、page-panel/iframe 收尾均一致。
+- 其余 §5.3 矩阵 fixture（ctd/ctx/ctz/多文件目录/mimetype/7zr）由 Rust 模型加载核对文件数；oracle 进程未逐一复跑，留复审按需补。
 
 ## 5. 规格 / 实现对照抽查
 
@@ -103,7 +120,11 @@ node_name_with_html_is_escaped
 | basename 校验 | §1.6/§2.3 | `validate_options` | 空 basename、含 `/`/`\` → `InvalidOptions`；roots 含缺失 id → `InvalidOptions` |
 | 输出父级校验 | §1.6/§6.2 | `ensure_parent_dir` | 父级分量是普通文件 → `InvalidOutputPath`；逐级向上判定 |
 | 覆盖后缀 | §2.3 | `prepare_output_root` | 二次导出落 `_HTML002`；overwrite=true 清根重建，历史后缀不动 |
-| 文件名消毒 | §2.2 | `sanitize_filename`/`truncate_tail` | `/\`→`-`，`*?:<>|"\n\r` 删除，空格→`_`，`#`→`~`，Unicode/`-().,` 保留；142 UTF-16 上限保留尾部 |
+| 文件名消毒 | §2.2 | `sanitize_filename`/`truncate_tail` | `/\``→`-`，`*?:<>|"\n\r` 删除，空格→`_`，`#`→`~`，Unicode/`-().,` 保留；142 **UTF-16 码元**上限按字符边界保留尾部（BMP=1、补充平面=2，不拆代理对） |
+| 导航树根层 | §2.5 | `selected_root_ids`/`render_tree_node` | 根层只取 `options.roots` 或根的直接子节点，子节点递归交给 `render_tree_node` 并按选中集合过滤；不再把整棵 preorder 当根层（MAJOR-1 修复）；树 `<li>` 数 = 导出节点数，href 唯一 |
+| 单文件 `node_pages` | §3.2 | `export_html_dir` 单文件分支 | 记录锚点名（= html 文件名），不带 `index.html#` 前缀；`single_file_node_pages_record_filename_only` 固化 |
+| 内嵌同名文件 | §6.1 | `plan_node_resources` | 对齐上游 `g_file_set_contents` 同名路径重复写盘、后者覆盖；清单按最终落盘文件去重，保留后写 blob；`embedded_same_name_overwrites_to_single_disk_file` 固化 |
+| 落盘前缀加固 | §6.2 | `allowed_resource_prefix`/`write_resource` | 仅允许根层 HTML、`res/`、`images/`、`EmbeddedFiles/` 一级目录；其他一级分量或绝对/`..` 路径 → `InvalidOutputPath` |
 | 实体转义 | §4.2 | `xml_escape` | `& " ' < >` 转义；其余 UTF-8 原样；节点名作为标题/锚点同样转义 |
 | 近白前景反色 | §4.2 | `normalize_color` | 前景走 `rgb_to_no_white`（阈值 2.2×max），背景只归一化；输出 `#rrggbb` 小写 |
 | 表格表头 | §4.4 | `render_table`/`parse_table_matrix` | XML 末行作 `<th>` 先渲染，其余 `<td>` 原序，空单元格空格 |
@@ -132,22 +153,38 @@ node_name_with_html_is_escaped
 | OBS-2 | `Unsupported` 变体 | 冻结契约保留；当前模型无锚点类型落到该分支，无生产路径触发。 |
 | OBS-4 | Io 错误装箱 | spec §1.6 示例写作 `Io(#[from] std::io::Error)`，但 `std::io::Error` 非 `Clone`，与同节 `Clone + Send + Sync + 'static` 要求冲突；实现对齐 `ct_storage::ConfigError` 既有模式，Io 分支 `Arc<io::Error>` 装箱 + 手动 `From`，语义不变。 |
 | OBS-3 | ct-storage 测试侧依赖 | `ct-storage` 仅测试加载 fixture 使用；`cargo build` 可能报 unused manifest dependency 警告，属既有基线，非本轮引入。 |
+| OBS-5 | `base64` 预置依赖未使用 | `ct-export/Cargo.toml` 的 `base64` 为预置依赖，源码未 `use`/未引入 import；按写域禁令未改 Cargo.toml/Cargo.lock，unused manifest 警告属既有基线，复审如需瘦身另开依赖清理任务。 |
+| OBS-6 | 反引号消毒口径 | 实现把 `` ` `` 并入 `/\`→`-`；上游 `clean_from_chars_not_for_filename` 禁用字符集未含反引号。差异按 spec §2.2 保留，待 AH 确认后决定是否并入 KD。 |
+| OBS-7 | PNG 原始字节保留 | 实现按 spec §2.4 将 `ImagePng.png` blob 原样落盘；上游经 GdkPixbuf 走图片解码/重编码，字节可能变化。本轮未复现上游位图重编码链路，待 AH 确认后登记 KD；行为差异不影响 HTML 结构/清单。 |
+| OBS-8 | 空节点尾部段落 | 空/仅含锚点节点的尾部 `<p>` 空白换行与上游可能存在排版差异；当前无 fixtures 稳定复现，待 AH 确认后回填口径，不阻塞清单/结构对齐。 |
 
-## 7. 给 C 独立复核的要点（spec §10）
+## 7. 复审要点（spec §10）
 
 1. API 签名/字段/错误类型与 spec §1 完全对齐；私有函数不外泄；测试/比对 harness 只能消费公开入口与报告字段。
-2. 路径穿越：节点名、内嵌文件名、basename 全部经消毒；落盘 rel_path 无 `..`/绝对分量；`EmbeddedFiles/`、`images/` 内不逃逸。
-3. 清单层：§5.3 14 组文件数、资源归属、静态资源 SHA-256；单文件真值 diff 仅剩 D-1 高亮包裹。
+2. 路径穿越：节点名、内嵌文件名、basename 全部经消毒；落盘 rel_path 无 `..`/绝对分量；一级目录前缀白名单校验；`EmbeddedFiles/`、`images/` 内不逃逸。
+3. 清单层：§5.3 14 组文件数、资源归属、静态资源 SHA-256；oracle 进程对照目录/单文件清单与树 `<li>`/href 对齐；committed 真值 diff 仅剩 D-1 高亮包裹。
 4. 下游边界：T3.4 仅用 `render_node_page` 片段；T3.6 仅用 `export_html_dir` + 选项；`lib.rs` 只加 `pub mod html;`，与 T3.2 `pub mod txt;` 共存由 A0 处理。
-5. 无 unsafe、无新依赖、无 env/时钟/HOME 读取；生产代码无 panic/unwrap。
+5. 无 unsafe、无新依赖、无 env/时钟/HOME 读取；生产代码无 panic/unwrap/expect（`expect`/`unwrap` 仅存于测试）。
 6. 可复现：两次导出报告 SHA 一致；产物不含时间戳/绝对路径/随机数。
 
 ## 8. 未决项
 
-无阻塞。D-1..D-10、OBS-1..OBS-3 见 §6；`status.json` 由 A0 更新，本任务未改动。
+无阻塞。D-1..D-10、OBS-1..OBS-8 见 §6；`status.json` 由 A0 更新，本任务未改动。
 
-## 9. 独立 C 复核结论（A0 回填）
+## 9. 一轮 C 审查 findings 收口（待独立复审）
 
-- **结论：（待 C AV 审查回填）**
+| 编号 | 级别 | findings | 处置 | 回归覆盖 |
+| --- | --- | --- | --- | --- |
+| MAJOR-1 | 阻断 | 目录模式 index 导航树把全量 preorder 当根层遍历，非根节点重复展开、嵌套错位（11 `<li>` 对 oracle 10；MULTI 89 对 46，重复 href） | 根层改为 `selected_root_ids`（`options.roots` 或根直接子节点），递归交给 `render_tree_node` 并按选中集合过滤；非-leaf `<li>` 与 `<ul class='subtree'>` 同行拼接、two-panels 收尾对齐 oracle | `index_tree_lists_each_node_once_with_unique_hrefs`、`multi_tree_lists_each_node_once_with_unique_hrefs`（li 数 = 节点数，href 唯一；oracle 对照 10/10、46/46） |
+| MINOR-1 | 一般 | 单文件 `node_pages` 记 `index.html#<文件名>`，不符 spec §3.2 | 改为记录锚点名（= html 文件名），去掉 `index.html#` 前缀 | `single_file_node_pages_record_filename_only` |
+| MINOR-2 | 一般 | UTF-16 截断计数按字节/标量潜伏错误 | 字符 UTF-16 码元 BMP=1、补充平面=2；尾部截断按 Unicode 标量边界，不拆代理对 | `utf16_units_count_bmp_and_supplementary` |
+| MINOR-3 | 一般 | 3 处生产路径 `expect` 可 panic | `resolve_node`/`node_html_filename` 返回 Option/兜底名；`render_table` 空表早退；生产代码无 `expect`/`unwrap` | 编译期守卫 + 全仓扫描；`error_is_clone_send_sync_static` 保留 |
+| MINOR-4 | 一般 | index 空白换行位置与 oracle 不符 | 非-leaf `</li>` 与 `<ul class='subtree'>` 同行；page-panel `</div></div>` 同行收尾；oracle 目录 index 逐行 diff 为空 | 树对照测试（§4.3） |
+| MINOR-5 | 一般 | 未使用的 `base64` 依赖 | 源码未引入 import；不改 Cargo.toml/Cargo.lock，预置 unused 依赖登记 OBS-5 | 静态扫描无 `use base64` |
+| MINOR-6 | 一般 | 内嵌同名文件未追加序号 | 对齐上游同名路径重复写盘、后者覆盖；清单按 rel_path+kind 去重，保留后写 blob | `embedded_same_name_overwrites_to_single_disk_file` |
+| MINOR-7 | 加固 | 落盘前缀缺校验 | 新增 `allowed_resource_prefix`：仅根层 HTML/`res/`/`images/`/`EmbeddedFiles/`，其余一级分量拒绝 | `output_parent_is_plain_file_rejected` + 路径穿越扫描 |
+| OBS-7 | 观察 | PNG 原始字节 vs 上游 GdkPixbuf 重编码 | 行为按 spec §2.4 原样落盘；差异待 AH 确认登记 KD（OBS-7） | — |
+| OBS-8/9 | 观察 | 反引号消毒口径、空节点尾部段落 | 记录 OBS-6/OBS-8，待 AH 确认后回填 KD | — |
+
+- **复审结论：（待独立复审回填）**
 - 独立复跑命令：（待回填）
-- findings 收口：（待回填）

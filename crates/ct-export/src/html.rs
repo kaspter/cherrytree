@@ -180,11 +180,14 @@ fn sanitize_filename(input: &str) -> String {
     trimmed.replace(' ', "_").replace('#', "~")
 }
 
-/// UTF-16 码元长度（上游 `utf16_length`）。
+/// 字符的 UTF-16 码元数：BMP 字符记 1，补充平面字符记 2。
+fn utf16_units(ch: char) -> usize {
+    1 + usize::from(ch > '\u{FFFF}')
+}
+
+/// UTF-16 码元长度（BMP = 1，补充平面 = 2）。
 fn utf16_len(text: &str) -> usize {
-    text.chars()
-        .map(|c| usize::from(c > '\u{FFFF}'))
-        .sum::<usize>()
+    text.chars().map(utf16_units).sum::<usize>()
 }
 
 /// 超长文件名保留尾部（上游 `utf8_truncate`，keep_tail）。上限 142 UTF-16 码元。
@@ -195,7 +198,7 @@ fn truncate_tail(text: &str, max_units: usize) -> String {
     let mut out = String::new();
     let mut units = 0usize;
     for ch in text.chars().rev() {
-        let u = usize::from(ch > '\u{FFFF}');
+        let u = utf16_units(ch);
         if units + u > max_units {
             break;
         }
@@ -268,18 +271,18 @@ fn align_style(just: Justification) -> &'static str {
     }
 }
 
-/// 取节点自身（共享节点回指主节点）的内容与显示名。
-fn resolve_node(doc: &Document, id: NodeId) -> (NodeId, &NodeEntry) {
-    let entry = doc.node(id).expect("rendered node must exist in the tree");
+/// 取节点自身（共享节点回指主节点）的内容与显示名；树中缺失时返回 `None`（不 panic）。
+fn resolve_node(doc: &Document, id: NodeId) -> Option<(NodeId, &NodeEntry)> {
+    let entry = doc.node(id)?;
     match entry.shared_master_id {
         Some(master) => {
             if let Some(master_entry) = doc.node(master) {
-                (master, master_entry)
+                Some((master, master_entry))
             } else {
-                (id, entry)
+                Some((id, entry))
             }
         }
-        None => (id, entry),
+        None => Some((id, entry)),
     }
 }
 
@@ -289,8 +292,11 @@ fn resolve_node(doc: &Document, id: NodeId) -> (NodeId, &NodeEntry) {
 
 /// 节点 HTML 文件名（spec §2.2）：祖先名以 `--` 连接 + `_<id>.html` + 消毒 + 尾部截断。
 fn node_html_filename(tree: &NodeTree, id: NodeId) -> String {
-    let entry = tree.get(id).expect("node must exist");
-    let mut names: Vec<String> = vec![entry.data.name.trim().to_owned()];
+    let leaf = tree
+        .get(id)
+        .map(|e| e.data.name.trim().to_owned())
+        .unwrap_or_else(|| format!("node_{}", id.raw()));
+    let mut names: Vec<String> = vec![leaf];
     let mut cursor = id;
     while let Ok(parent) = tree.parent_of(cursor) {
         if parent.is_root() {
@@ -536,7 +542,9 @@ fn render_table(table: &Table) -> String {
     if rows.is_empty() {
         return "<table class=\"table\"></table>".to_owned();
     }
-    let header = rows.pop().expect("rows non-empty");
+    let Some(header) = rows.pop() else {
+        return "<table class=\"table\"></table>".to_owned();
+    };
     let mut html = String::from("<table class=\"table\">");
     let render_row = |html: &mut String, row: &[String], header: bool| {
         html.push_str("<tr>");
@@ -579,7 +587,7 @@ struct PlannedResource {
     kind: ResourceKind,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum ResourceKind {
     Image,
     EmbeddedFile,
@@ -587,7 +595,9 @@ enum ResourceKind {
 
 /// 规划单个节点的图片/内嵌文件资源（共享节点归属主节点）。
 fn plan_node_resources(doc: &Document, id: NodeId, planned: &mut Vec<PlannedResource>) {
-    let (master_id, entry) = resolve_node(doc, id);
+    let Some((master_id, entry)) = resolve_node(doc, id) else {
+        return;
+    };
     let mut image_n = 0usize;
     for anchor in &entry.content.anchors {
         match anchor {
@@ -614,12 +624,21 @@ fn plan_node_resources(doc: &Document, id: NodeId, planned: &mut Vec<PlannedReso
             AnchoredObject::ImageEmbFile(file) => {
                 let safe_name = sanitize_filename(&file.file_name);
                 let rel = format!("EmbeddedFiles/{}-{safe_name}", master_id.raw());
-                planned.push(PlannedResource {
-                    rel_path: rel,
-                    bytes: file.blob.clone(),
-                    owner: master_id,
-                    kind: ResourceKind::EmbeddedFile,
-                });
+                // 上游对同名内嵌文件按路径重复写盘（后者覆盖前者），不追加序号；
+                // 清单按最终落盘文件去重，保留后写 blob。
+                if let Some(existing) = planned
+                    .iter_mut()
+                    .find(|p| p.rel_path == rel && p.kind == ResourceKind::EmbeddedFile)
+                {
+                    existing.bytes = file.blob.clone();
+                } else {
+                    planned.push(PlannedResource {
+                        rel_path: rel,
+                        bytes: file.blob.clone(),
+                        owner: master_id,
+                        kind: ResourceKind::EmbeddedFile,
+                    });
+                }
             }
             _ => {}
         }
@@ -689,7 +708,9 @@ fn render_node_body(
     filename_map: &BTreeMap<NodeId, String>,
     single_file: bool,
 ) -> String {
-    let (master_id, entry) = resolve_node(doc, id);
+    let Some((master_id, entry)) = resolve_node(doc, id) else {
+        return String::new();
+    };
     if !is_text_node(entry) {
         // 代码型节点：整段 `<pre>`（语法高亮颜色见 spec §6.4 已知差异）。
         return format!(
@@ -773,7 +794,9 @@ pub fn render_node_page(
     options: &HtmlExportOptions,
 ) -> String {
     let filename_map = build_filename_map(document, &selected_ids(document, options));
-    let (master_id, entry) = resolve_node(document, node_id);
+    let Some((master_id, entry)) = resolve_node(document, node_id) else {
+        return String::new();
+    };
     let filename = node_html_filename(&document.tree, node_id);
     let depth = node_depth(&document.tree, node_id);
     let body = render_node_body(document, node_id, &filename_map, options.single_file);
@@ -810,30 +833,37 @@ pub fn render_index_page(
     page_map: &[(NodeId, String)],
 ) -> String {
     let map: BTreeMap<NodeId, String> = page_map.iter().cloned().collect();
-    let order = selected_ids(document, options);
+    let selected: BTreeSet<NodeId> = selected_ids(document, options).into_iter().collect();
+    // 根层只放选中的根节点；子节点递归交给 `render_tree_node`（对齐上游
+    // `ct_export2html.cc` 从 roots 起递归，不在顶层二次展开）。
+    let roots: Vec<NodeId> = selected_root_ids(document, options)
+        .into_iter()
+        .filter(|id| selected.contains(id))
+        .collect();
     let mut tree = String::from("<div class='tree'>\n");
     tree.push_str("<p>\n<strong>Index</strong></br>\n");
     tree.push_str("<button onclick='expandAllSubtrees()'>Expand All</button> <button onclick='collapseAllSubtrees()'>Collapse All</button>\n");
     tree.push_str("</p>\n<ul class='outermost'>\n");
-    for root_id in &order {
-        render_tree_node(document, *root_id, &map, options, &mut tree);
+    for root_id in roots {
+        render_tree_node(document, root_id, &map, &selected, options, &mut tree);
     }
     tree.push_str("</ul>\n</div>\n");
 
     if options.index_in_page {
         format!(
-            "<div class='two-panels'>\n<div class='tree-panel'>\n{tree}</div>\n<div class='page-panel'><iframe src='' id='page_frame'></iframe></div>\n</div>"
+            "<div class='two-panels'>\n<div class='tree-panel'>\n{tree}</div>\n<div class='page-panel'><iframe src='' id='page_frame'></iframe></div></div>"
         )
     } else {
         format!("<div class='page'>{tree}</div>")
     }
 }
 
-/// 递归生成树导航条目（spec §2.5）。
+/// 递归生成树导航条目（spec §2.5）；子节点只取选中集合内的节点（对齐上游选中层级）。
 fn render_tree_node(
     doc: &Document,
     id: NodeId,
     map: &BTreeMap<NodeId, String>,
+    selected: &BTreeSet<NodeId>,
     options: &HtmlExportOptions,
     out: &mut String,
 ) {
@@ -843,7 +873,11 @@ fn render_tree_node(
     let js_href = href.replace('\'', "\\'");
     let name = xml_escape(&entry.data.name);
     let children: Vec<NodeId> = match doc.tree.children_of(id) {
-        Ok(children) => children.to_vec(),
+        Ok(children) => children
+            .iter()
+            .copied()
+            .filter(|c| selected.contains(c))
+            .collect(),
         Err(_) => Vec::new(),
     };
     let has_children = !children.is_empty();
@@ -859,17 +893,18 @@ fn render_tree_node(
             ));
         }
     } else if options.index_in_page {
+        // 上游 `<li>…</li>` 与 `<ul class='subtree'>` 同行拼接，不在中间插换行。
         out.push_str(&format!(
-            "<li><button onclick='toggleSubTree(this)'>-</button> <a href='#' onclick=\"changeFrame('{js_href}')\">{name}</a></li>\n<ul class='subtree'>\n"
+            "<li><button onclick='toggleSubTree(this)'>-</button> <a href='#' onclick=\"changeFrame('{js_href}')\">{name}</a></li><ul class='subtree'>\n"
         ));
         for child in children {
-            render_tree_node(doc, child, map, options, out);
+            render_tree_node(doc, child, map, selected, options, out);
         }
         out.push_str("</ul>\n");
     } else {
-        out.push_str(&format!("<li><button onclick='toggleSubTree(this)'>-</button> <a href='{href}'>{name}</a></li>\n<ul class='subtree'>\n"));
+        out.push_str(&format!("<li><button onclick='toggleSubTree(this)'>-</button> <a href='{href}'>{name}</a></li><ul class='subtree'>\n"));
         for child in children {
-            render_tree_node(doc, child, map, options, out);
+            render_tree_node(doc, child, map, selected, options, out);
         }
         out.push_str("</ul>\n");
     }
@@ -878,6 +913,21 @@ fn render_tree_node(
 // ---------------------------------------------------------------------------
 // 节点选择与文件名表
 // ---------------------------------------------------------------------------
+
+/// 根层节点：`options.roots` 或文档根的直接子节点（不在此递归展开整棵 preorder）。
+fn selected_root_ids(doc: &Document, options: &HtmlExportOptions) -> Vec<NodeId> {
+    match &options.roots {
+        Some(roots) => roots
+            .iter()
+            .copied()
+            .filter(|r| doc.tree.contains(*r))
+            .collect(),
+        None => match doc.tree.children_of(NodeId::ROOT) {
+            Ok(children) => children.to_vec(),
+            Err(_) => Vec::new(),
+        },
+    }
+}
 
 /// 按选项确定要导出的节点 id 序列（preorder 或 roots + 子树）。
 fn selected_ids(doc: &Document, options: &HtmlExportOptions) -> Vec<NodeId> {
@@ -998,12 +1048,10 @@ pub fn export_html_dir(
             size: index.len() as u64,
             sha256: sha256_hex(index.as_bytes()),
         });
+        // spec §3.2：node_pages 记录锚点名（= html 文件名），不带 `index.html#` 前缀。
         for id in &ids {
-            let rel = format!(
-                "index.html#{}",
-                filename_map.get(id).cloned().unwrap_or_default()
-            );
-            node_pages.push((*id, rel));
+            let filename = filename_map.get(id).cloned().unwrap_or_default();
+            node_pages.push((*id, filename));
         }
     } else {
         // 目录模式：index.html + 每节点一页。
@@ -1151,13 +1199,23 @@ fn prepare_output_root(
     Ok(root)
 }
 
-/// 写出一个资源文件并做路径穿越校验（spec §6.2）。
+/// 允许的资源一级目录：根层 HTML、`res/`、`images/`、`EmbeddedFiles/`。
+fn allowed_resource_prefix(rel_path: &str) -> bool {
+    let mut parts = rel_path.split('/');
+    match parts.next() {
+        None | Some("") => false,
+        Some("res") | Some("images") | Some("EmbeddedFiles") => true,
+        Some(first) => !rel_path.contains('/') && !first.starts_with('.'),
+    }
+}
+
+/// 写出一个资源文件并做路径穿越与前缀校验（spec §6.2）。
 fn write_resource(root: &Path, rel_path: &str, bytes: &[u8]) -> Result<(), HtmlExportError> {
     let rel = Path::new(rel_path);
-    if rel
+    let has_parent_dir = rel
         .components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
+        .any(|c| matches!(c, std::path::Component::ParentDir));
+    if has_parent_dir || !allowed_resource_prefix(rel_path) {
         return Err(HtmlExportError::InvalidOutputPath(format!(
             "resource path escapes root: {rel_path}"
         )));
@@ -1177,7 +1235,9 @@ fn write_resource(root: &Path, rel_path: &str, bytes: &[u8]) -> Result<(), HtmlE
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ct_core::{NodeContent, NodeData};
+    use ct_core::{
+        AnchoredObject, Block, EmbeddedFile, Justification, NodeContent, NodeData, TextSpan,
+    };
     use ct_storage::crypt::load_encrypted;
     use ct_storage::ctb::load_ctb;
     use ct_storage::ctd::load_ctd;
@@ -1520,5 +1580,130 @@ mod tests {
             .expect("node");
         let page = render_node_page(&doc, id, &HtmlExportOptions::default());
         assert!(page.contains("&lt;b&gt;x&lt;/b&gt;"));
+    }
+
+    /// 从 index 树 HTML 中提取节点文件名（`onclick` 与 `<a href>` 两种口径；
+    /// 排除 iframe 占位 `href='#'`）。
+    fn tree_hrefs(html: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for marker in ["changeFrame('", "<a href='"] {
+            let mut start = 0usize;
+            while let Some(pos) = html[start..].find(marker) {
+                let at = start + pos + marker.len();
+                let Some(rel) = html[at..].find('\'') else {
+                    break;
+                };
+                let href = html[at..at + rel].to_owned();
+                if href != "#" {
+                    out.push(href);
+                }
+                start = at + rel;
+            }
+        }
+        out
+    }
+
+    /// 统计 `<li>`/`<li class=...>` 条目数（不误匹配 `<link>`）。
+    fn tree_li_count(html: &str) -> usize {
+        html.matches("<li ").count() + html.matches("<li>").count()
+    }
+
+    #[test]
+    fn index_tree_lists_each_node_once_with_unique_hrefs() {
+        let doc = load_fixture("test_документ.ctb");
+        let dir = tempdir().unwrap();
+        let report = export_html_dir(&doc, dir.path(), &opts("tree.ctb", false)).unwrap();
+
+        let index = std::fs::read_to_string(dir.path().join("tree.ctb_HTML/index.html")).unwrap();
+        let li_count = tree_li_count(&index);
+        let hrefs = tree_hrefs(&index);
+        let unique: BTreeSet<&String> = hrefs.iter().collect();
+
+        // 每个导出节点在导航树中只出现一次；href 不得重复。
+        assert_eq!(li_count, report.node_pages.len());
+        assert_eq!(hrefs.len(), report.node_pages.len());
+        assert_eq!(unique.len(), report.node_pages.len());
+        // 树内 href 与报告节点页文件名一一对应。
+        let report_hrefs: BTreeSet<&String> = report.node_pages.iter().map(|(_, h)| h).collect();
+        assert_eq!(unique, report_hrefs);
+    }
+
+    #[test]
+    fn multi_tree_lists_each_node_once_with_unique_hrefs() {
+        let doc = load_fixture("MULTI_NODE_TEST_FIXTURE.ctd");
+        let dir = tempdir().unwrap();
+        let report = export_html_dir(&doc, dir.path(), &opts("multi.ctd", false)).unwrap();
+        let index = std::fs::read_to_string(dir.path().join("multi.ctd_HTML/index.html")).unwrap();
+        let li_count = tree_li_count(&index);
+        let hrefs = tree_hrefs(&index);
+        let unique: BTreeSet<&String> = hrefs.iter().collect();
+        assert_eq!(li_count, report.node_pages.len());
+        assert_eq!(hrefs.len(), report.node_pages.len());
+        assert_eq!(unique.len(), report.node_pages.len());
+    }
+
+    #[test]
+    fn single_file_node_pages_record_filename_only() {
+        let doc = synthetic_doc();
+        let dir = tempdir().unwrap();
+        let report = export_html_dir(&doc, dir.path(), &opts("single.ctd", true)).unwrap();
+        assert!(!report.node_pages.is_empty());
+        for (_, filename) in &report.node_pages {
+            assert!(filename.ends_with(".html"), "filename: {filename}");
+            assert!(!filename.contains('#'), "filename: {filename}");
+            assert!(!filename.contains("index.html"), "filename: {filename}");
+        }
+    }
+
+    #[test]
+    fn utf16_units_count_bmp_and_supplementary() {
+        assert_eq!(utf16_units('a'), 1);
+        assert_eq!(utf16_units('中'), 1);
+        assert_eq!(utf16_units('😀'), 2);
+        assert_eq!(utf16_len("a😀"), 3);
+        // 尾部保留：BMP 场景按字符数截断；补充平面字符整体保留，不拆代理对。
+        assert_eq!(truncate_tail("abcdef", 4), "cdef");
+        // 上限 2 时表情（2 码元）整块放不下，只保留尾部 BMP 字符 `y`。
+        let truncated = truncate_tail("x😀y", 2);
+        assert_eq!(truncated, "y");
+        // 上限 3 时表情整块保留：`😀`(2) + `y`(1)。
+        assert_eq!(truncate_tail("x😀y", 3), "😀y");
+        assert_eq!(utf16_len("😀y"), 3);
+    }
+
+    #[test]
+    fn embedded_same_name_overwrites_to_single_disk_file() {
+        let mut doc = Document::new();
+        let anchors = vec![
+            AnchoredObject::ImageEmbFile(EmbeddedFile {
+                char_offset: 0,
+                justification: Justification::Left,
+                file_name: "dup.txt".to_owned(),
+                blob: b"first".to_vec(),
+                time: 0,
+            }),
+            AnchoredObject::ImageEmbFile(EmbeddedFile {
+                char_offset: 0,
+                justification: Justification::Left,
+                file_name: "dup.txt".to_owned(),
+                blob: b"second".to_vec(),
+                time: 0,
+            }),
+        ];
+        let blocks = vec![Block::new(None, vec![TextSpan::plain("x")])];
+        let content = NodeContent::from_parts(blocks, anchors);
+        let mut data = NodeData::new("emb");
+        data.syntax = RICH_TEXT_SYNTAX.to_owned();
+        doc.create_node(NodeId::ROOT, data, content).expect("node");
+
+        let dir = tempdir().unwrap();
+        let report = export_html_dir(&doc, dir.path(), &opts("emb.ctb", false)).unwrap();
+
+        // 上游同名内嵌文件重复写盘、后者覆盖；清单按最终落盘文件去重。
+        assert_eq!(report.embedded_files.len(), 1);
+        let rel = &report.embedded_files[0].1;
+        assert!(rel.starts_with("EmbeddedFiles/"));
+        let bytes = std::fs::read(dir.path().join("emb.ctb_HTML").join(rel)).unwrap();
+        assert_eq!(bytes, b"second");
     }
 }
