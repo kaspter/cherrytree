@@ -8,6 +8,7 @@ pub mod codebox_edit;
 pub mod find;
 pub mod object_edit;
 pub mod render;
+pub mod section;
 pub mod table_edit;
 pub mod table_service;
 pub mod txn;
@@ -31,6 +32,7 @@ pub use object_edit::{
 };
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
+pub use section::{EditKind, SectionBinding, SectionError, SectionViewCache, ViewHandle};
 pub use table_edit::{CellPos, NavDir, TableEditError, TableGrid};
 pub use table_service::{TableChange, TableEditService, TableHost, TableHostView};
 pub use txn::{Savepoint, TxnController};
