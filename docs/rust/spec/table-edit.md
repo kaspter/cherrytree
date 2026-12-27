@@ -346,3 +346,41 @@ cargo run -p ct-editor -- table-edit-walkthrough --fixtures crates/ct-testkit/fi
 | OBS-03 | 矩形列选（`CtColumnEdit`）是否在 M5 开放 | 状态机属 TextView 层；与 T5.3 选区原语重叠 | A0 决定：复用 T5.3 实现 / 登记降级后续波次 |
 | OBS-04 | heavy 格内富文本样式持久化口径 | 上游当前路径写纯文本；样式是否在新版保留待复核 | B 阶段复核 `ct_text_cell`/导出链后回填 |
 | OBS-05 | 表格插入对话框（初始行列/轻重/默认宽） | 归 T5.8 与首选项接入；默认值取配置 `table_rows/table_columns/table_col_width/table_cells_go_light` | 不在本任务实现 |
+
+## 16. B 阶段实现回填（2026-12-27，基线 `674b0367` 含 T5.1 bridge）
+
+> 本节为 B 实现落地后的落点与对齐记录；A 阶段冻结口径（§2–§11、E1–E20）未改。
+
+### 16.1 模块落点
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 纯函数模型 | `crates/ct-editor/src/table_edit.rs` | `TableGrid` 解析/序列化、导航、行列与列宽变更；无 GPUI 依赖、无 `unsafe` |
+| 服务层 | `crates/ct-editor/src/table_service.rs` | 只读门禁、脏标记、`TableChange` 上报、`TableHost` bridge 边界 trait |
+| 导出 | `crates/ct-editor/src/lib.rs` | 仅追加 `pub mod table_edit/table_service` 与公开 re-export |
+| 测试 | `crates/ct-editor/tests/table_edit.rs` | E1–E20 + host 提交往返 + 轻重阈值规则 |
+
+### 16.2 T5.1 bridge 对齐（`[T5.1-ALIGN]`）
+
+- **A1（锚点只读访问与片段替换）**：以 `TableHost` trait 边界隔离——`current_table() -> Option<TableHostView>`、`commit_table_snippet(&mut self, &str)`；service 不直接改 core 节点结构。T5.1 落地的 `core_to_rich/rich_to_core` 只做内容投影，片段替换适配器由后续视图接线实现（OBS，见 §16.5）。
+- **A2（`char_offset`/`justification`）**：v1 序列化写占位值 `char_offset="0" justification="left"`；结构增删不改偏移语义，最终偏移/对齐由 bridge 写回时维护。`col_min/col_max` 按上游口径均写默认宽（§3.1）。
+- **A3（只读位来源）**：只读位由调用方经 `TableEditService::from_snippet(_, readonly, _)` 传入；service 不自行查询节点状态。
+- **A4（格内文本缓冲）**：单元格以 `String`/`&str` 暴露；service 不持有光标/选区/IME 缓冲，后者归 T5.3，剪贴板格式归 T5.9。
+
+### 16.3 T5.2 事务对齐（`[T5.2-ALIGN]`）
+
+- 每个显式用户动作（格内编辑、行/列增删移动、列宽变更）经 service 上报一个 `TableChange` 变体；service 自身不存 undo 历史、不做快照合并。
+- 一次 `commit(host)` 对应一次 bridge 片段替换；T5.2 事务层将其包为单个 `Atomic` 合并组，保存需要标记由上层传播。
+- 旧值 == 新值时 `set_cell` 返回 `Ok(false)`，service 不置脏、不上报变更（E16）。
+
+### 16.4 与 A 阶段 API 草案的命名/签名偏差
+
+- 错误类型：草案 `TableGridParseError` 并入 `TableEditError { OutOfRange, ReadOnly, InvalidGrid(String) }`；手写 `Display + std::error::Error`（ct-editor 未声明 `thiserror`，且本任务禁止改 `Cargo.toml`）。
+- `NavDir`：草案 `{ Next, Prev, UpSameCol, DownSameCol, Left, Right }` 补充 heavy-only `Up`/`Down` 两个方向变体，与 §5.1 方向键口径一一对应。
+- `set_cell`：返回 `Result<bool, TableEditError>`（bool = 实际是否变更），而非草案 `Result<()>`；变更标记口径见 §16.3。
+- `TableGrid::parse` 失败返回 `Err(InvalidGrid)`；v1 不构造空网格兜底（容错表现在短行补格、未知属性忽略、损坏片段返回错误态不 panic，E19）。
+
+### 16.5 未随 B 落地的接线项
+
+- GPUI 视图接线（焦点格、Entry/TextView 装配、键盘分派、列宽拖拽手柄、Xvfb 走查）不在本 B 交付；`TableHost` 适配器与 T5.3 文本层/T5.9 剪贴板的对接在后续视图波次完成。
+- 现有只读渲染 `render/table_grid.rs` 的解析口径未改动（其不做表头倒置）；编辑层自行实现 §10.2 的成对倒置，未复用也未修改该文件。
