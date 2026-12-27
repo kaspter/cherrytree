@@ -60,8 +60,22 @@ fn embedded_themes_parse_and_resolve() {
         assert!(!scheme.name.is_empty());
     }
     // Named colors are parsed rather than silently dropped to defaults.
-    assert_eq!(Color::parse("white"), Some(Color { r: 255, g: 255, b: 255 }));
-    assert_eq!(Color::parse("sky_blue"), Some(Color { r: 135, g: 206, b: 235 }));
+    assert_eq!(
+        Color::parse("white"),
+        Some(Color {
+            r: 255,
+            g: 255,
+            b: 255
+        })
+    );
+    assert_eq!(
+        Color::parse("sky_blue"),
+        Some(Color {
+            r: 135,
+            g: 206,
+            b: 235
+        })
+    );
     let colors = registry.shell_colors("cobalt-darkened");
     // Shell colors always resolve to a valid pair, even for unknown ids.
     assert_ne!(colors, registry.shell_colors("no-such-scheme"));

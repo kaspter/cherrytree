@@ -40,16 +40,31 @@ pub struct UiMessage {
 }
 
 impl UiMessage {
-    fn error(text: String) -> Self {
+    /// Build a message with an explicit severity.
+    pub fn new(kind: MessageKind, text: String) -> Self {
+        Self { kind, text }
+    }
+
+    /// Error-level message (invalid link / missing target).
+    pub fn error(text: String) -> Self {
         Self {
             kind: MessageKind::Error,
             text,
         }
     }
 
-    fn warning(text: String) -> Self {
+    /// Warning-level message (recoverable fallback, missing anchor).
+    pub fn warning(text: String) -> Self {
         Self {
             kind: MessageKind::Warning,
+            text,
+        }
+    }
+
+    /// Info-level message (external opener dispatched, informational).
+    pub fn info(text: String) -> Self {
+        Self {
+            kind: MessageKind::Info,
             text,
         }
     }
