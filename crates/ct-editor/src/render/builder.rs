@@ -16,7 +16,7 @@ use gpui_rich::model::style::{BlockStyle, InlineStyle, RgbaColor};
 
 use super::model::RenderObject;
 use super::model::build_render_node;
-use super::style_map::{base_from_base, block_style, map_span};
+use super::style_map::{base_from_base, block_style, map_span, object_link_style};
 use super::table_grid::{Grid, parse_table};
 
 /// Truncation length for placeholder labels (spec §8.3).
@@ -125,7 +125,7 @@ fn partition_objects(
 
 fn push_inline_object(content: &mut InlineContent, object: &RenderObject) {
     match object {
-        RenderObject::ImagePng { png, .. } => match png_asset(png) {
+        RenderObject::ImagePng { png, link, .. } => match png_asset(png) {
             Some((asset_id, width, height)) => {
                 content.push_object(
                     InlineObject::Image {
@@ -135,7 +135,7 @@ fn push_inline_object(content: &mut InlineContent, object: &RenderObject) {
                         height_pt: height,
                         valign: InlineVAlign::Middle,
                     },
-                    InlineStyle::default(),
+                    object_link_style(link),
                 );
             }
             None => {

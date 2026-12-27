@@ -172,6 +172,25 @@ pub fn map_span(base: &InlineStyle, span: &SpanStyle) -> InlineStyle {
     out
 }
 
+/// Inline style carrying an object's optional raw link target.
+///
+/// Images can wrap themselves in a link; the raw target is preserved and the
+/// matching four-type color is applied when the target is recognized.
+#[must_use]
+pub fn object_link_style(raw: &str) -> InlineStyle {
+    let mut out = InlineStyle::default();
+    if raw.trim().is_empty() {
+        return out;
+    }
+    let target = CoreLinkTarget::parse(raw);
+    out.color = link_color(&target);
+    out.link = Some(RichLinkTarget {
+        href: target.to_raw(),
+        title: None,
+    });
+    out
+}
+
 /// Upstream four-type link colors, 48-bit constants truncated to 24-bit.
 ///
 /// `Webs #00008989ffff`, `Node #071c838e071c`, `File #8b8b69691414`,
@@ -295,6 +314,19 @@ mod tests {
         assert_eq!(mapped.color, Some(RgbaColor::rgb(0x00, 0x89, 0xff)));
         let rich_link = mapped.link.expect("link mapped");
         assert_eq!(rich_link.href, "webs https://example.com");
+    }
+
+    #[test]
+    fn object_link_style_maps_and_ignores_empty() {
+        let empty = object_link_style("  ");
+        assert!(empty.link.is_none());
+        assert!(empty.color.is_none());
+        let linked = object_link_style("webs http://www.ansa.it");
+        assert_eq!(linked.color, Some(RgbaColor::rgb(0x00, 0x89, 0xff)));
+        assert_eq!(
+            linked.link.expect("image link mapped").href,
+            "webs http://www.ansa.it"
+        );
     }
 
     #[test]
