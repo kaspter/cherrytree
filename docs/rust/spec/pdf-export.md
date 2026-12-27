@@ -11,7 +11,7 @@
 - 输入：已加载的 `ct_core::Document`（树、节点元数据、`NodeContent{blocks, anchors}`、书签），外加文档源文件 basename（用于 PDF 文件名）与导出选项。
 - 输出：**单个 PDF 文件**，落盘在 `<out_dir>/<sanitized basename>.pdf`（对齐上游 `--export_to_pdf_dir` headless 自动路径，`ct_actions_export.cc:246`）。
 - 覆盖：整树导出、指定子树（`roots` + `include_subnodes`）、节点名标题、节点间分页/分隔、富文本 span 映射、四类锚定对象（代码框/表格/图片/内嵌文件/锚点）、链接注释（Web/File/Fold/Node 内部锚点）、图片 XObject、LaTeX 占位。
-- 不做：`.txt`/`.html` 导出（T3.2/T3.3）；CLI 选项解析与退出码（T3.6）；文档加载/解密/口令（`ct-storage` + T3.6 组装层）；交互式打印对话框与系统打印管线；LaTeX 子进程栅格化；PDF 大纲/书签面板；不引入 `unsafe`；不引入 baseline 之外三方依赖（§6.6）。
+- 不做：`.txt`/`.html` 导出（T3.2/T3.3）；CLI 选项解析与退出码（T3.6）；文档加载/解密/口令（`ct-storage` + T3.6 组装层）；交互式打印对话框与系统打印管线；LaTeX 子进程栅格化；PDF 大纲/书签面板；不引入 `unsafe`；不引入 baseline 之外三方依赖（§5.6）。
 
 ### 0.2 证据等级
 
@@ -20,7 +20,7 @@
 | [S] | 上游源码：`src/ct/ct_export2pdf.cc/.h`（`CtExport2Pango`/`CtExport2Pdf`/`CtPrint` 槽模型、分页、图片/代码框/表格、链接转 URI、页码）、`src/ct/ct_actions_export.cc`（headless 落盘与覆盖语义）、`src/ct/ct_types.h`（`CtExportOptions`）、`src/ct/ct_config.h`/`ct_const.h`（默认字体族）、`src/ct/ct_image.cc`（LaTeX 回退）、`tests/tests_exports.cpp`（PDF 非空/`%%EOF`/链接 URI 真值） |
 | [H] | 既有规格：core-model / richtext-markup / html-export（span 映射、颜色反色、链接重写规则复用口径）/ txt-export / known-diffs / oracle.md / acceptance.md；spike `pdf-typography.md` 环境实测与路线对比 |
 | [T] | oracle 1.7.4 实测：9 个可加载 fixtures 的 PDF 产物（spike §1.2 矩阵），`pdfinfo`/`pdffonts`/`pdftotext`/pypdf 结构核对 |
-| [O] | 上游行为在当前 fixture/oracle 下未完全确认，列入 §6.4 未决项；不据此放宽 §5 比对口径 |
+| [O] | 上游行为在当前 fixture/oracle 下未完全确认，列入 §5.4 未决项；不据此放宽 §5 比对口径 |
 | [R] | 由规格推理或实现约定，尚无独立运行期证据 |
 
 ### 0.3 复现命令（仓库根目录；输出只写 `/tmp`，fixtures 只读）
@@ -46,7 +46,7 @@ pdftotext -layout /tmp/ct-t34-oracle/<fixture>.pdf -
 
 ### 0.4 既有实现现状
 
-- `crates/ct-export/src/` 现有 `html.rs`、`txt*.rs`；本任务**不得修改**这些文件（§6.6）。
+- `crates/ct-export/src/` 现有 `html.rs`、`txt*.rs`；本任务**不得修改**这些文件（§5.6）。
 - `crates/ct-export/Cargo.toml` 预置依赖：`base64 / ct-core / ct-format / ct-storage / quick-xml / sha2 / thiserror` + dev `tempfile`；无 PDF/字体/排版 crate。PDF 后端所需依赖按 spike §5 提报，AH 批准前 B 不得写入 `Cargo.toml`/`Cargo.lock`。
 - `ct-format` 提供 `LinkTarget::{Webs, Node, File, Fold, Unknown}`；`ct-core` 提供 `Document/NodeTree/NodeEntry/NodeContent/Block/TextSpan/SpanStyle/AnchoredObject` 与 `preorder/children_of/get/parent_of` 遍历。
 
@@ -116,7 +116,7 @@ pub struct PdfExportReport {
 ///
 /// - `out_dir` 不存在的父级按上游 `g_mkdir_with_parents` 语义逐级创建。
 /// - 不 panic；所有失败走 `PdfExportError`（§1.6）。
-/// - 可复现性：同一份 `Document` + 同选项 → 字节一致（§5.4）；不含墙钟时间戳、
+/// - 可复现性：同一份 `Document` + 同选项 → 字节一致（§4.4）；不含墙钟时间戳、
 ///   绝对路径、随机数。
 pub fn export_pdf(
     document: &ct_core::Document,
@@ -155,7 +155,7 @@ pub enum PdfExportError {
     /// 后端排版/绘制失败（cairo/pango 或纯 Rust 后端内部错误装箱）；不携带后端句柄。
     #[error("renderer: {0}")]
     Renderer(String),
-    /// 文档模型存在当前 PDF 后端不支持导出的元素（登记为未实现而非 panic；§6.4）。
+    /// 文档模型存在当前 PDF 后端不支持导出的元素（登记为未实现而非 panic；§5.4）。
     #[error("unsupported: {0}")]
     Unsupported(String),
 }
@@ -192,7 +192,7 @@ pub enum PdfExportError {
 - 字体默认族：富文本/纯文本 `Sans 11`，代码 `Monospace 11`（`ct_const.h:74–77`）；族名经系统 fontconfig 解析，应用层不硬编码字体文件绝对路径。字号/行距由排版后端按 Pango 口径测量：行高取 `LayoutLine` 高度；段落换行按单词/字符混合折行（上游 `WRAP_WORD_CHAR`，`ct_export2pdf.cc:829–833`）。
 - 页码：每页底部居中灰色 `n/N`（`0.5 0.5 0.5 rg`），`y = page_height + 17`（`ct_export2pdf.cc:711–719`）；N 为总页数。
 - 缩进：span `indent` 以 `INDENT_MARGIN × n` 累加到行首 x（上游 `ct_export2pdf.cc:64, 278–280`）。
-- RTL/双向：上游按行探测基础方向并处理行内方向切换（`ct_export2pdf.cc:300–331, 804–823`）；当前 fixtures 触发面有限，§6.4 列 [O]，M3 不要求双向排版逐位对齐。
+- RTL/双向：上游按行探测基础方向并处理行内方向切换（`ct_export2pdf.cc:300–331, 804–823`）；当前 fixtures 触发面有限，§5.4 列 [O]，M3 不要求双向排版逐位对齐。
 
 ### 3.2 节点名标题
 
@@ -238,8 +238,8 @@ pub enum PdfExportError {
 
 | 锚点类型 | PDF 输出 |
 | --- | --- |
-| `CodeBox` | 等宽字体排版的带框代码块；框线 + 背景按上游 `_draw_codebox_box/_draw_codebox_code`（`ct_export2pdf.cc:1018–1100+`）；代码块过高时跨页切分（§6.4 [O]）；语法高亮 token 颜色随既有 span，无色 span 输出无色文本（与 HTML 导出 §6.4 同一已知位图差异） |
-| `TableHeavy` / `TableLight` | 网格表格：首行表头，其余单元格按原序；边框线 + 单元格文本（上游 `_draw_table_grid/_draw_table_text`）；超宽/超高表格跨页切分（§6.4 [O]） |
+| `CodeBox` | 等宽字体排版的带框代码块；框线 + 背景按上游 `_draw_codebox_box/_draw_codebox_code`（`ct_export2pdf.cc:1018–1100+`）；代码块过高时跨页切分（§5.4 [O]）；语法高亮 token 颜色随既有 span，无色 span 输出无色文本（与 HTML 导出 §5.4 同一已知位图差异） |
+| `TableHeavy` / `TableLight` | 网格表格：首行表头，其余单元格按原序；边框线 + 单元格文本（上游 `_draw_table_grid/_draw_table_text`）；超宽/超高表格跨页切分（§5.4 [O]） |
 | `ImagePng` | 图片 XObject：`png` 原始字节解码后按可用宽/高等比缩放，超出页面宽度/高度时缩放到页内（上游 `_process_pango_image`，`ct_export2pdf.cc:910–1016`）；RGBA 透明通道合成到白底；报告 `images` 登记 |
 | `ImageAnchor` | 命名目标锚点（`n.<node_id>.<anchor_name>`），不输出可见字形；占位空格口径同上游 `<sup> </sup>` |
 | `ImageLatex` | 占位位图（复用 `crates/ct-export/assets/tex_placeholder.png`，与 T3.3 同一资产）；LaTeX 源码不执行、不写临时文件、不调 `latex`/`dvipng` 子进程 |
@@ -260,7 +260,7 @@ pub enum PdfExportError {
 ### 4.2 归一化规则
 
 - 不比对：坐标、行距、字号像素级、颜色微差、字体子集名、压缩级别、注释 `/BS` 边框细节。
-- 不进入比对：上游日志临时路径、时间戳、pid；Rust 产物不含墙钟时间戳与源文档绝对路径（§5.4）。
+- 不进入比对：上游日志临时路径、时间戳、pid；Rust 产物不含墙钟时间戳与源文档绝对路径（§4.4）。
 - 已知允许差异（§6）单独列清单，不在 diff 中静默忽略。
 
 ### 4.3 oracle 矩阵（实测基线，2026-12-27，`/tmp/ct-t34-oracle/`）

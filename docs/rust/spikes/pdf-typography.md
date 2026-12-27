@@ -47,7 +47,7 @@ oracle 二进制（绝对路径，`scripts/oracle/cherrytree.sh` 经 `xvfb-run` 
 | `test_pdf_unicode_link.ctd` | 1 | 9 251 | 4 | 0 | WQY Zen Hei、CairoFont |
 | `7zr.ctz`（口令 `7zr`） | 1 | 5 835 | 0 | 0 | 2 族 |
 
-- 元数据：`Producer: cairo 1.16.0`，PDF 1.5，A4 `595.276 × 841.89 pt`；无 PDF 大纲/书签（`pypdf.PdfReader.outline` 长度 0）；`/CreationDate` 带墙钟时间（上游产物本身不可复现，Rust 侧可复现口径见 spec §6.4）。
+- 元数据：`Producer: cairo 1.16.0`，PDF 1.5，A4 `595.276 × 841.89 pt`；无 PDF 大纲/书签（`pypdf.PdfReader.outline` 长度 0）；`/CreationDate` 带墙钟时间（上游产物本身不可复现，Rust 侧可复现口径见 spec §5.4）。
 - 字体：`pdffonts` 显示全部 `emb=yes sub=yes uni=yes`；拉丁槽用 WinAnsi 编码，CJK/西里尔槽用 `CID TrueType / Identity-H`（WenQuanYi Zen Hei）；代码槽 `DejaVu Sans Mono`。
 - 图片：`/Resources/XObject` 下 `/Subtype /Image`，`DeviceRGB`/`DeviceGray`，8 bpc，`FlateDecode`；上游 LaTeX 回退位图为 48×48 占位（`ct_export2pdf.cc:751–753` 走 `get_image_for_print()`；本机 `dvipng` 缺失，回退路径与 HTML 导出一致）。
 - 内容流抽样（`test_pdf_unicode_link.ctd.pdf`）：文本以 `BT /F<n> 1 Tf <Tm> [(..)kern]TJ ET` 排版；链接用 `/Link << /MCID n >> BDC … EMC` 标记内容 + 蓝色（`0 0 1 rg`）下划线矩形；链接文本与 `/URI` 注释一一对应。
