@@ -14,6 +14,8 @@ use std::collections::BTreeSet;
 
 use ct_core::{Document, NodeId};
 
+use super::model::data_holder;
+
 /// Selection state for one tree sidebar.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SelectionModel {
@@ -118,11 +120,24 @@ impl SelectionModel {
             .collect()
     }
 
-    /// Selected roots: selected nodes whose parent is not also selected.
+    /// Selected ids in `order` folded by data holder (shared master).
     ///
-    /// Shared-master de-duplication is the caller's concern (the document
-    /// resolves the master); selection already de-duplicates by id.
+    /// Multiple selected rows resolving to the same data holder collapse to
+    /// the first one in tree/visible order (spec §7.1).
+    pub fn selected_nodes_dedup(&self, doc: &Document, order: &[NodeId]) -> Vec<NodeId> {
+        let mut seen = BTreeSet::new();
+        order
+            .iter()
+            .copied()
+            .filter(|id| self.selected.contains(id))
+            .filter(|id| seen.insert(data_holder(doc, *id)))
+            .collect()
+    }
+
+    /// Selected roots: selected nodes whose parent is not also selected,
+    /// folded by data holder.
     pub fn roots(&self, doc: &Document) -> Vec<NodeId> {
+        let mut seen = BTreeSet::new();
         self.selected
             .iter()
             .copied()
@@ -132,6 +147,7 @@ impl SelectionModel {
                     .map(|parent| !self.selected.contains(&parent))
                     .unwrap_or(true)
             })
+            .filter(|id| seen.insert(data_holder(doc, *id)))
             .collect()
     }
 
@@ -237,6 +253,38 @@ mod tests {
         sel.click(a, false, false, &[a, b]);
         sel.click(b, true, false, &[a, b]);
         assert_eq!(sel.roots(&doc), vec![a]);
+    }
+
+    #[test]
+    fn shared_master_selection_dedups_to_first_row() {
+        let mut doc = Document::new();
+        let master = doc
+            .create_node(
+                NodeId::ROOT,
+                NodeData::new("M"),
+                NodeContent::from_plain_text("m"),
+            )
+            .unwrap();
+        let shadow = doc
+            .create_node(
+                NodeId::ROOT,
+                NodeData::new("S"),
+                NodeContent::from_plain_text("s"),
+            )
+            .unwrap();
+        doc.node_mut(shadow).unwrap().shared_master_id = Some(master);
+        let mut sel = SelectionModel::new();
+        sel.click(master, false, false, &[master, shadow]);
+        sel.click(shadow, true, false, &[master, shadow]);
+        assert_eq!(
+            sel.selected_nodes_dedup(&doc, &[master, shadow]),
+            vec![master]
+        );
+        assert_eq!(
+            sel.selected_nodes_dedup(&doc, &[shadow, master]),
+            vec![shadow]
+        );
+        assert_eq!(sel.roots(&doc), vec![master]);
     }
 
     #[test]

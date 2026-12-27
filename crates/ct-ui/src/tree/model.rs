@@ -45,6 +45,16 @@ pub struct Row {
     pub excluded_from_search: bool,
 }
 
+/// Data holder for a node: shared nodes fold onto their resolved master so
+/// selection output can de-duplicate mirror rows.
+#[must_use]
+pub fn data_holder(doc: &Document, id: NodeId) -> NodeId {
+    match doc.node(id).and_then(|entry| entry.shared_master_id) {
+        Some(master) if doc.node(master).is_some() => master,
+        _ => id,
+    }
+}
+
 /// Resolve the effective entry for a node: shared nodes resolve through their
 /// master; a missing master falls back to the shadow entry (the headless
 /// equivalent of the upstream warning log).

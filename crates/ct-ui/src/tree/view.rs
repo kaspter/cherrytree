@@ -64,10 +64,11 @@ impl TreeView {
         self.selection.cursor_node()
     }
 
-    /// Selected node ids in id order; callers needing tree preorder pass the
-    /// visible row order to [`SelectionModel::selected_nodes`].
+    /// Selected node ids in visible-row preorder, folded by data holder.
     pub fn selected_nodes(&self) -> Vec<NodeId> {
-        self.selection.selected().iter().copied().collect()
+        let rows = visible_rows(&self.doc, &self.expanded, &self.config);
+        let order: Vec<NodeId> = rows.iter().map(|row| row.id).collect();
+        self.selection.selected_nodes_dedup(&self.doc, &order)
     }
 
     /// Selected roots (selected nodes whose parent is not selected).
