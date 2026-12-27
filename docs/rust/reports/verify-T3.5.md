@@ -1,6 +1,6 @@
 # T3.5 验证记录（本地门禁 + 规格对照 + 上游静态取证 + 整改复核）
 
-- 结论：**C 审查 4 项 MAJOR 与指定 MINOR 已整改，本地门禁全绿；待 C 独立复审与 A0 合并**（ct-import 46 passed，workspace 355 passed，`check.sh` 全绿）
+- 结论：**C 审查 4 项 MAJOR 与指定 MINOR 已整改，本地门禁全绿；待 C 独立复审与 A0 合并**（ct-import 49 passed，workspace 355 passed，`check.sh` 全绿）
 - 被验分支：`agent/T3.5`（C 审查基线 `f3d4fd2b8c07d3d3fb58ca3bd56aa109edcc1e9b`；整改 commit 见收尾 `git log`）
 - 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；cargo/rustc 1.101.0；复核日期 2026-12-27
 - 复核范围：`crates/ct-import/src/**`、`crates/ct-import/tests/**`；未改 `ct-core/**`、`ct-format/**`、`ct-storage/**`、`ct-testkit/**`、fixtures、`scripts/**`、`status.json`、`known-diffs.md`、`Cargo.toml`/`Cargo.lock`。
@@ -17,7 +17,7 @@
 
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-import --offline --locked` | 0 | **46 passed, 0 failed, 0 ignored**（45 集成 + 1 lib 单测） |
+| 1 | `cargo test -p ct-import --offline --locked` | 0 | **49 passed, 0 failed, 0 ignored**（48 集成 + 1 lib 单测） |
 | 2 | `cargo test --workspace --offline --locked` | 0 | **355 passed, 0 failed**（其余 crate 无回归） |
 | 3 | `cargo fmt --all --check` | 0 | 无 diff |
 | 4 | `cargo clippy --workspace --all-targets -- -D warnings` | 0 | ct-import 代码零错误；清单级 unused-dep 警告为既有基线 |
@@ -41,7 +41,7 @@ Running tests/tomboy.rs .......... 8 passed
 Running tests/treepad.rs ......... 1 passed
 Running tests/zim.rs ............. 3 passed
 lib 单测 .......................... 1 passed
-test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 ```
