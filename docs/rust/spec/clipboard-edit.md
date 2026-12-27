@@ -284,3 +284,87 @@ bash scripts/check.sh
 | OBS-03 | arboard 接入审批：baseline 已声明 `=3.7.0`，未入 lockfile；写入 `ct-editor/Cargo.toml` 与 lockfile 需 A0 批准 | 决策门：不批准则后端占位（KD-CB-03） |
 | OBS-04 | 粘贴 HTML 中的样式/脚本/图片外链阻断口径（对齐上游 `ct_parser_html` 安全规则）；v1 不下载外链图片 | 待 B 阶段对照 importers 规则复核 |
 | OBS-05 | 剪贴板图片落库后是否复用 T5.8 图片压缩/格式转换策略；v1 保持字节原样 | 与 T5.8 对齐 |
+
+## 13. B 阶段回填（2026-12-28，分支 `agent/T5.9-impl`，基线 `2053b4ed`）
+
+> 本节为 B 实现落地后的对齐记录；§2–§5、§7 冻结语义未改。实现落点：
+> `crates/ct-editor/src/clipboard.rs`（载荷/错误/纯函数往返/服务）、
+> `crates/ct-editor/src/clipboard_provider.rs`（后端 trait 与占位）、
+> `crates/ct-editor/tests/clipboard_edit.rs`（C-01..C-20 矩阵）。
+
+### 13.1 落地范围与边界
+
+- B 阶段只交付 **core 上的纯函数服务层**：`ClipboardService` 直接变异/读取
+  `&mut NodeContent`，不构造 gpui-rich 文档、不持有事务栈、不接线系统剪贴板。
+- 系统后端以 [`ClipboardProvider`] trait 隔离；v1 仅提供 [`NullProvider`] 占位
+  （`KD-CB-03`，`arboard` 未获 A0 批准、未入 lockfile，`OBS-03` 不变）。
+- HTML 解析经 `ClipHost::import_html` 宿主边界注入；生产适配器后续包装
+  `ct_import::parse_html`。本层不直接依赖 `ct-import`（`Cargo.toml/lock` 未改）。
+- 选区/插入点/光标归 T5.3；事务分组/脏标记归 T5.2；图片 Blob 落库/引用挂接归
+  T5.8；结构化表粘贴归 T5.7；代码框粘贴归 T5.6。
+
+### 13.2 实际公开 API（§7 草案对齐结果）
+
+```text
+pub struct ClipImage { mime: String, bytes: Vec<u8> }
+pub struct CodeboxPayload { text: String, syntax: String }
+pub enum ClipFormat { PlainText, RichMarkup, Html, ImageBytes { mime, bytes }, UriList(Vec<String>) }
+pub struct CopyPayload { plain, rich_markup, html, image, uris, codebox, table }
+pub enum PasteOutcome {
+    Inserted(NodeContent), InsertedPlain(String), ImageInserted(usize),
+    UriListInserted, RejectedReadOnly, UnsupportedTarget, DecodeFailedFallbackPlain(String),
+}
+pub enum ClipboardError { OutOfRange, ReadOnly, BackendUnavailable, DecodeFailed, UnsupportedTarget }
+pub trait ClipHost { fn import_html(&self, html: &str) -> NodeContent;
+                     fn local_uri_kind(&self, raw: &str) -> LocalUriKind; }
+pub trait ClipboardProvider { fn read(...) -> Result<Option<CopyPayload>, ClipboardError>;
+                              fn write(...) -> Result<(), ClipboardError>; }
+```
+
+与 §7 草案的差异（不改冻结语义）：
+
+1. 错误类型命名 `ClipboardError`（草案 `ClipboardError` 一致）；无 `thiserror`
+   派生（crate 未声明该依赖），手写 `Display` + `std::error::Error`，满足
+   `Send + Sync + 'static'`。
+2. `CopyPayload` 增加 `codebox: Option<CodeboxPayload>`、`table: Option<String>`
+   两个 T5.6/T5.7 交接字段；v1 粘贴路径不消费它们，落纯文本回退。
+3. HTML 导入/本地 URI 分类经 `ClipHost` 宿主边界（对应 §11 A1/A3 桥层接入点）；
+   `FallbackHost` 为纯文本降级 + 扩展名猜测的测试默认实现。
+4. `clipboard_pane.rs` 未在本阶段创建；选区/门禁/事务接线归 T5.3/pane。
+
+### 13.3 T5.1 / T5.2 / T5.3 / T5.8 对齐核对（§11 假设 A1–A4）
+
+| 假设 | B 阶段核对结果 |
+| --- | --- |
+| A1 桥层提供选区 → `NodeContent` 读取与 `NodeContent` → 选区插入回写入口 | **对齐假设保留**：服务层以 scalar `DocRange` 操作 `NodeContent`；桥层/pane 负责选区换算与 `ClipHost` 适配器接入。T5.1 bridge 已在基线落地，但剪贴板回写入口属 T5.3/pane 边界。 |
+| A2 粘贴/剪切事务包裹、`break_coalescing`、脏标记由 T5.2 执行 | **已落实对接点**：服务层只产出 [`PasteOutcome`] 与变更结果；一次粘贴/剪切一个 `Atomic` 步、动作前 `break_coalescing()`、空变更（`UnsupportedTarget`/`RejectedReadOnly`）不入栈，归 T5.2。整段 HTML 重建是否走非记录槽以 T5.2 定稿为准（`editor-transactions.md` §2.5/§5.1）。 |
+| A3 选区范围、插入点、光标/焦点复用 T5.3 | **保留**：本层不实现输入/选区；cut 擦除区间由 `DocRange` 表达，插入点簿记归 T5.3。 |
+| A4 图片 Blob 存储写入、`ImagePng` 引用挂接归 T5.8 | **保留**：本层构造 `ImagePng` 字节流与锚点描述；Blob 落库/压缩/格式转换归 T5.8（`OBS-05`）。URI 图片文件的本地读取同样交接 T5.8。 |
+
+### 13.4 语义落地核对
+
+- **目标优先级**（§2.2）：内部富文本 → 代码框 → 表 → Win32 HTML → text/html →
+  CF_HDROP → URI-list → 纯文本 → 图片末位。代码框/表载荷 v1 落纯文本回退；
+  CF_HDROP 原始字节解码属平台后端边界，v1 经 `UriList` 通道交接。
+- **往返**（§3.1）：内部 markup 走 `render_node_markup` / `parse_node_markup`；
+  往返 `plain_text()` 相等、样式字段保留。HTML 入栈经宿主 importer；纯文本走
+  `plain_text()` / `content_from_plain`（按 `\n` 落块）；图片字节原样不解码重编码。
+- **门禁**（§5.1）：只读节点粘贴/剪切拒绝（`RejectedReadOnly` / `ReadOnly`），
+  复制允许；解码失败降级纯文本（`DecodeFailedFallbackPlain`），不弹模态、不 panic。
+- **URI 分类**（§3.5）：`http://`/`https://`/`www.`/`ftp://` → `webs`；本地目录 →
+  `fold <base64>`；常规文件 → `file <base64>`；图片文件 → 路径保留、对象插入归
+  T5.8；未识别保留原文。`#` 注释行跳过；链接序列化复用 `LinkTarget::to_raw`。
+- **空变更**（§5.2）：空载荷 → `UnsupportedTarget`，不入栈；`CopyPayload::is_empty`
+  供调用方判定。
+
+### 13.5 OBS / KD 状态（B 阶段复核）
+
+| 编号 | B 阶段状态 |
+| --- | --- |
+| OBS-01 | 选区 HTML 片段渲染入口未补 `ct-export`；出栈 HTML 写 `None`，降级纯文本（KD-CB-02）。 |
+| OBS-02 | arboard 自定义私有目标跨进程互通能力未 spike；v1 私有富文本仅进程内（KD-CB-04）。 |
+| OBS-03 | 未批准接入 arboard；后端占位 `NullProvider`（KD-CB-03）；未自行换库或加依赖。 |
+| OBS-04 | HTML 粘贴样式/脚本/外链图片阻断口径待对照 importers 安全规则复核；v1 不下载外链图片。 |
+| OBS-05 | 粘贴图片保持字节原样；压缩/格式策略与 T5.8 对齐。 |
+| KD-CB-01 | v1 不交换 RTF（上游亦无 RTF 目标）；未实现 X11/Wayland 私有 RTF。 |
+| KD-CB-05 | HTML 表格按导入器降级文本行；结构化表粘贴归 T5.7。 |

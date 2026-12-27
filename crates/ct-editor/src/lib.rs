@@ -4,6 +4,8 @@
 
 pub mod bridge;
 pub mod char_format;
+pub mod clipboard;
+pub mod clipboard_provider;
 pub mod codebox_edit;
 pub mod find;
 pub mod list_edit;
@@ -19,6 +21,12 @@ pub use char_format::{
     CharFormatEditor, CharFormatError, CharFormatOp, CharFormatService, DocRange, FormatProp,
     FormatState,
 };
+pub use clipboard::{
+    ACCEPTED_IMAGE_MIMES, ClipFormat, ClipHost, ClipImage, ClipboardError, ClipboardService,
+    CopyPayload, FallbackHost, LocalUriKind, PasteOutcome, ResolvedUri, content_from_plain,
+    unwrap_win32_html,
+};
+pub use clipboard_provider::{ClipboardProvider, NullProvider};
 pub use codebox_edit::{
     CodeBoxDefaults, CodeBoxEditService, CodeBoxError, CodeBoxProps, CodeBoxTarget, PERCENT_MAX,
     PERCENT_MIN, PERCENT_WIDTH_STEP, PIXEL_HEIGHT_STEP, PIXEL_WIDTH_STEP, SizeDelta, SizeUnit,
