@@ -40,3 +40,10 @@
 
 - `bash scripts/gate.sh M4`（最终提交后 clean worktree）：**PASS**，4 个任务 state=done、无 blocker、报告文件存在、last_check.exit=0；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md` 存在；无跟踪 `out/`、无 >1MB 入库文件（fixtures 白名单除外）。
 - **结论：M4 Gate 自动判定通过。待 AH/北仑人工确认只读渲染走查后，由 A0 合并 `reimpl → RustCT`、打 annotated tag `m4` 并推送；在此之前不合并 `RustCT`、不打 tag。**
+
+## 6. AH/北仑人工确认与发布
+
+- AH/北仑确认：接受 `docs/rust/spec/known-diffs.md` §4.9 全部非阻断差异及 T4.4 外壳接线后的只读渲染走查结论，批准 M4 Gate 放行与发布存档。
+- `status.json`：`gates.M4 = passed / approved_by: AH`。
+- 发布动作：`reimpl` 合并入 `RustCT`（`--no-ff`），在合并提交创建 annotated tag `m4`；推送 `RustCT`、`m4`、`reimpl` 并 `git ls-remote` 复核一致。
+
