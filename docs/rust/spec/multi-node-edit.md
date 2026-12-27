@@ -267,3 +267,14 @@ cargo run -p ct-ui -- multi-node-walkthrough --fixtures crates/ct-testkit/fixtur
 | OBS-05 | 多文档/多窗口同时多选 | 上游支持两窗口切换；本地 shell 多文档模型归后续 | v1 单文档口径；多窗口复用待决策 |
 | OBS-06 | 页栏/标题面板样式与本地主题 token | 上游 GTK CSS 类；gpui-rich 主题映射待 T4.1 主题层 | B 阶段按既有 token 表落地，缺口登记 KD |
 | OBS-07 | 批量树动作处理器实现 | 移动/复制/共享/删除/排序/书签/继承/日期/导出各有归属任务 | 本任务只冻结目标口径；动作接线随对应任务，不在本任务夹带 |
+
+### 14.1 B 阶段回填（2026-12-28）
+
+- **OBS-01**：v1 未落地临时实例缓存上限；`SectionRecord.view_handle` 为不透明 `usize` 句柄，实例复用顺序（活动→游标→页首）已在 `choose_resident` 冻结；上限与回收策略待视图波次按 gpui-rich 视图成本定稿。
+- **OBS-02**：高度估算沿用 24px/行、下限 80px（`paging::estimate_section_height`）；Xvfb 本地行高/字号度量复核未做，常数待 AV 复核回填。
+- **OBS-03**：光标/滚动位缓存 key 与容量未落地；随 T5.2 视图实例缓存策略对齐。
+- **OBS-04**：选择历史按钮 v1 未接线；接口预留。
+- **OBS-05**：v1 单文档口径；多文档/多窗口多选未实现。
+- **OBS-06**：页栏/标题面板样式与主题 token 映射未装配；模型层仅持有标题文本与分页标签。
+- **OBS-07**：批量动作处理器归各动作任务；本批仅落地目标裁决（`target_for`/`roots`/`group_by_parent`/`export_roots`/`export_subtree`/同父校验）。
+- **D-T5.12-01**：§10 假设 M1–M5 未与 T5.1 实际签名逐条核对；桥落地后回填偏差并登记 KD。GPUI 部件装配、Xvfb 多选/分页/回单节点/只读节走查留 A0/最终 AV 补跑；本批纯模型/缓存用例 headless 覆盖，未伪造 GUI 验收。

@@ -14,6 +14,7 @@ pub mod object_edit;
 pub mod offsets;
 pub mod paragraph_edit;
 pub mod render;
+pub mod section;
 pub mod selection;
 pub mod table_edit;
 pub mod table_service;
@@ -52,6 +53,7 @@ pub use offsets::{byte_to_scalar, scalar_to_byte, scalar_to_utf16, utf16_len, ut
 pub use paragraph_edit::ParagraphEditService;
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
+pub use section::{EditKind, SectionBinding, SectionError, SectionViewCache, ViewHandle};
 pub use selection::{Affinity, DocPos, TextSelection, resolve_pos};
 pub use table_edit::{CellPos, NavDir, TableEditError, TableGrid};
 pub use table_service::{TableChange, TableEditService, TableHost, TableHostView};

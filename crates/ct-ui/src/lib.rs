@@ -23,6 +23,7 @@ pub mod config;
 pub mod error;
 pub mod find_dialog;
 pub mod keys;
+pub mod multi_node;
 pub mod navigation;
 pub mod readonly;
 pub mod shell_state;
