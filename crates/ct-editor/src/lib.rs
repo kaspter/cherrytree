@@ -6,6 +6,8 @@ pub mod bridge;
 pub mod codebox_edit;
 pub mod object_edit;
 pub mod render;
+pub mod table_edit;
+pub mod table_service;
 pub mod txn;
 
 pub use bridge::{core_to_rich, rich_to_core};
@@ -19,4 +21,6 @@ pub use object_edit::{
 };
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
+pub use table_edit::{CellPos, NavDir, TableEditError, TableGrid};
+pub use table_service::{TableChange, TableEditService, TableHost, TableHostView};
 pub use txn::{Savepoint, TxnController};
