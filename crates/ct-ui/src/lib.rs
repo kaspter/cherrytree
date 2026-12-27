@@ -18,5 +18,6 @@ pub mod error;
 pub mod keys;
 pub mod shell_state;
 pub mod theme;
+pub mod tree;
 
 pub use error::UiError;
