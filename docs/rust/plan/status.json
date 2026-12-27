@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-27T07:35:49+08:00",
+  "updated_at": "2026-12-27T17:55:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -417,54 +417,70 @@
     },
     "T4.1": {
       "milestone": "M4",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T4.1",
       "au_planned": 3,
-      "au_spent": 0,
+      "au_spent": 3,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T4.1.md",
       "report": "docs/rust/reports/T4.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M4.md"
+      },
       "blocker": null
     },
     "T4.2": {
       "milestone": "M4",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T4.2",
       "au_planned": 4,
-      "au_spent": 0,
+      "au_spent": 4,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T4.2.md",
       "report": "docs/rust/reports/T4.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M4.md"
+      },
       "blocker": null
     },
     "T4.3": {
       "milestone": "M4",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T4.3",
       "au_planned": 4,
-      "au_spent": 0,
+      "au_spent": 4,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T4.3.md",
       "report": "docs/rust/reports/T4.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M4.md"
+      },
       "blocker": null
     },
     "T4.4": {
       "milestone": "M4",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T4.4",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T4.4.md",
       "report": "docs/rust/reports/T4.4.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M4.md"
+      },
       "blocker": null
     },
     "T5.1": {
