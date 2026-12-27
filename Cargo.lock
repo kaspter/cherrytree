@@ -1403,6 +1403,7 @@ dependencies = [
 name = "ct-ui"
 version = "0.1.0"
 dependencies = [
+ "ct-core",
  "ct-storage",
  "gpui-kit",
  "quick-xml 0.43.0",
