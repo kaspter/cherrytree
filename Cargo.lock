@@ -1307,6 +1307,13 @@ dependencies = [
 [[package]]
 name = "ct-editor"
 version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "ct-core",
+ "gpui-rich",
+ "png 0.18.1",
+ "tracing",
+]
 
 [[package]]
 name = "ct-export"
@@ -1587,6 +1594,15 @@ dependencies = [
  "toml 1.2.3+spec-1.1.0",
  "vswhom",
  "winreg",
+]
+
+[[package]]
+name = "emojis"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "589871e639330783bc20ad89d32ac1b049e02c273d96c907ca27478c8bc674a2"
+dependencies = [
+ "phf 0.13.1",
 ]
 
 [[package]]
@@ -2662,6 +2678,28 @@ name = "gpui-pre-ztracing-macro"
 version = "0.3.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85701631a9bbecf47e6d19f145e85e57767e7c50f7192d5b1bf65b5ef43cb373"
+
+[[package]]
+name = "gpui-rich"
+version = "0.1.0-pre.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c38f04620d5dd352e6b59fbc80e06f51f9d6808d941c7d56a1eb97668cb0905"
+dependencies = [
+ "base64 0.22.1",
+ "emojis",
+ "gpui-kit",
+ "image",
+ "regex",
+ "serde",
+ "serde_json",
+ "skrifa 0.44.0",
+ "smallvec",
+ "tiny-skia",
+ "unicode-bidi",
+ "unicode-linebreak",
+ "unicode-segmentation",
+ "web-time",
+]
 
 [[package]]
 name = "half"
@@ -4947,6 +4985,17 @@ dependencies = [
 
 [[package]]
 name = "read-fonts"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "046a7d674daf459825b32f5062056d6882db0d2f5a479fbd76ccfc870ac18709"
+dependencies = [
+ "bytemuck",
+ "font-types 0.12.7",
+ "once_cell",
+]
+
+[[package]]
+name = "read-fonts"
 version = "0.47.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
@@ -5471,6 +5520,16 @@ checksum = "7fbdfe3d2475fbd7ddd1f3e5cf8288a30eb3e5f95832829570cd88115a7434ac"
 dependencies = [
  "bytemuck",
  "read-fonts 0.37.0",
+]
+
+[[package]]
+name = "skrifa"
+version = "0.44.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
+dependencies = [
+ "bytemuck",
+ "read-fonts 0.41.0",
 ]
 
 [[package]]

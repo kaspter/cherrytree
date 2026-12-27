@@ -11,3 +11,8 @@ publish = false
 workspace = true
 
 [dependencies]
+ct-core = { path = "../ct-core" }
+gpui-rich = { workspace = true }
+tracing = { workspace = true }
+base64 = { workspace = true }
+png = { workspace = true }
