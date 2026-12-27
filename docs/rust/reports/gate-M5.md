@@ -2,7 +2,7 @@
 
 - 时间/触发：2026-12-28（UTC+8）；T5.1–T5.12 全部完成，独立 C/AV 审查（2 轮修复闭环项已复审）与最终完整 AV 通过，已合入 `reimpl`。
 - 自动判定：`bash scripts/gate.sh M5` → `PASS M5: 12 个任务均 done 且检查通过` / `GATE M5: PASS`（exit 0）。
-- 放行状态：**M5 Gate 自动判定通过**；`gates.M5` 保持 `pending / approved_by: null`，待 AH/北仑人工确认 M5 验收与已知差异后再由 A0 合并 `reimpl → RustCT`、打 annotated tag `m5` 并推送。本轮未改 `RustCT`、未打 tag；`reimpl` 分支已推送 `origin/reimpl`（`2f3964be`），`RustCT`/tag `m5` 待 AH 确认后发布。
+- 放行状态：**M5 Gate 自动判定通过**；`gates.M5` 保持 `pending / approved_by: null`，待 AH/北仑人工确认 M5 验收与已知差异后再由 A0 合并 `reimpl → RustCT`、打 annotated tag `m5` 并推送。本轮未改 `RustCT`、未打 tag；`reimpl` 分支已推送 `origin/reimpl`，`RustCT`/tag `m5` 待 AH 确认后发布。
 
 ## 1. 逐任务验收矩阵
 
