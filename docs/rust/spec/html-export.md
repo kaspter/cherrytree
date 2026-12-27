@@ -255,7 +255,7 @@ pub enum HtmlExportError {
 - 导航树顶部：`<p><strong>Index</strong></br><button onclick='expandAllSubtrees()'>Expand All</button> <button onclick='collapseAllSubtrees()'>Collapse All</button></p>`。
 - 节点链接：叶子 `<li class='leaf'>`，非叶子 `<li>` + `<button onclick='toggleSubTree(this)'>-</button>`；链接 `<a href='#' onclick="changeFrame('<html 文件名>')">节点名</a>`；子树 `<ul class='subtree'>`，根层 `<ul class='outermost'>`。
 - 树遍历顺序 = `NodeTree::preorder()` 的子节点顺序；只读/自定义图标不影响树 HTML。
-- `index_in_page=false`：节点页顶部输出 `<p align="center"><img src="images/home.svg" height="22" width="22"> <a href="index.html">Index</a></p>`（图片与链接为兄弟节点，图片不被 `<a>` 包裹）；index 页不挂 iframe（[O] 该分支本次 fixtures 未触发，B 按源码 `ct_export2html.cc:151–153` 实现并补单测）。
+- `index_in_page=false`：节点页顶部输出 `<p align="center"><img src="images/home.svg" height="22" width="22"> <a href="index.html">Index</a></p>`（图片与链接为兄弟节点，图片不被 `<a>` 包裹）；index 页不挂 iframe。**[B 回填]** 分支已按源码 `ct_export2html.cc:151–153` 实现并由合成 doc 单测覆盖；本次 fixtures 未触发。
 
 ### 2.6 静态资源清单
 
@@ -336,7 +336,7 @@ pub enum HtmlExportError {
 | `background` | `background-color:#rrggbb;` |
 | `indent` | 原样 `indent:<n>;` 留在 `style`（实测 `indent:1;`） |
 | `link` | 见 §4.6；`href` 为空时不包 `<a>`，仅输出转义文本 |
-| `invisible` | [O] 上游 `_html_text_serialize` 无 `invisible` 分支；按属性原样落入 `style`（B 复核源码后回填） |
+| `invisible` | **[B 回填]** 上游 `_html_text_serialize` 全文无 `invisible` 分支（`ct_export2html.cc` grep 0 命中）；Rust 侧不消费该属性，不写入 `style`（KD-05：core v1.0 不可表达的折叠层级不补造） |
 | 其他未消费属性 | 不输出 |
 
 - 包裹优先级（单槽内）：先 `hN` → 再 `<a>` → 再 `<small>`/`<span>` → 再 `sup`/`sub`/`code`/`strong`/`em`；与上游 `ct_export2html.cc:935–953` 同序。
@@ -346,8 +346,8 @@ pub enum HtmlExportError {
 ### 4.3 块与段落
 
 - 每个文本行一个 `<p>…</p>`；块内换行拆为多个 `<p>`；中间空行产出 `<p></p>`，**末尾空行不输出**（上游 `i < lastIdx or not empty` 判断，`ct_export2html.cc:141/296/420`）。
-- 列表：`<ul>/<ol>` + `<li>`，嵌套按层级增减；列表类型/序号由 `Block` 与 span 序列还原（[O] 嵌套列表边界以 fixtures `MULTI_NODE_TEST_FIXTURE.ctd` 与上游 `_html_process_list_info_change` 对照补测）。
-- RTL 段落：`<p dir="rtl">`（上游按段落方向属性；core v1.0 方向字段待 T1.4 映射，M3 无 fixtures 触发 → [O]）。
+- 列表：`<ul>/<ol>` + `<li>`，嵌套按层级增减；列表类型/序号由 `Block` 与 span 序列还原（[O] 嵌套列表边界：上游 `_html_process_list_info_change`；本轮 fixtures 未触发，Rust 当前把列表行作为普通文本行输出，未还原 `ul/ol/li` 层级，留后续列表 fixture 到位后补测）。
+- RTL 段落：`<p dir="rtl">`（**[B 回填]** 上游 `rtl_for_lines` 由 `CtStrUtil::get_rtl_for_lines` 按行内文本字符派生，非段落方向属性；core v1.0 无该派生工具，M3 无 fixtures 触发 → 保持 [O]，本轮不输出 `dir="rtl"`）。
 - 标题 span（h1–h6）在段落内成对闭合；相邻标题标签合并移除（`html_process_slot` 收尾替换 `</hN><hN >`）。
 
 ### 4.4 锚定对象
@@ -358,7 +358,7 @@ pub enum HtmlExportError {
 | 表格 `Table` | `<table class="table">`；首行 `<th>`，其余 `<td>`；空单元格输出空格；对齐：`center` → `margin-left:auto;margin-right:auto`，`right` → `margin-left:auto`，默认 `display:inline-table`；包裹 `<p>` |
 | `ImagePng` | `<img src="images/<id>-<n>.png" alt="images/<id>-<n>.png" />`；带链接时外包 `<a href="…">`；对齐样式同表格 |
 | `ImageAnchor` | `<a name="<anchor_name>"></a>`；不输出图片 |
-| `ImageLatex` | `<img src="images/<id>-<n>.png" alt="<escaped latex 源码>" />`；占位 PNG 见 §6.3 |
+| `ImageLatex` | `<img src="images/<id>-<n>.png" alt="images/<id>-<n>.png" />`（**[B 回填]** 上游 `ct_export2html.cc:489` 图片公共路径 `alt = image_rel_path`，Png/Latex 同路径；真值 `test.export.html` 实测 alt 为相对路径而非 LaTeX 源码，实现跟随真值）；占位 PNG 见 §6.3 |
 | `ImageEmbFile` | `<table style="<align>"><tr><td><a href="EmbeddedFiles/<id>-<sanitized filename>">Linked file: <filename> </a></td></tr></table>`；对齐样式同表格；blob 原样落盘（§2.4/§6.2） |
 | 代码型节点（`syntax != plain-text/custom-colors`） | 节点正文直接 `<pre>…</pre>`（无 `codebox` 外层），语法高亮 span 同 §4.2 |
 
@@ -462,15 +462,15 @@ bash scripts/check.sh
 ### 6.3 LaTeX 图片（M3 未实现完整栅格化）
 
 - 上游 `CtImageLatex` 调 `latex`/`dvipng` 栅格化；二进制缺失或文本不安全时回退 `ct_warning` 48×48 占位位图。M3 Rust 侧**不调外部子进程**：
-  - 导出器对 `ImageLatex` 输出 `<img src="images/<id>-<n>.png" alt="…">`，占位 PNG 由 `crates/ct-export/assets/` 内嵌静态占位图提供（[O] 占位图字节取上游 `ct_warning` 回退位图；若无法逐字节复现，B 在 handoff 登记为已知位图差异，HTML 结构/清单先行对齐）。
+  - 导出器对 `ImageLatex` 输出 `<img src="images/<id>-<n>.png" alt="…">`，占位 PNG 由 `crates/ct-export/assets/tex_placeholder.png` 内嵌静态占位图提供（**[B 回填]** 上游 `ct_warning` 48×48 回退位图无法从源码仓逐字节复现；本轮使用自生成 1×1 透明 PNG（68 B，SHA-256 `43739c566e26fd7cb88f69d3864ea34740372f5ee99acac169e090beffbce5c6`），登记为已知位图差异，HTML 结构/清单已对齐）。
   - LaTeX 源码文本进入 `alt`；不执行、不写临时 `.tex/.dvi`。
   - 完整 LaTeX 栅格化随 T3.4/PDF 排版 spike 另立任务；本任务不引入 `latex`/`dvipng` 依赖。
 
 ### 6.4 未实现 / [O] 待复核项
 
-- 嵌套列表、RTL 段落、`invisible` 属性输出、`index_in_page=false` 分支：源码行为已引，缺 fixtures 触发；B 按源码补纯函数单测，差异回填本规格。
-- 代码型节点语法高亮：token 颜色依赖 markup 既有 span；若 plain 代码节点在 core 中无颜色 span，M3 输出无色 `<pre>`，与上游高亮位图差异登记为已知项，不阻止 L2 清单/结构对齐。
-- 书签（`Document.bookmarks`）：上游 HTML 导出不在树之外额外渲染书签面板；M3 不输出书签专节（[O] 上游书签 HTML 位置以 `ct_export2html.cc` 复核为准）。
+- 嵌套列表、RTL 段落、`invisible` 属性输出：源码行为已引，缺 fixtures 触发；本轮结论见 §4.2/§4.3 回填。`index_in_page=false` 分支：**[B 回填]** 已按源码 `ct_export2html.cc:151–153` 实现（节点页顶部 home.svg + Index 回链），合成 doc 单测覆盖；无真实 fixture 触发。
+- 代码型节点语法高亮：token 颜色依赖 markup 既有 span；若 plain 代码节点在 core 中无颜色 span，M3 输出无色 `<pre>`，与上游高亮位图差异登记为已知项，不阻止 L2 清单/结构对齐。**[B 回填]** 实测 `test_документ.ctb` 的 5 个代码型节点（3/6/8/9/7）与 codebox（节点 10）在 core 模型中无高亮 span，Rust 产物为无色 `<pre>`/`<div class="codebox"><pre>`；与真值的唯一 HTML 差异即上游高亮 `<span style="color:#…;font-weight:…">` 包裹（见 verify-T3.3 §4）。
+- 书签（`Document.bookmarks`）：**[B 回填]** `ct_export2html.cc` 全文无书签渲染（grep 0 命中），上游 HTML 导出不在树之外额外渲染书签面板；M3 不输出书签专节。
 
 ### 6.5 错误与边界
 
