@@ -5,6 +5,7 @@
 pub mod bridge;
 pub mod char_format;
 pub mod codebox_edit;
+pub mod find;
 pub mod object_edit;
 pub mod render;
 pub mod table_edit;
@@ -20,6 +21,10 @@ pub use codebox_edit::{
     CodeBoxDefaults, CodeBoxEditService, CodeBoxError, CodeBoxProps, CodeBoxTarget, PERCENT_MAX,
     PERCENT_MIN, PERCENT_WIDTH_STEP, PIXEL_HEIGHT_STEP, PIXEL_WIDTH_STEP, SizeDelta, SizeUnit,
 };
+pub use ct_search::{
+    MatchField, MatchLocation, ReplaceReport, SearchError, SearchMatch, SearchOptions,
+};
+pub use find::{Direction, FindController, FindError, FindService, FindSession, Scope};
 pub use object_edit::{
     ImageSize, MAX_EMB_FILE_BYTES, ObjectCopy, ObjectEditService, ObjectError, ObjectKind,
     ObjectTarget,

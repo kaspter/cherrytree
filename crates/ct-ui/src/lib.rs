@@ -21,6 +21,7 @@ pub mod bookmarks;
 pub mod commands;
 pub mod config;
 pub mod error;
+pub mod find_dialog;
 pub mod keys;
 pub mod navigation;
 pub mod readonly;

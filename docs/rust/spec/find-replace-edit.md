@@ -267,3 +267,46 @@ bash scripts/check.sh
 | OBS-03 | 匹配计数展示位置（状态栏段 vs 对话框内）与 T4.4 状态栏口径对齐 | B 阶段按 ShellApp 定稿回填 |
 | OBS-04 | 多词 AND/OR、忽略变音符、正则、时间过滤的 UI 占位（禁用提示文案）是否本期落地 | 待 A0 排期；v1 控件隐藏/禁用 |
 | OBS-05 | 替换对话框与查找对话框是否共用同一面板（上游为同一对话框两种模式） | v1 按上游共用面板设计；视 T4.4 组件能力调整 |
+
+## 14. B 阶段实现回填（2026-12-27，基线 `f6cc3e02` 含 T5.1/T5.2/T5.6/T5.7/T5.8）
+
+> 本节为 B 实现落地后的落点与对齐记录；A 阶段冻结口径（§2–§11、FR-01..FR-22）未改。
+
+### 14.1 模块落点
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 会话/编排 | `crates/ct-editor/src/find.rs` | `FindSession` 快照/当前索引/方向/范围/替换态；`FindService` 实现 `FindController`；打开/迭代回绕/替换当前/全部替换/失效重算；引擎调用全部委托 `ct-search` |
+| 导出 | `crates/ct-editor/src/lib.rs` | 追加 `pub mod find`；重导出 `ct-search` 引擎类型（`SearchOptions/SearchMatch/SearchError/MatchField/MatchLocation/ReplaceReport`），编辑器层不复刻匹配语义 |
+| 测试 | `crates/ct-editor/tests/find.rs` | FR-01..FR-21 + 引擎错误透传 + 匹配描述符归属，纯内存合成文档 |
+| 薄视图层 | `crates/ct-ui/src/find_dialog.rs` | `FindDialogState` 会话投影、命令 id → `FindAction` 映射、`FindError`/`SearchError` 全分支 → `UiMessage` 出口；不构造 GPUI 组件 |
+| 视图测试 | `crates/ct-ui/tests/find_dialog.rs` | FR-22 命令映射与注册表一致性、对话框投影标签/空查询门禁、错误出口与严重级、保留面板动作 |
+
+### 14.2 引擎委托边界（§2 对齐）
+
+- 匹配集合、字段归属、offset、跨 span 样式、只读跳过、共享节点解析、不可替换字段计数全部由 `ct-search` 引擎函数（`find_matches/replace_one/replace_all`）产出；编辑器层不二次过滤、不改判字段、不自行统计命中。
+- `SearchError` 八个变体原样包入 `FindError::Engine` 透传；`ct-ui` `find_error_message` 对每个分支给出非空 `UiMessage`（Warning/Error 分级见视图测试）。
+- 正则/变音符/AND-OR/时间过滤在 v1 无选项字段可设（KD-S1）；会话不构造 deferred 路径调用，控件禁用/隐藏由视图层后续波次落地（OBS-04）。
+
+### 14.3 T5.1 / T5.2 / T4.4 对齐
+
+- **[T5.1-ALIGN]**：控制器方法以 `&ct_core::Document` / `&mut Document` 为入参，文档访问由桥层/外壳边界提供；跨节点定位、元数据/锚点匹配落位待 T5.3 选区接口与 T4.4 节点选中接线（OBS-01）。
+- **[T5.2-ALIGN]**：会话不存 undo 历史；一次「替换当前」/「全部替换」各为一个动作边界，由 T5.2 事务层包为单个 `Atomic` 合并组并在动作前 `break_coalescing()`；空替换（`replaced=0`）不入栈。查找/迭代/定位不产生文档变更，不入历史。
+- **[T4.4-ALIGN]**：命令 id 复用 T4.1 注册表既有桩（§5 表），不新增快捷键；`ShellApp` 持有全局会话的实体接线随 T4.4 文档桥落地，本 B 只交付纯逻辑/状态 API 与薄视图投影（§14.5）。
+
+### 14.4 与 A 阶段 API 草案的命名/签名偏差
+
+- `FindController` 方法携带文档入参（`&Document` / `&mut Document`）：草案 trait 未显式带文档，因 T5.1 桥尚未持有全局可变文档；文档边界由调用方注入，避免控制器持有文档或历史。
+- `open` 补充 `direction: Direction` 入参（§3.2-1：Forward 定位首条 / Backward 定位末条）；草案 `open(scope, query, options)` 未带方向。
+- `FindError` 手写 `Display + std::error::Error`（ct-editor 未声明 `thiserror`，且本任务不改三方依赖清单）；`From<SearchError>` 透传，满足 `Send + Sync + 'static'`。
+- `FindService` 在 `FindController` 之外提供 `invalidate/note_document_changed/note_node_switched/set_replacement/update_options/current_match/match_count` 辅助访问器；快照失效清空 `matches/current`，保留 `query/replacement/options`（FR-20）。
+- 替换当前成功后：先失效快照，再按旧索引在新快照上定位（`old.min(last)`）；`MatchNotFound` 失效重算；`NodeReadOnly/ReplaceUnsupported` 计入报告并在快照内前进，不中断流程。
+
+### 14.5 未随 B 落地的接线项（OBS 回填）
+
+- **OBS-01** 全量匹配高亮装饰：依赖 gpui-rich 渲染层装饰能力，v1 仅当前匹配选区高亮；全量高亮待渲染层能力确认后补。
+- **OBS-02** 从光标处起迭代、方向游标记忆：v1 不做（KD-S1），会话在整份快照上做前后索引移动。
+- **OBS-03** 匹配计数展示位置（状态栏段 vs 对话框内）：本 B 在 `FindDialogState.current_label` 内提供 `current / total` 投影；状态栏出口待 T4.4 状态栏口径定稿。`toggle_show_allmatches_dlg`（Ctrl+Shift+A）注册表桩尚缺，动作映射保留但不绑定快捷键。
+- **OBS-04** 禁用选项（正则/变音符/AND-OR/时间过滤）的禁用提示文案占位：待 A0 排期；v1 不调引擎 deferred 路径。
+- **OBS-05** 查找/替换共用面板：v1 状态模型按共用面板设计；GPUI 面板装配随 T4.4 组件能力落地。
+- **ShellApp 实体接线**：`doc: Arc<Document>` 只读快照与可变替换适配器尚未落地；会话挂载、命令分派到控制器、跨节点选中/滚动定位在后续视图波次完成，不在本 B 伪造 GUI 验收。
