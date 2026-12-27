@@ -5,7 +5,7 @@
 //! `tempfile` directories. The oracle byte-comparison gate runs only when an
 //! oracle binary is available (`CT_ORACLE_BIN` or `out/oracle-src/build/cherrytree`).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ct_core::{Document, NodeContent, NodeData, NodeId};
 use tempfile::tempdir;
@@ -138,6 +138,26 @@ fn unsupported_format_and_missing_password_are_rejected() {
 }
 
 #[test]
+fn root_conflict_with_regular_file_is_io_error() {
+    let tmp = tempdir().expect("temp dir");
+    let occupied = tmp.path().join("document_TXT");
+    std::fs::write(&occupied, "not a directory").expect("write blocker");
+    let doc = Document::new();
+    let err = export_txt_document(&doc, tmp.path(), &TxtExportOptions::default())
+        .expect_err("regular-file conflict");
+    assert!(matches!(err, TxtExportError::Io { .. }));
+}
+
+#[test]
+fn missing_source_is_classified_as_io_error() {
+    let tmp = tempdir().expect("temp dir");
+    let missing = tmp.path().join("does_not_exist.ctb");
+    let err = export_txt_dir(&missing, tmp.path(), &TxtExportOptions::default(), None)
+        .expect_err("missing source");
+    assert!(matches!(err, TxtExportError::Io { .. }));
+}
+
+#[test]
 fn empty_document_exports_without_panic() {
     let doc = Document::new();
     let tmp = tempdir().expect("temp dir");
@@ -244,36 +264,66 @@ fn sevenzr_node_content_is_exported() {
     assert!(text.contains("NodeContent"));
 }
 
-#[test]
-fn oracle_byte_comparison_when_available() {
-    let bin = std::env::var("CT_ORACLE_BIN").unwrap_or_else(|_| {
-        let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("manifest dir");
-        PathBuf::from(manifest)
-            .join("../../out/oracle-src/build/cherrytree")
-            .to_string_lossy()
-            .into_owned()
-    });
-    let executable = std::fs::metadata(&bin)
-        .map(|metadata| {
+/// Locate the upstream oracle binary: `CT_ORACLE_BIN` first, then the in-repo
+/// build path, then the known review-worktree absolute path.
+fn oracle_binary() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(env) = std::env::var("CT_ORACLE_BIN") {
+        candidates.push(PathBuf::from(env));
+    }
+    if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
+        candidates.push(PathBuf::from(manifest).join("../../out/oracle-src/build/cherrytree"));
+    }
+    candidates.push(PathBuf::from(
+        "/home/user/Doubao/chats/38461984709403650/cherrytree/out/oracle-src/build/cherrytree",
+    ));
+    for bin in candidates {
+        if let Ok(metadata) = std::fs::metadata(&bin) {
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                metadata.permissions().mode() & 0o111 != 0
+                if metadata.permissions().mode() & 0o111 != 0 {
+                    return Some(bin);
+                }
             }
             #[cfg(not(unix))]
             {
-                true
+                return Some(bin);
             }
-        })
-        .unwrap_or(false);
-    if !executable {
+        }
+    }
+    None
+}
+
+/// Build the oracle command; wrap with `xvfb-run` when no `DISPLAY` is set and
+/// the wrapper is available (GTK oracle needs a headless X server).
+fn oracle_command(bin: &Path) -> std::process::Command {
+    let no_display = std::env::var("DISPLAY")
+        .map(|value| value.is_empty())
+        .unwrap_or(true);
+    let has_xvfb = std::process::Command::new("xvfb-run")
+        .arg("--version")
+        .status()
+        .is_ok();
+    if no_display && has_xvfb {
+        let mut command = std::process::Command::new("xvfb-run");
+        command.arg("-a").arg(bin);
+        command
+    } else {
+        std::process::Command::new(bin)
+    }
+}
+
+#[test]
+fn oracle_byte_comparison_when_available() {
+    let Some(bin) = oracle_binary() else {
         eprintln!("oracle binary unavailable; skipping oracle byte comparison");
         return;
-    }
+    };
 
     let fixture = fixtures_dir().join("test_документ.ctb");
     let oracle_dir = tempdir().expect("oracle output dir");
-    let status = std::process::Command::new(&bin)
+    let status = oracle_command(&bin)
         .arg("--export_to_txt_dir")
         .arg(oracle_dir.path())
         .arg("--export_single_file")

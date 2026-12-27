@@ -18,7 +18,7 @@ const EXTENSION: &str = ".txt";
 
 /// Replace `/` and `\` with `-`; drop the characters forbidden in file names;
 /// trim surrounding whitespace; turn remaining spaces into `_`.
-pub fn clean_from_chars_not_for_filename(name: &str) -> String {
+pub(crate) fn clean_from_chars_not_for_filename(name: &str) -> String {
     let mut cleaned = String::with_capacity(name.len());
     for ch in name.chars() {
         match ch {
@@ -42,10 +42,13 @@ fn is_windows_reserved(name: &str) -> bool {
     let port = upper
         .strip_prefix("COM")
         .or_else(|| upper.strip_prefix("LPT"));
-    match port {
-        Some(port) => port.len() == 1 && (b'1'..=b'9').contains(&port.as_bytes()[0]),
-        None => false,
-    }
+    let Some(port) = port else { return false };
+    let mut chars = port.chars();
+    let Some(digit) = chars.next() else {
+        return false;
+    };
+    // Upstream also accepts the superscript digits ¹ ² ³ (ct_misc_utils.cc).
+    chars.as_str().is_empty() && matches!(digit, '1'..='9' | '¹' | '²' | '³')
 }
 
 /// Drop trailing dots/spaces (Windows silently removes them); protect reserved
@@ -64,7 +67,7 @@ fn make_portable(mut name: String) -> String {
 }
 
 /// Sanitize a single node name into a portable file name component.
-pub fn portable_filename(name: &str) -> String {
+pub(crate) fn portable_filename(name: &str) -> String {
     let mut name = clean_from_chars_not_for_filename(name);
     name.retain(|ch| !(ch < '\u{20}' || ch == '\u{7F}'));
     make_portable(name)
@@ -113,7 +116,11 @@ fn filename_key(name: &str) -> String {
 /// Produce a unique file stem inside one target folder, registering both the
 /// stem and the `stem + extension` slot so file/folder name collisions are
 /// detected. Collisions get ` (1)`, ` (2)`, … suffixes.
-pub fn unique_export_stem(name: &str, used: &mut HashSet<String>, keep_tail: bool) -> String {
+pub(crate) fn unique_export_stem(
+    name: &str,
+    used: &mut HashSet<String>,
+    keep_tail: bool,
+) -> String {
     let portable = portable_filename(name);
     let max_stem_bytes = MAX_FILE_NAME_LEN.saturating_sub(EXTENSION.len());
     let mut counter: u32 = 0;
@@ -139,10 +146,10 @@ pub fn unique_export_stem(name: &str, used: &mut HashSet<String>, keep_tail: boo
 /// Build the root-to-leaf hierarchical name used by flat directory exports.
 ///
 /// Ancestor names are trimmed and joined with `--`; when `trail_id` is set the
-/// node id is appended before sanitization. The result is truncated to
-/// [`MAX_FILE_NAME_LEN`] bytes keeping the tail (upstream
-/// `get_node_hierarchical_name`).
-pub fn hierarchical_name(tree: &NodeTree, id: NodeId, trail_id: bool) -> String {
+/// node id is appended before sanitization. The result is truncated to the stem
+/// byte budget (142 bytes minus the `.txt` extension) keeping the tail, on a
+/// UTF-8 scalar boundary (upstream `get_node_hierarchical_name`).
+pub(crate) fn hierarchical_name(tree: &NodeTree, id: NodeId, trail_id: bool) -> String {
     let mut names: Vec<String> = Vec::new();
     let mut current = id;
     while let Some(entry) = tree.get(current) {
@@ -158,8 +165,9 @@ pub fn hierarchical_name(tree: &NodeTree, id: NodeId, trail_id: bool) -> String 
         joined.push_str(&format!("_{id}"));
     }
     joined = clean_from_chars_not_for_filename(&joined);
-    if joined.len() > MAX_FILE_NAME_LEN {
-        joined = joined[joined.len() - MAX_FILE_NAME_LEN..].to_owned();
+    let max_stem_bytes = MAX_FILE_NAME_LEN.saturating_sub(EXTENSION.len());
+    if joined.len() > max_stem_bytes {
+        joined = utf8_truncate(&joined, max_stem_bytes, true);
     }
     joined
 }
@@ -167,6 +175,7 @@ pub fn hierarchical_name(tree: &NodeTree, id: NodeId, trail_id: bool) -> String 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ct_core::{Document, NodeContent, NodeData, NodeId};
 
     #[test]
     fn sanitize_drops_forbidden_chars_and_underscores_spaces() {
@@ -192,9 +201,51 @@ mod tests {
     }
 
     #[test]
+    fn reserved_names_accept_superscript_digits() {
+        assert_eq!(portable_filename("COM¹"), "_COM¹");
+        assert_eq!(portable_filename("LPT²"), "_LPT²");
+        assert_eq!(portable_filename("COM³"), "_COM³");
+        // Two trailing digits are not a reserved device name.
+        assert_eq!(portable_filename("COM¹⁰"), "COM¹⁰");
+    }
+
+    #[test]
     fn empty_name_becomes_underscore() {
         assert_eq!(portable_filename("   "), "_");
         assert_eq!(portable_filename("///"), "---");
+    }
+
+    #[test]
+    fn hierarchical_name_truncates_on_scalar_boundary() {
+        let mut doc = Document::new();
+        let parent = doc
+            .create_node(
+                NodeId::ROOT,
+                NodeData::new("中".repeat(40)),
+                NodeContent::new(),
+            )
+            .expect("parent");
+        let child = doc
+            .create_node(parent, NodeData::new("中".repeat(40)), NodeContent::new())
+            .expect("child");
+
+        let lone = doc
+            .create_node(
+                NodeId::ROOT,
+                NodeData::new("中".repeat(47)),
+                NodeContent::new(),
+            )
+            .expect("lone");
+        let lone_name = hierarchical_name(&doc.tree, lone, true);
+        let max_stem_bytes = MAX_FILE_NAME_LEN.saturating_sub(EXTENSION.len());
+        assert!(lone_name.len() <= max_stem_bytes);
+        assert!(std::str::from_utf8(lone_name.as_bytes()).is_ok());
+
+        let name = hierarchical_name(&doc.tree, child, true);
+        assert!(name.len() <= max_stem_bytes);
+        assert!(std::str::from_utf8(name.as_bytes()).is_ok());
+        // The trailing node id survives the keep-tail truncation.
+        assert!(name.ends_with("_2"));
     }
 
     #[test]

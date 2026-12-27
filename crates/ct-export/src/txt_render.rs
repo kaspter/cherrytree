@@ -16,7 +16,7 @@ const HORIZONTAL_RULE: &str = "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~";
 /// Render one node: optional heading line, body slots and the trailing double
 /// newline. Shared nodes keep their own name/id for the title but render the
 /// master node's body and anchors (spec §3.5).
-pub fn render_node(doc: &Document, id: NodeId, depth: usize, include_name: bool) -> String {
+pub(crate) fn render_node(doc: &Document, id: NodeId, depth: usize, include_name: bool) -> String {
     let Some(entry) = doc.node(id) else {
         return String::new();
     };
@@ -39,7 +39,7 @@ pub fn render_node(doc: &Document, id: NodeId, depth: usize, include_name: bool)
 
 /// Whether the node has no visible text and no anchored object (upstream
 /// `_is_node_empty`).
-pub fn node_is_empty(content: &NodeContent) -> bool {
+pub(crate) fn node_is_empty(content: &NodeContent) -> bool {
     content.plain_text().trim().is_empty() && content.anchors.is_empty()
 }
 
@@ -179,13 +179,32 @@ fn render_table_matrix(xml: &str) -> String {
     out
 }
 
+/// Snap a byte position forward to the next UTF-8 scalar boundary.
+fn snap_forward(text: &str, mut pos: usize) -> usize {
+    let bytes = text.as_bytes();
+    while pos < bytes.len() && (bytes[pos] & 0xC0) == 0x80 {
+        pos += 1;
+    }
+    pos
+}
+
+/// Snap a byte position backward to the previous UTF-8 scalar boundary.
+fn snap_backward(text: &str, mut pos: usize) -> usize {
+    let bytes = text.as_bytes();
+    while pos > 0 && (bytes[pos] & 0xC0) == 0x80 {
+        pos -= 1;
+    }
+    pos
+}
+
 /// Strip the `\begin{document} … \end{document}` wrapper when both markers are
 /// present; otherwise keep the LaTeX source verbatim (spec §4.3).
 ///
 /// Upstream `get_latex_plain` advances `begin_doc2 = begin_doc + 17`: the marker
 /// itself is 16 chars, so the extra step also drops the newline that follows
 /// `\begin{document}`; the char before `\end{document}` (the trailing newline) is
-/// excluded by `end_doc - 1`.
+/// excluded by `end_doc - 1`. Byte positions are snapped to scalar boundaries
+/// before slicing so multibyte text abutting a marker cannot split a scalar.
 fn strip_document_wrapper(latex: &str) -> String {
     const BEGIN: &str = "\\begin{document}";
     const END: &str = "\\end{document}";
@@ -198,8 +217,12 @@ fn strip_document_wrapper(latex: &str) -> String {
     if end <= begin {
         return latex.to_owned();
     }
-    let body_start = begin + BEGIN.len() + 1;
-    latex[body_start..end - 1].to_owned()
+    let body_start = snap_forward(latex, begin + BEGIN.len() + 1);
+    let body_end = snap_backward(latex, end - 1);
+    if body_end <= body_start {
+        return String::new();
+    }
+    latex[body_start..body_end].to_owned()
 }
 
 #[cfg(test)]
@@ -301,6 +324,17 @@ mod tests {
         assert_eq!(strip_document_wrapper(wrapped), "$a^2+b^2=c^2$");
         let bare = "$a^2+b^2=c^2$";
         assert_eq!(strip_document_wrapper(bare), bare);
+    }
+
+    #[test]
+    fn latex_wrapper_survives_multibyte_body() {
+        let wrapped = "\\begin{document}\n中文字体公式$a^2$\n\\end{document}";
+        assert_eq!(strip_document_wrapper(wrapped), "中文字体公式$a^2$");
+        // A multibyte scalar right before the end marker must not split a
+        // continuation byte when snapping the tail boundary backward.
+        let tail_multibyte = "\\begin{document}\n中文\\end{document}";
+        let stripped = strip_document_wrapper(tail_multibyte);
+        assert!(std::str::from_utf8(stripped.as_bytes()).is_ok());
     }
 
     #[test]

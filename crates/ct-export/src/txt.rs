@@ -160,12 +160,16 @@ fn collect_preorder(
     parent: NodeId,
     depth: usize,
     out: &mut Vec<(NodeId, usize)>,
-) {
-    let children = document.tree.children_of(parent).unwrap_or(&[]);
+) -> Result<(), TxtExportError> {
+    let children = document
+        .tree
+        .children_of(parent)
+        .map_err(|error| TxtExportError::Storage(Box::new(error)))?;
     for child in children {
         out.push((*child, depth));
-        collect_preorder(document, *child, depth + 1, out);
+        collect_preorder(document, *child, depth + 1, out)?;
     }
+    Ok(())
 }
 
 /// Single-file export: the whole tree is concatenated into one `.txt`.
@@ -191,7 +195,7 @@ fn export_single_file(
     }
 
     let mut ordered = Vec::new();
-    collect_preorder(document, NodeId::ROOT, 0, &mut ordered);
+    collect_preorder(document, NodeId::ROOT, 0, &mut ordered)?;
 
     let mut body = String::new();
     for (id, depth) in &ordered {
@@ -217,7 +221,10 @@ fn export_single_file(
 }
 
 /// Resolve the target root directory, applying the collision suffix or the
-/// overwrite `remove_all` policy (spec §2.2).
+/// overwrite `remove_all` policy (spec §2.2). Only an existing directory enters
+/// the suffix/remove branch; a regular file (or other non-directory) occupying
+/// the candidate path is reported as an I/O conflict, aligned with upstream
+/// `prepare_export_folder`.
 fn resolve_root_dir(
     out_dir: &Path,
     base: &str,
@@ -226,6 +233,15 @@ fn resolve_root_dir(
     let candidate = out_dir.join(base);
     if !candidate.exists() {
         return Ok(candidate);
+    }
+    if !candidate.is_dir() {
+        return Err(TxtExportError::Io {
+            path: candidate,
+            source: io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "destination path exists but is not a directory",
+            ),
+        });
     }
     if overwrite {
         fs::remove_dir_all(&candidate).map_err(|error| TxtExportError::Io {
@@ -236,9 +252,9 @@ fn resolve_root_dir(
     }
     let mut counter = 2u32;
     loop {
-        let candidate = out_dir.join(format!("{base}{counter:03}"));
-        if !candidate.exists() {
-            return Ok(candidate);
+        let sibling = out_dir.join(format!("{base}{counter:03}"));
+        if !sibling.exists() {
+            return Ok(sibling);
         }
         counter += 1;
     }
@@ -267,7 +283,11 @@ fn export_directory(
     let mut failures: Vec<(PathBuf, String)> = Vec::new();
     let mut used_names = HashSet::new();
 
-    for child in document.tree.children_of(NodeId::ROOT).unwrap_or(&[]) {
+    let root_children = document
+        .tree
+        .children_of(NodeId::ROOT)
+        .map_err(|error| TxtExportError::Storage(Box::new(error)))?;
+    for child in root_children {
         traverse(
             document,
             *child,
@@ -316,15 +336,18 @@ fn traverse(
     failures: &mut Vec<(PathBuf, String)>,
     node_count: &mut usize,
 ) -> Result<(), TxtExportError> {
-    *node_count += 1;
     let Some(entry) = document.node(id) else {
         return Ok(());
     };
+    *node_count += 1;
     let master = entry
         .shared_master_id
         .and_then(|master_id| document.node(master_id))
         .unwrap_or(entry);
-    let children = document.tree.children_of(id).unwrap_or(&[]);
+    let children = document
+        .tree
+        .children_of(id)
+        .map_err(|error| TxtExportError::Storage(Box::new(error)))?;
     let has_children = !children.is_empty();
 
     let child_dir: PathBuf;
@@ -416,6 +439,12 @@ fn traverse(
 
 /// Load the source document according to its detected format.
 fn load_document(source: &Path, password: Option<&str>) -> Result<Document, TxtExportError> {
+    if !source.exists() {
+        return Err(TxtExportError::Io {
+            path: source.to_path_buf(),
+            source: io::Error::new(io::ErrorKind::NotFound, "source document not found"),
+        });
+    }
     if source.is_dir() {
         return multifile::load_multifile(source)
             .map_err(|error| TxtExportError::Storage(Box::new(error)))

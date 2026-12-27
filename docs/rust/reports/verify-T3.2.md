@@ -1,6 +1,6 @@
 # T3.2 验证记录（本地门禁 + 规格对照 + 上游静态取证 + 残余风险 / C 审查要点）
 
-- 结论：**B 实现完成，本地门禁全绿；待 C 独立 AV 审查与 A0 合并**（31 个 txt 导出单测全绿，workspace 337 passed / 0 failed，5 个固定 fixture 单文件产物与 `test.export.txt` 字节一致，`check.sh` 全绿）
+- 结论：**C 审查 M1/m1–m6 已整改闭环，本地门禁全绿；待独立复审与 A0 合并**（36 个 txt 导出单测全绿，workspace 342 passed / 0 failed，5 个固定 fixture 单文件产物与 `test.export.txt` 字节一致，oracle 二进制可用时运行期对照 BYTE_MATCH，`check.sh` 全绿）
 - 被验分支：`agent/T3.2`（基线 `acab8855`；A 规格提交；规格 `txt-export.md` v1.0；代码/docs 提交见本批次收尾）
 - 复核方式：当前工作树，`--offline --locked`，`CARGO_NET_OFFLINE=true`；cargo/rustc 1.101.0；复核日期 2026-12-27
 - 复核范围：`crates/ct-export/src/txt.rs`、`txt_names.rs`、`txt_render.rs`、`txt_tests.rs`、`crates/ct-export/src/lib.rs`（最小导出行）；未改 `ct-core/**`、`ct-format/**`、`ct-storage/**`、`ct-testkit/**`、`ct-import/**`、`ct-cli/**`、`html*.rs`、fixtures、`scripts/**`、`status.json`、`known-diffs.md`、`Cargo.toml`/`Cargo.lock`。
@@ -16,8 +16,8 @@
 
 | # | 命令 | exit | 结果 |
 | --- | --- | --- | --- |
-| 1 | `cargo test -p ct-export --offline --locked` | 0 | **31 passed, 0 failed, 0 ignored** |
-| 2 | `cargo test --workspace --offline --locked` | 0 | **337 passed, 0 failed**（基线 306 + 新增 31；ct-core/ct-format/ct-storage/ct-testkit/ct-import/ct-cli/ct-ui 既有测试无回归） |
+| 1 | `cargo test -p ct-export --offline --locked` | 0 | **36 passed, 0 failed, 0 ignored** |
+| 2 | `cargo test --workspace --offline --locked` | 0 | **342 passed, 0 failed**（基线 337 + 新增 5；ct-core/ct-format/ct-storage/ct-testkit/ct-import/ct-cli/ct-ui 既有测试无回归） |
 | 3 | `bash scripts/check.sh` | 0 | `[check] all checks passed`：依赖守卫 OK、unsafe 守卫 OK、fmt `--check` OK、clippy `-D warnings` OK、全 workspace 测试绿 |
 
 ### 2.1 实测输出摘录
@@ -33,7 +33,7 @@ test txt::txt_tests::ctd_single_file_matches_reference_bytes ... ok
 test txt::txt_tests::ctx_single_file_matches_reference_bytes ... ok
 test txt::txt_tests::ctz_single_file_matches_reference_bytes ... ok
 test txt::txt_tests::multifile_single_file_matches_reference_bytes ... ok
-test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 ```
@@ -61,7 +61,8 @@ test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 
 ### 2.3 Oracle 对照门状态
 
-- 本环境未构建上游 oracle 二进制（`out/oracle-src/build/cherrytree` 不存在，`which cherrytree` 无结果）；`oracle_byte_comparison_when_available` 检测二进制不可执行后 `eprintln!("oracle binary unavailable; skipping oracle byte comparison")` 并跳过，**不阻塞** `--offline --locked` 构建。
+- 二进制定位回退链：`CT_ORACLE_BIN` 环境变量 → 仓内 `out/oracle-src/build/cherrytree` → 审查工作树绝对路径 `/home/user/Doubao/chats/38461984709403650/cherrytree/out/oracle-src/build/cherrytree`；三者均不可执行时 `eprintln!` 跳过，**不阻塞** `--offline --locked` 构建。
+- 本环境命中绝对路径二进制（ELF x86-64）；无 `DISPLAY` 且 `xvfb-run` 可用时测试自动包 `xvfb-run -a`。门内 ctb 单文件导出与我方产物 **BYTE_MATCH**；另手动对 ctd/ctx/ctz/`папка` 单文件产物 `cmp` 参考 `test.export.txt`，均 **BYTE_MATCH**（sha256 `3529302f…c06bba1`）。
 - 复现命令（oracle 可用时，仓库根）：
 
 ```bash
@@ -71,8 +72,6 @@ bash scripts/oracle/cherrytree.sh --export_to_txt_dir /tmp/ct-t32-single --expor
 bash scripts/oracle/cherrytree.sh --export_to_txt_dir /tmp/ct-t32-ctx --export_single_file --password 7zr crates/ct-testkit/fixtures/test_документ.ctx
 # CT_ORACLE_BIN=/path/to/cherrytree 可覆盖二进制路径
 ```
-
-- 离线沙箱未取得 oracle 运行期对照；本批字节口径以仓库内冻结参考 `test.export.txt` 为准（规格 §6.1 L2 比对层级）。
 
 ## 3. 规格 / 实现对照抽查
 
@@ -129,6 +128,22 @@ bash scripts/oracle/cherrytree.sh --export_to_txt_dir /tmp/ct-t32-ctx --export_s
 | O8 | 表格片段 quick-xml 解析在异常 XML 上静默退出当前片段（不 panic）；单元格文本不含内嵌富文本标签语义 | **保留登记**。上游表格矩阵同为止存纯文本；解析失败不 panic，空矩阵产出空串。 |
 | O9 | 非 UTF-8/OsStr 文件名：`to_string_lossy` 降级；不做 OsStr 级命名保留 | **保留登记**。与基线其他落盘层口径一致。 |
 
+### 6.1 C 审查缺陷闭环（`/tmp/ct-t32-c-review.md`）
+
+| 审查编号 | 处置 |
+| --- | --- |
+| M1（MAJOR，层级名截断裸字节 panic） | **已关闭**：复用 `utf8_truncate` 标量边界截断；`中`×47 与层级拼接用例断言 ≤138 字节、合法 UTF-8、尾缀 `_id` 保留。 |
+| m1（保留名上标 `¹²³`） | **已关闭**：`COM¹/²/³`、`LPT¹/²/³` 识别；`COM¹⁰` 不保留；补用例。 |
+| m2（LaTeX 剥包装裸字节切片） | **已关闭**：`snap_forward`/`snap_backward` 边界对齐后切片；多字节正文/尾部标量用例。 |
+| m3（层级名未扣 `.txt` 余量） | **已关闭**：上限 138 字节，与 `unique_export_stem` 一致。 |
+| m4（根目录未区分目录/普通文件） | **已关闭**：仅 `is_dir()` 进入后缀/移除；非目录占用落 `Io(AlreadyExists)`；补用例。 |
+| m5（缺失源路径分类偏宽） | **已关闭**：不存在 → `Io(NotFound)`；存在但扩展名不识别 → `UnsupportedFormat`；补用例。 |
+| m6（`children_of` 错误被吞） | **已关闭**：三处调用点上抛 `Storage(Box::new(error))`，遍历链路返回 `Result`。 |
+| 审查 O6（helper 可见性） | **已关闭**：内部 helper 收紧 `pub(crate)`，公开契约不变。 |
+| 审查 O7（oracle 门路径） | **已关闭**：三级回退路径 + `xvfb-run` 兜底；本环境命中绝对路径并跑通 BYTE_MATCH。 |
+| 审查 O8（计数口径） | **已关闭**：`node_count` 移到节点查找命中之后。 |
+| 审查 O9（overwrite 普通文件） | **已关闭**：随 m4 一并按 `Io` 处理，不再对非目录走 `remove_dir_all`。 |
+
 补充：本批未在运行的 GUI 捕获真实导出目录清单；fixture 覆盖以仓库内冻结参考字节为准；`MULTI_NODE_TEST_FIXTURE.ctd`（46 节点）仅做导出成功与文件数断言，未逐字节比对（规格 §6.3 标注）。
 
 ## 7. 给后续复核的审查要点
@@ -139,9 +154,10 @@ bash scripts/oracle/cherrytree.sh --export_to_txt_dir /tmp/ct-t32-ctx --export_s
 - **分派与错误**：目录/扩展名识别；ctb/ctd/crypt/multifile 加载器错误打包；`UnsupportedFormat`/`InvalidOption`/`Storage`/`Io`/`WriteFailed` 分类；缺口令早返不挂起；不产半成品目录。
 - **路径安全**：净化字符集是否恰好 `/ \`→`-`、`* ? : < > | " \n \r` 删除；有无 `..` 组件/路径拼接越界；文件名不含目录分隔符。
 - **边界冻结**：无 html/pdf/导入器/CLI 退出码逻辑；无资源副本/索引/书签；不读时钟/环境变量/主目录；无 `unsafe`；无新三方依赖；`Cargo.toml`/`Cargo.lock` 未变；未触碰 `html*.rs` 与其他 crate。
-- **测试独立性**：tempdir 隔离、无固定路径/时钟依赖；fixture 只读；oracle 门在二进制缺失时跳过不阻塞；31 个单测是否覆盖 §5/§9 B 要点与全部冻结场景。
+- **测试独立性**：tempdir 隔离、无固定路径/时钟依赖；fixture 只读；oracle 门在二进制缺失时跳过不阻塞；36 个单测是否覆盖 §5/§9 B 要点与全部冻结场景。
 - **写域隔离**：`git diff` 仅含 `txt*.rs`、`lib.rs` 最小导出行与 T3.2 三份文档；未触碰 ct-core/ct-format/ct-storage/ct-testkit/ct-import/ct-cli/fixtures/脚本/状态文件/锁文件。
 
 ## 8. 独立 C 复核结论（A0 回填）
 
-- 待 C 独立 AV 审查回填；本批次为 B 实现交付，审查报告路径与结论由 A0 补充。
+- 首轮 C 审查结论 FAIL（M1 触发 panic）；本批次已按 §6.1 闭环 M1 与 m1–m6、审查 O6–O9，复跑门禁与 oracle 对照均通过。
+- 独立复审结论与报告路径由 A0 安排的复审回填。
