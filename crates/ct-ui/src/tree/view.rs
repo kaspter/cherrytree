@@ -140,6 +140,7 @@ impl Render for TreeView {
                             .collect()
                     },
                 )
+                .h_full()
                 .track_scroll(&self.scroll_handle),
             )
     }
