@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T23:05:00+08:00",
+  "updated_at": "2026-12-28T23:40:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v3.0",
   "integration_branch": "reimpl",
@@ -842,54 +842,70 @@
     },
     "P0.1": {
       "milestone": "P0",
-      "state": "todo",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/P0.1",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/P0.1.md",
       "report": "docs/rust/reports/P0.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "sha256sum -c out/ui-baseline/manifest.sha256 && xvfb-run -a out/oracle-src/build/cherrytree --version",
+        "exit": 0,
+        "report": "docs/rust/reports/P0.1.md"
+      },
       "blocker": null
     },
     "P0.2": {
       "milestone": "P0",
-      "state": "todo",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/P0.2",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/P0.2.md",
       "report": "docs/rust/reports/P0.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "python3 (actions.json parse / 264 line check / icon count) 全部通过",
+        "exit": 0,
+        "report": "docs/rust/reports/P0.2.md"
+      },
       "blocker": null
     },
     "P0.3": {
       "milestone": "P0",
-      "state": "todo",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/P0.3",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/P0.3.md",
       "report": "docs/rust/reports/P0.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "python3 (ui-parity-matrix 四态统计 143 行：13/60/63/7) 通过",
+        "exit": 0,
+        "report": "docs/rust/reports/P0.3.md"
+      },
       "blocker": null
     },
     "P0.4": {
       "milestone": "P0",
-      "state": "todo",
+      "state": "done",
       "owner": "A0",
       "branch": "agent/P0.4",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/P0.4.md",
-      "report": "docs/rust/reports/P0.4.md",
-      "last_check": null,
+      "report": "docs/rust/reports/gate-P0.md",
+      "last_check": {
+        "cmd": "bash scripts/gate.sh P0 && python3 scripts/check_decisions.py --require D1,D2,D3,D4,D5,D6,D7,D8",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-P0.md"
+      },
       "blocker": null
     },
     "T8.1": {

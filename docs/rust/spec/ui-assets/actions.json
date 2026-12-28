@@ -1,0 +1,7027 @@
+{
+ "actions": [
+  {
+   "category": "",
+   "id": "FileMenu",
+   "image": "",
+   "name": "_File",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 41
+  },
+  {
+   "category": "",
+   "id": "EditMenu",
+   "image": "",
+   "name": "_Edit",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 42
+  },
+  {
+   "category": "",
+   "id": "InsertMenu",
+   "image": "",
+   "name": "_Insert",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 43
+  },
+  {
+   "category": "",
+   "id": "FormatMenu",
+   "image": "",
+   "name": "F_ormat",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 44
+  },
+  {
+   "category": "",
+   "id": "TreeMenu",
+   "image": "",
+   "name": "_Tree",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 45
+  },
+  {
+   "category": "",
+   "id": "ToolsMenu",
+   "image": "",
+   "name": "Too_ls",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 46
+  },
+  {
+   "category": "",
+   "id": "SearchMenu",
+   "image": "",
+   "name": "_Search",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 47
+  },
+  {
+   "category": "",
+   "id": "ViewMenu",
+   "image": "",
+   "name": "_View",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 48
+  },
+  {
+   "category": "",
+   "id": "BookmarksMenu",
+   "image": "",
+   "name": "_Bookmarks",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 49
+  },
+  {
+   "category": "",
+   "id": "HelpMenu",
+   "image": "",
+   "name": "_Help",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 50
+  },
+  {
+   "category": "",
+   "id": "TreeDateSubMenu",
+   "image": "ct_calendar",
+   "name": "Insert _Date Node",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 53
+  },
+  {
+   "category": "",
+   "id": "TreeMoveSubMenu",
+   "image": "ct_go-jump",
+   "name": "Node _Move",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 54
+  },
+  {
+   "category": "",
+   "id": "TreeSortSubMenu",
+   "image": "ct_sort-asc",
+   "name": "Nod_es Sort",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 55
+  },
+  {
+   "category": "",
+   "id": "BookmarksSubMenu",
+   "image": "ct_pin",
+   "name": "B_ookmarks",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 56
+  },
+  {
+   "category": "",
+   "id": "ImportSubMenu",
+   "image": "ct_import_in_cherrytree",
+   "name": "_Import",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 57
+  },
+  {
+   "category": "",
+   "id": "ExportSubMenu",
+   "image": "ct_export_from_cherrytree",
+   "name": "_Export",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 58
+  },
+  {
+   "category": "",
+   "id": "PrefSubMenu",
+   "image": "ct_preferences",
+   "name": "_Preferences",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 59
+  },
+  {
+   "category": "",
+   "id": "RecentDocsSubMenu",
+   "image": "ct_open",
+   "name": "_Recent Documents",
+   "shortcut": "",
+   "desc": "Open a Recent CherryTree Document",
+   "action": "[](){}",
+   "line": 60
+  },
+  {
+   "category": "",
+   "id": "ChangeCaseSubMenu",
+   "image": "ct_case_toggle",
+   "name": "C_hange Case",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 62
+  },
+  {
+   "category": "",
+   "id": "ListSubMenu",
+   "image": "ct_list_bulleted",
+   "name": "L_ist",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 63
+  },
+  {
+   "category": "",
+   "id": "JustifySubMenu",
+   "image": "ct_justify-center",
+   "name": "_Justify",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 64
+  },
+  {
+   "category": "",
+   "id": "FontSubMenu",
+   "image": "ct_fonts",
+   "name": "Toggle _Font Property",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 65
+  },
+  {
+   "category": "",
+   "id": "HeadingSubMenu",
+   "image": "ct_fmt-txt-h1",
+   "name": "_Toggle Heading Property",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 66
+  },
+  {
+   "category": "",
+   "id": "InsertSubMenu",
+   "image": "ct_insert",
+   "name": "I_nsert",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 67
+  },
+  {
+   "category": "",
+   "id": "FindSubMenu",
+   "image": "ct_find",
+   "name": "_Find",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 68
+  },
+  {
+   "category": "",
+   "id": "ReplaceSubMenu",
+   "image": "ct_find_replace",
+   "name": "_Replace",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 69
+  },
+  {
+   "category": "",
+   "id": "RowSubMenu",
+   "image": "ct_edit",
+   "name": "Ro_w",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 70
+  },
+  {
+   "category": "",
+   "id": "TableSubMenu",
+   "image": "ct_table_edit",
+   "name": "_Table",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 71
+  },
+  {
+   "category": "",
+   "id": "CodeBoxSubMenu",
+   "image": "ct_codebox_edit",
+   "name": "_CodeBox",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 72
+  },
+  {
+   "category": "",
+   "id": "FormattingSubMenu",
+   "image": "ct_fmt-txt",
+   "name": "F_ormat",
+   "shortcut": "",
+   "desc": "",
+   "action": "[](){}",
+   "line": 73
+  },
+  {
+   "category": "File",
+   "id": "ct_new_inst",
+   "image": "ct_new-instance",
+   "name": "_New Instance...",
+   "shortcut": "",
+   "desc": "Start a New Instance of CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::file_new)",
+   "line": 78
+  },
+  {
+   "category": "File",
+   "id": "ct_open_file",
+   "image": "ct_open",
+   "name": "_Open File...",
+   "shortcut": "<control>o",
+   "desc": "Open a CherryTree File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::file_open)",
+   "line": 80
+  },
+  {
+   "category": "File",
+   "id": "ct_open_folder",
+   "image": "ct_open",
+   "name": "Open Fo_lder...",
+   "shortcut": "<control><shift>o",
+   "desc": "Open a CherryTree Folder",
+   "action": "sigc::mem_fun(*pActions, &CtActions::folder_open)",
+   "line": 82
+  },
+  {
+   "category": "File",
+   "id": "ct_save",
+   "image": "ct_save",
+   "name": "_Save",
+   "shortcut": "<control>s",
+   "desc": "Save File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::file_save)",
+   "line": 84
+  },
+  {
+   "category": "File",
+   "id": "ct_vacuum",
+   "image": "ct_clear",
+   "name": "Save and _Vacuum",
+   "shortcut": "",
+   "desc": "Save File and Vacuum",
+   "action": "sigc::mem_fun(*pActions, &CtActions::file_vacuum)",
+   "line": 86
+  },
+  {
+   "category": "File",
+   "id": "ct_save_as",
+   "image": "ct_save-as",
+   "name": "Save _As...",
+   "shortcut": "<control><shift>s",
+   "desc": "Save File As",
+   "action": "sigc::mem_fun(*pActions, &CtActions::file_save_as)",
+   "line": 88
+  },
+  {
+   "category": "File",
+   "id": "print_page_setup",
+   "image": "ct_print",
+   "name": "Pa_ge Setup...",
+   "shortcut": "",
+   "desc": "Set up the Page for Printing",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_print_page_setup)",
+   "line": 90
+  },
+  {
+   "category": "File",
+   "id": "do_print",
+   "image": "ct_print",
+   "name": "P_rint...",
+   "shortcut": "<control>p",
+   "desc": "Print",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_print)",
+   "line": 92
+  },
+  {
+   "category": "File",
+   "id": "preferences_dlg",
+   "image": "ct_preferences",
+   "name": "_Preferences",
+   "shortcut": "<shift><alt>p",
+   "desc": "Preferences",
+   "action": "sigc::mem_fun(*pActions, &CtActions::dialog_preferences)",
+   "line": 94
+  },
+  {
+   "category": "File",
+   "id": "pref_import",
+   "image": "ct_import_in_cherrytree",
+   "name": "_Import Preferences...",
+   "shortcut": "",
+   "desc": "Import Preferences",
+   "action": "sigc::mem_fun(*pActions, &CtActions::preferences_import)",
+   "line": 96
+  },
+  {
+   "category": "File",
+   "id": "pref_export",
+   "image": "ct_export_from_cherrytree",
+   "name": "_Export Preferences...",
+   "shortcut": "",
+   "desc": "Export Preferences",
+   "action": "sigc::mem_fun(*pActions, &CtActions::preferences_export)",
+   "line": 98
+  },
+  {
+   "category": "File",
+   "id": "tree_parse_info",
+   "image": "ct_info",
+   "name": "Tree In_fo",
+   "shortcut": "",
+   "desc": "Tree Summary Information",
+   "action": "sigc::mem_fun(*pActions, &CtActions::tree_info)",
+   "line": 100
+  },
+  {
+   "category": "File",
+   "id": "doc_path_clip",
+   "image": "ct_edit_copy",
+   "name": "_Document Path to Clipboard",
+   "shortcut": "",
+   "desc": "Copy Document Path to Clipboard",
+   "action": "sigc::mem_fun(*pActions, &CtActions::doc_path_to_clipboard)",
+   "line": 102
+  },
+  {
+   "category": "File",
+   "id": "quit_app",
+   "image": "ct_quit-app",
+   "name": "_Quit",
+   "shortcut": "<control>q",
+   "desc": "Quit the Application",
+   "action": "sigc::mem_fun(*pActions, &CtActions::quit_or_hide_window)",
+   "line": 104
+  },
+  {
+   "category": "File",
+   "id": "exit_app",
+   "image": "ct_quit-app",
+   "name": "E_xit CherryTree",
+   "shortcut": "<control><shift>q",
+   "desc": "Exit from CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::quit_window)",
+   "line": 106
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "act_undo",
+   "image": "ct_undo",
+   "name": "_Undo",
+   "shortcut": "<control>z",
+   "desc": "Undo Last Operation",
+   "action": "sigc::mem_fun(*pActions, &CtActions::requested_step_back)",
+   "line": 111
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "act_redo",
+   "image": "ct_redo",
+   "name": "_Redo",
+   "shortcut": "<control>y",
+   "desc": "Redo Previously Discarded Operation",
+   "action": "sigc::mem_fun(*pActions, &CtActions::requested_step_ahead)",
+   "line": 113
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_image",
+   "image": "ct_image_insert",
+   "name": "Insert I_mage...",
+   "shortcut": "<shift><alt>i",
+   "desc": "Insert an Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_insert)",
+   "line": 115
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_latex",
+   "image": "ct_latex_insert",
+   "name": "Insert Late_x...",
+   "shortcut": "<shift><alt>g",
+   "desc": "Insert LatexBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_insert)",
+   "line": 117
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_table",
+   "image": "ct_table_insert",
+   "name": "Insert _Table...",
+   "shortcut": "<shift><alt>h",
+   "desc": "Insert a Table",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_insert)",
+   "line": 119
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_codebox",
+   "image": "ct_codebox_insert",
+   "name": "Insert _CodeBox...",
+   "shortcut": "<shift><alt>d",
+   "desc": "Insert a CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_insert)",
+   "line": 121
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_embfile",
+   "image": "ct_file_icon",
+   "name": "Insert _File...",
+   "shortcut": "<shift><alt>e",
+   "desc": "Insert File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_insert)",
+   "line": 123
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_link",
+   "image": "ct_link_handle",
+   "name": "Insert/Edit _Link...",
+   "shortcut": "<control>l",
+   "desc": "Insert a Link/Edit the Underlying Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_link)",
+   "line": 125
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "handle_anchor",
+   "image": "ct_anchor_insert",
+   "name": "Insert _Anchor...",
+   "shortcut": "<shift><alt>a",
+   "desc": "Insert an Anchor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_handle)",
+   "line": 127
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "insert_toc",
+   "image": "ct_index",
+   "name": "Insert T_OC and Headers Collapsors...",
+   "shortcut": "",
+   "desc": "Insert Table of Contents and Headers Collapsors/Expanders",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toc_insert)",
+   "line": 129
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "insert_timestamp",
+   "image": "ct_timestamp",
+   "name": "Insert Timestam_p",
+   "shortcut": "<shift><alt>m",
+   "desc": "Insert Timestamp",
+   "action": "sigc::mem_fun(*pActions, &CtActions::timestamp_insert)",
+   "line": 131
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "insert_special_char",
+   "image": "ct_insert",
+   "name": "Insert _Special Character...",
+   "shortcut": "",
+   "desc": "Insert a Special Character",
+   "action": "sigc::mem_fun(*pActions, &CtActions::special_char_insert)",
+   "line": 133
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "insert_horiz_rule",
+   "image": "ct_horiz_rule",
+   "name": "Insert _Horizontal Rule",
+   "shortcut": "<control>r",
+   "desc": "Insert Horizontal Rule",
+   "action": "sigc::mem_fun(*pActions, &CtActions::horizontal_rule_insert)",
+   "line": 135
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "case_down",
+   "image": "ct_case_lower",
+   "name": "_Lower Case of Selection/Word",
+   "shortcut": "<control>w",
+   "desc": "Lower the Case of the Selection/the Underlying Word",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_selection_lower_case)",
+   "line": 137
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "case_up",
+   "image": "ct_case_upper",
+   "name": "_Upper Case of Selection/Word",
+   "shortcut": "<control><shift>w",
+   "desc": "Upper the Case of the Selection/the Underlying Word",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_selection_upper_case)",
+   "line": 139
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "case_tggl",
+   "image": "ct_case_toggle",
+   "name": "_Toggle Case of Selection/Word",
+   "shortcut": "<control>g",
+   "desc": "Toggle the Case of the Selection/the Underlying Word",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_selection_toggle_case)",
+   "line": 141
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "cut_plain",
+   "image": "ct_edit_cut",
+   "name": "Cu_t as Plain Text",
+   "shortcut": "<control><shift>x",
+   "desc": "Cut as Plain Text, Discard the Rich Text Formatting",
+   "action": "sigc::mem_fun(*pActions, &CtActions::cut_as_plain_text)",
+   "line": 143
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "copy_plain",
+   "image": "ct_edit_copy",
+   "name": "_Copy as Plain Text",
+   "shortcut": "<control><shift>c",
+   "desc": "Copy as Plain Text, Discard the Rich Text Formatting",
+   "action": "sigc::mem_fun(*pActions, &CtActions::copy_as_plain_text)",
+   "line": 145
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "paste_plain",
+   "image": "ct_edit_paste",
+   "name": "_Paste as Plain Text",
+   "shortcut": "<control><shift>v",
+   "desc": "Paste as Plain Text, Discard the Rich Text Formatting",
+   "action": "sigc::mem_fun(*pActions, &CtActions::paste_as_plain_text)",
+   "line": 147
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "cut_row",
+   "image": "ct_edit_cut",
+   "name": "C_ut Row",
+   "shortcut": "<shift><alt>x",
+   "desc": "Cut the Current Row/Selected Rows",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_cut)",
+   "line": 149
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "copy_row",
+   "image": "ct_edit_copy",
+   "name": "C_opy Row",
+   "shortcut": "<shift><alt>c",
+   "desc": "Copy the Current Row/Selected Rows",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_copy)",
+   "line": 151
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "del_row",
+   "image": "ct_edit_delete",
+   "name": "De_lete Row",
+   "shortcut": "<control>k",
+   "desc": "Delete the Current Row/Selected Rows",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_delete)",
+   "line": 153
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "dup_row",
+   "image": "ct_add",
+   "name": "_Duplicate Row",
+   "shortcut": "<control>d",
+   "desc": "Duplicate the Current Row/Selection",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_selection_duplicate)",
+   "line": 155
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "mv_up_row",
+   "image": "ct_go-up",
+   "name": "_Move Up Row",
+   "shortcut": "<alt>Up",
+   "desc": "Move Up the Current Row/Selected Rows",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_up)",
+   "line": 157
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "mv_down_row",
+   "image": "ct_go-down",
+   "name": "Mo_ve Down Row",
+   "shortcut": "<alt>Down",
+   "desc": "Move Down the Current Row/Selected Rows",
+   "action": "sigc::mem_fun(*pActions, &CtActions::text_row_down)",
+   "line": 159
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut Table",
+   "shortcut": "",
+   "desc": "Cut the Selected Table",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_cut)",
+   "line": 162
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Table",
+   "shortcut": "",
+   "desc": "Copy the Selected Table",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_copy)",
+   "line": 164
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_delete",
+   "image": "ct_edit_delete",
+   "name": "_Delete Table",
+   "shortcut": "",
+   "desc": "Delete the Selected Table",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_delete)",
+   "line": 166
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_add",
+   "image": "ct_add",
+   "name": "_Add Column",
+   "shortcut": "",
+   "desc": "Add a Table Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_add)",
+   "line": 168
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_cut",
+   "image": "ct_edit_cut",
+   "name": "Cu_t Column",
+   "shortcut": "",
+   "desc": "Cut a Table Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_cut)",
+   "line": 170
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Column",
+   "shortcut": "",
+   "desc": "Copy a Table Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_copy)",
+   "line": 172
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_paste",
+   "image": "ct_edit_paste",
+   "name": "_Paste Column",
+   "shortcut": "",
+   "desc": "Paste a Table Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_paste)",
+   "line": 174
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_delete",
+   "image": "ct_edit_delete",
+   "name": "De_lete Column",
+   "shortcut": "",
+   "desc": "Delete the Selected Table Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_delete)",
+   "line": 176
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_left",
+   "image": "ct_go-back",
+   "name": "Move Column _Left",
+   "shortcut": "<control><shift>b",
+   "desc": "Move the Selected Column Left",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_left)",
+   "line": 178
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_right",
+   "image": "ct_go-forward",
+   "name": "Move Column _Right",
+   "shortcut": "<control><shift>m",
+   "desc": "Move the Selected Column Right",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_right)",
+   "line": 180
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_increase_width",
+   "image": "ct_go-forward",
+   "name": "Increase Column Width",
+   "shortcut": "<alt>greater",
+   "desc": "Increase the Width of the Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_increase_width)",
+   "line": 182
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_column_decrease_width",
+   "image": "ct_go-back",
+   "name": "Decrease Column Width",
+   "shortcut": "<alt>less",
+   "desc": "Decrease the Width of the Column",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_column_decrease_width)",
+   "line": 185
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_add",
+   "image": "ct_add",
+   "name": "_Add Row",
+   "shortcut": "<control>comma",
+   "desc": "Add a Table Row",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_add)",
+   "line": 188
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_cut",
+   "image": "ct_edit_cut",
+   "name": "Cu_t Row",
+   "shortcut": "",
+   "desc": "Cut a Table Row",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_cut)",
+   "line": 190
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Row",
+   "shortcut": "",
+   "desc": "Copy a Table Row",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_copy)",
+   "line": 192
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_paste",
+   "image": "ct_edit_paste",
+   "name": "_Paste Row",
+   "shortcut": "",
+   "desc": "Paste a Table Row",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_paste)",
+   "line": 194
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_delete",
+   "image": "ct_edit_delete",
+   "name": "De_lete Row",
+   "shortcut": "<shift><alt>q",
+   "desc": "Delete the Selected Table Row",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_delete)",
+   "line": 196
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_up",
+   "image": "ct_go-up",
+   "name": "Move Row _Up",
+   "shortcut": "<control><shift>j",
+   "desc": "Move the Selected Row Up",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_up)",
+   "line": 198
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_row_down",
+   "image": "ct_go-down",
+   "name": "Move Row _Down",
+   "shortcut": "<control>j",
+   "desc": "Move the Selected Row Down",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_row_down)",
+   "line": 200
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_rows_sort_descending",
+   "image": "ct_sort-desc",
+   "name": "Sort Rows De_scending",
+   "shortcut": "",
+   "desc": "Sort all the Rows Descending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_rows_sort_descending)",
+   "line": 202
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_rows_sort_ascending",
+   "image": "ct_sort-asc",
+   "name": "Sort Rows As_cending",
+   "shortcut": "",
+   "desc": "Sort all the Rows Ascending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_rows_sort_ascending)",
+   "line": 204
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_edit_properties",
+   "image": "ct_table_edit",
+   "name": "_Edit Table Properties...",
+   "shortcut": "",
+   "desc": "Edit the Table Properties",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_edit_properties)",
+   "line": 206
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "table_export",
+   "image": "ct_table_save",
+   "name": "_Table Export...",
+   "shortcut": "",
+   "desc": "Export Table as CSV File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::table_export)",
+   "line": 208
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_change_properties",
+   "image": "ct_codebox_edit",
+   "name": "Change CodeBox _Properties...",
+   "shortcut": "<shift><alt>u",
+   "desc": "Edit the Properties of the CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_change_properties)",
+   "line": 211
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_load_from_file",
+   "image": "ct_from_txt",
+   "name": "CodeBox _Load From Text File...",
+   "shortcut": "",
+   "desc": "Load the CodeBox Content From a Text File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_load_from_file)",
+   "line": 213
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_save_to_file",
+   "image": "ct_to_txt",
+   "name": "CodeBox _Save To Text File...",
+   "shortcut": "",
+   "desc": "Save the CodeBox Content To a Text File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_save_to_file)",
+   "line": 215
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut CodeBox",
+   "shortcut": "",
+   "desc": "Cut the Selected CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_cut)",
+   "line": 217
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy CodeBox",
+   "shortcut": "",
+   "desc": "Copy the Selected CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_copy)",
+   "line": 219
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_copy_content",
+   "image": "ct_edit_copy",
+   "name": "_Copy CodeBox Content",
+   "shortcut": "",
+   "desc": "Copy the Content of the Selected CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_copy_content)",
+   "line": 221
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_delete",
+   "image": "ct_edit_delete",
+   "name": "_Delete CodeBox",
+   "shortcut": "",
+   "desc": "Delete the Selected CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_delete)",
+   "line": 223
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_delete_keeping_text",
+   "image": "ct_edit_delete",
+   "name": "Delete CodeBox _Keep Content",
+   "shortcut": "",
+   "desc": "Delete the Selected CodeBox But Keep Its Content",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_delete_keeping_text)",
+   "line": 225
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_increase_width",
+   "image": "ct_go-forward",
+   "name": "Increase CodeBox Width",
+   "shortcut": "<alt>parenright",
+   "desc": "Increase the Width of the CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_increase_width)",
+   "line": 227
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_decrease_width",
+   "image": "ct_go-back",
+   "name": "Decrease CodeBox Width",
+   "shortcut": "<alt>parenleft",
+   "desc": "Decrease the Width of the CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_decrease_width)",
+   "line": 230
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_increase_height",
+   "image": "ct_go-down",
+   "name": "Increase CodeBox Height",
+   "shortcut": "<control><shift>i",
+   "desc": "Increase the Height of the CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_increase_height)",
+   "line": 233
+  },
+  {
+   "category": "Edit/Insert",
+   "id": "codebox_decrease_height",
+   "image": "ct_go-up",
+   "name": "Decrease CodeBox Height",
+   "shortcut": "<control><shift>u",
+   "desc": "Decrease the Height of the CodeBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::codebox_decrease_height)",
+   "line": 236
+  },
+  {
+   "category": "Format",
+   "id": "fmt_clone",
+   "image": "ct_fmt-txt-clone",
+   "name": "Format Clo_ne",
+   "shortcut": "",
+   "desc": "Clone the Text Format Type at Cursor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::save_tags_at_cursor_as_latest)",
+   "line": 242
+  },
+  {
+   "category": "Format",
+   "id": "fmt_latest",
+   "image": "ct_fmt-txt-latest",
+   "name": "Repeat _Last Format",
+   "shortcut": "F7",
+   "desc": "Repeat Latest Text Format Type",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tags_latest)",
+   "line": 244
+  },
+  {
+   "category": "Format",
+   "id": "fmt_rm",
+   "image": "ct_fmt-txt-clear",
+   "name": "_Remove Formatting",
+   "shortcut": "<control><shift>r",
+   "desc": "Remove the Formatting from the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::remove_text_formatting)",
+   "line": 246
+  },
+  {
+   "category": "Format",
+   "id": "fmt_color_fg",
+   "image": "ct_color_fg",
+   "name": "Text _Color Foreground",
+   "shortcut": "<shift><alt>f",
+   "desc": "Change the Color of the Selected Text Foreground",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_foreground)",
+   "line": 248
+  },
+  {
+   "category": "Format",
+   "id": "fmt_color_bg",
+   "image": "ct_color_bg",
+   "name": "Text C_olor Background",
+   "shortcut": "<shift><alt>b",
+   "desc": "Change the Color of the Selected Text Background",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_background)",
+   "line": 250
+  },
+  {
+   "category": "Format",
+   "id": "fmt_bold",
+   "image": "ct_fmt-txt-bold",
+   "name": "Toggle _Bold Property",
+   "shortcut": "<control>b",
+   "desc": "Toggle Bold Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_bold)",
+   "line": 252
+  },
+  {
+   "category": "Format",
+   "id": "fmt_italic",
+   "image": "ct_fmt-txt-italic",
+   "name": "Toggle _Italic Property",
+   "shortcut": "<control>i",
+   "desc": "Toggle Italic Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_italic)",
+   "line": 254
+  },
+  {
+   "category": "Format",
+   "id": "fmt_underline",
+   "image": "ct_fmt-txt-underline",
+   "name": "Toggle _Underline Property",
+   "shortcut": "<control>u",
+   "desc": "Toggle Underline Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_underline)",
+   "line": 256
+  },
+  {
+   "category": "Format",
+   "id": "fmt_strikethrough",
+   "image": "ct_fmt-txt-strikethrough",
+   "name": "Toggle Stri_kethrough Property",
+   "shortcut": "<control>e",
+   "desc": "Toggle Strikethrough Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_strikethrough)",
+   "line": 258
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h1",
+   "image": "ct_fmt-txt-h1",
+   "name": "Toggle h_1 Property",
+   "shortcut": "<control>1",
+   "desc": "Toggle h1 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h1)",
+   "line": 260
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h2",
+   "image": "ct_fmt-txt-h2",
+   "name": "Toggle h_2 Property",
+   "shortcut": "<control>2",
+   "desc": "Toggle h2 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h2)",
+   "line": 262
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h3",
+   "image": "ct_fmt-txt-h3",
+   "name": "Toggle h_3 Property",
+   "shortcut": "<control>3",
+   "desc": "Toggle h3 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h3)",
+   "line": 264
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h4",
+   "image": "ct_fmt-txt-h4",
+   "name": "Toggle h_4 Property",
+   "shortcut": "<control>4",
+   "desc": "Toggle h4 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h4)",
+   "line": 266
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h5",
+   "image": "ct_fmt-txt-h5",
+   "name": "Toggle h_5 Property",
+   "shortcut": "<control>5",
+   "desc": "Toggle h5 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h5)",
+   "line": 268
+  },
+  {
+   "category": "Format",
+   "id": "fmt_h6",
+   "image": "ct_fmt-txt-h6",
+   "name": "Toggle h_6 Property",
+   "shortcut": "<control>6",
+   "desc": "Toggle h6 Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_h6)",
+   "line": 270
+  },
+  {
+   "category": "Format",
+   "id": "fmt_small",
+   "image": "ct_fmt-txt-small",
+   "name": "Toggle _Small Property",
+   "shortcut": "<control>7",
+   "desc": "Toggle Small Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_small)",
+   "line": 272
+  },
+  {
+   "category": "Format",
+   "id": "fmt_subscript",
+   "image": "ct_fmt-txt-subscript",
+   "name": "Toggle Su_bscript Property",
+   "shortcut": "<control>8",
+   "desc": "Toggle Subscript Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_subscript)",
+   "line": 274
+  },
+  {
+   "category": "Format",
+   "id": "fmt_superscript",
+   "image": "ct_fmt-txt-superscript",
+   "name": "Toggle Su_perscript Property",
+   "shortcut": "<control>9",
+   "desc": "Toggle Superscript Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_superscript)",
+   "line": 276
+  },
+  {
+   "category": "Format",
+   "id": "fmt_monospace",
+   "image": "ct_fmt-txt-monospace",
+   "name": "Toggle _Monospace Property",
+   "shortcut": "<control>m",
+   "desc": "Toggle Monospace Property of the Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_monospace)",
+   "line": 278
+  },
+  {
+   "category": "Format",
+   "id": "handle_bull_list",
+   "image": "ct_list_bulleted",
+   "name": "Set/Unset _Bulleted List",
+   "shortcut": "<shift><alt>l",
+   "desc": "Set/Unset the Current Paragraph/Selection as a Bulleted List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::list_bulleted_handler)",
+   "line": 280
+  },
+  {
+   "category": "Format",
+   "id": "handle_num_list",
+   "image": "ct_list_numbered",
+   "name": "Set/Unset _Numbered List",
+   "shortcut": "<shift><alt>n",
+   "desc": "Set/Unset the Current Paragraph/Selection as a Numbered List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::list_numbered_handler)",
+   "line": 282
+  },
+  {
+   "category": "Format",
+   "id": "handle_todo_list",
+   "image": "ct_list_todo",
+   "name": "Set/Unset _To-Do List",
+   "shortcut": "<shift><alt>t",
+   "desc": "Set/Unset the Current Paragraph/Selection as a To-Do List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::list_todo_handler)",
+   "line": 284
+  },
+  {
+   "category": "Format",
+   "id": "fmt_justify_left",
+   "image": "ct_justify-left",
+   "name": "Justify _Left",
+   "shortcut": "",
+   "desc": "Justify Left the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_justify_left)",
+   "line": 286
+  },
+  {
+   "category": "Format",
+   "id": "fmt_justify_center",
+   "image": "ct_justify-center",
+   "name": "Justify _Center",
+   "shortcut": "",
+   "desc": "Justify Center the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_justify_center)",
+   "line": 288
+  },
+  {
+   "category": "Format",
+   "id": "fmt_justify_right",
+   "image": "ct_justify-right",
+   "name": "Justify _Right",
+   "shortcut": "",
+   "desc": "Justify Right the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_justify_right)",
+   "line": 290
+  },
+  {
+   "category": "Format",
+   "id": "fmt_justify_fill",
+   "image": "ct_justify-fill",
+   "name": "Justify _Fill",
+   "shortcut": "",
+   "desc": "Justify Fill the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_justify_fill)",
+   "line": 292
+  },
+  {
+   "category": "Format",
+   "id": "fmt_indent",
+   "image": "ct_fmt-indent",
+   "name": "_Indent Paragraph",
+   "shortcut": "<control>greater",
+   "desc": "Indent the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_indent)",
+   "line": 294
+  },
+  {
+   "category": "Format",
+   "id": "fmt_unindent",
+   "image": "ct_fmt-unindent",
+   "name": "_Unindent Paragraph",
+   "shortcut": "<control>less",
+   "desc": "Unindent the Current Paragraph",
+   "action": "sigc::mem_fun(*pActions, &CtActions::reduce_tag_indent)",
+   "line": 296
+  },
+  {
+   "category": "Format",
+   "id": "head_expand",
+   "image": "ct_arrow-down",
+   "name": "_Expand TOC Headers",
+   "shortcut": "",
+   "desc": "Expand TOC Headers",
+   "action": "sigc::mem_fun(*pActions, &CtActions::headers_toc_expand)",
+   "line": 298
+  },
+  {
+   "category": "Format",
+   "id": "head_collapse",
+   "image": "ct_arrow-left",
+   "name": "_Collapse TOC Headers",
+   "shortcut": "",
+   "desc": "Collapse TOC Headers",
+   "action": "sigc::mem_fun(*pActions, &CtActions::headers_toc_collapse)",
+   "line": 300
+  },
+  {
+   "category": "Tools",
+   "id": "spellcheck_toggle",
+   "image": "ct_spell-check",
+   "name": "Enable/Disable _Spell Check",
+   "shortcut": "<shift><alt>s",
+   "desc": "Toggle Enable/Disable Spell Check",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_ena_dis_spellcheck)",
+   "line": 305
+  },
+  {
+   "category": "Tools",
+   "id": "vim_mode_toggle",
+   "image": "ct_vim",
+   "name": "Enable/Disable _VIM Mode",
+   "shortcut": "",
+   "desc": "Toggle Enable/Disable VIM Mode",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_ena_dis_vim_mode)",
+   "line": 308
+  },
+  {
+   "category": "Tools",
+   "id": "strip_trail_spaces",
+   "image": "ct_clear",
+   "name": "Stri_p Trailing Spaces",
+   "shortcut": "",
+   "desc": "Strip Trailing Spaces",
+   "action": "sigc::mem_fun(*pActions, &CtActions::strip_trailing_spaces)",
+   "line": 311
+  },
+  {
+   "category": "Tools",
+   "id": "repl_tabs_spaces",
+   "image": "ct_find_replace",
+   "name": "_Replace Tabs with Spaces",
+   "shortcut": "",
+   "desc": "Replace Tabs with Spaces",
+   "action": "sigc::mem_fun(*pActions, &CtActions::replace_tabs_with_spaces)",
+   "line": 313
+  },
+  {
+   "category": "Tools",
+   "id": "command_palette",
+   "image": "ct_execute",
+   "name": "_Command Palette...",
+   "shortcut": "<control><shift>p",
+   "desc": "Command Palette",
+   "action": "sigc::mem_fun(*pActions, &CtActions::command_palette)",
+   "line": 315
+  },
+  {
+   "category": "Tools",
+   "id": "exec_code_all",
+   "image": "ct_play",
+   "name": "_Execute Code All",
+   "shortcut": "F5",
+   "desc": "Execute All Code in CodeBox or Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::exec_code_all)",
+   "line": 317
+  },
+  {
+   "category": "Tools",
+   "id": "exec_code_los",
+   "image": "ct_play",
+   "name": "E_xecute Code Line or Selection",
+   "shortcut": "<control>F5",
+   "desc": "Execute Code from Current Line or Selected Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::exec_code_line_or_selection)",
+   "line": 319
+  },
+  {
+   "category": "Tree",
+   "id": "go_node_prev",
+   "image": "ct_go-back",
+   "name": "Go _Back",
+   "shortcut": "<alt>Left",
+   "desc": "Go to the Previous Visited Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_go_back)",
+   "line": 324
+  },
+  {
+   "category": "Tree",
+   "id": "go_node_next",
+   "image": "ct_go-forward",
+   "name": "Go _Forward",
+   "shortcut": "<alt>Right",
+   "desc": "Go to the Next Visited Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_go_forward)",
+   "line": 326
+  },
+  {
+   "category": "Tree",
+   "id": "tree_add_node",
+   "image": "ct_tree-node-add",
+   "name": "Add _Node...",
+   "shortcut": "<control>n",
+   "desc": "Add a Node having the same Parent of the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_add)",
+   "line": 328
+  },
+  {
+   "category": "Tree",
+   "id": "tree_add_subnode",
+   "image": "ct_tree-subnode-add",
+   "name": "Add _Subnode...",
+   "shortcut": "<control><shift>n",
+   "desc": "Add a Child Node to the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_child_add)",
+   "line": 330
+  },
+  {
+   "category": "Tree",
+   "id": "tree_dup_node",
+   "image": "ct_tree-node-dupl",
+   "name": "_Duplicate Node",
+   "shortcut": "<control><shift>d",
+   "desc": "Duplicate the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_duplicate)",
+   "line": 332
+  },
+  {
+   "category": "Tree",
+   "id": "tree_dup_node_subnodes",
+   "image": "ct_tree-nodesub-dupl",
+   "name": "Duplicate Node _and Subnodes",
+   "shortcut": "",
+   "desc": "Duplicate the Selected Node and the Subnodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_subnodes_duplicate)",
+   "line": 334
+  },
+  {
+   "category": "Tree",
+   "id": "tree_shared_node",
+   "image": "ct_tree-node-shared",
+   "name": "_Create Shared Node",
+   "shortcut": "",
+   "desc": "Create a New Node Sharing the Same Data of the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_make_shared)",
+   "line": 336
+  },
+  {
+   "category": "Tree",
+   "id": "tree_copy_node_subnodes",
+   "image": "ct_edit_copy",
+   "name": "Copy Node and S_ubnodes",
+   "shortcut": "",
+   "desc": "Copy the Selected Node and the Subnodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_subnodes_copy)",
+   "line": 338
+  },
+  {
+   "category": "Tree",
+   "id": "tree_paste_node_subnodes",
+   "image": "ct_edit_paste",
+   "name": "_Paste Node and Subnodes",
+   "shortcut": "",
+   "desc": "Paste the Copied Node and Subnodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_subnodes_paste)",
+   "line": 340
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_date_root",
+   "image": "ct_calendar",
+   "name": "Insert _Today's Node Under Tree Root",
+   "shortcut": "F8",
+   "desc": "Insert a Node with Hierarchy Year/Month/Day for Today Under the Tree Root",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_date_from_root)",
+   "line": 342
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_date_sel",
+   "image": "ct_calendar",
+   "name": "Insert Toda_y's Node Under Selected Node",
+   "shortcut": "<control>F8",
+   "desc": "Insert a Node with Hierarchy Year/Month/Day for Today Under the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_date_from_sel)",
+   "line": 344
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_date_tomorrow_root",
+   "image": "ct_calendar",
+   "name": "Insert T_omorrow's Node Under Tree Root",
+   "shortcut": "",
+   "desc": "Insert a Node with Hierarchy Year/Month/Day for Tomorrow Under the Tree Root",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_date_tomorrow_from_root)",
+   "line": 346
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_date_tomorrow_sel",
+   "image": "ct_calendar",
+   "name": "Insert Tomorro_w's Node Under Selected Node",
+   "shortcut": "",
+   "desc": "Insert a Node with Hierarchy Year/Month/Day for Tomorrow Under the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_date_tomorrow_from_sel)",
+   "line": 348
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_prop",
+   "image": "ct_cherry_edit",
+   "name": "C_hange Node Properties...",
+   "shortcut": "F2",
+   "desc": "Edit the Properties of the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_edit)",
+   "line": 350
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_toggle_ro",
+   "image": "ct_locked",
+   "name": "Toggle _Read Only",
+   "shortcut": "<shift><alt>r",
+   "desc": "Toggle the Read Only Property of the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_toggle_read_only)",
+   "line": 352
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_link",
+   "image": "ct_node_link",
+   "name": "Cop_y Link to Node",
+   "shortcut": "",
+   "desc": "Copy Link to the Selected Node to Clipboard",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_link_to_clipboard)",
+   "line": 354
+  },
+  {
+   "category": "Tree",
+   "id": "child_nodes_inherit_syntax",
+   "image": "ct_execute",
+   "name": "Children _Inherit Syntax",
+   "shortcut": "",
+   "desc": "Change the Selected Node's Children Syntax Highlighting to the Parent's Syntax Highlighting",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_inherit_syntax)",
+   "line": 356
+  },
+  {
+   "category": "Tree",
+   "id": "handle_bookmarks",
+   "image": "ct_edit",
+   "name": "_Handle Bookmarks...",
+   "shortcut": "",
+   "desc": "Handle the Bookmarks List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::bookmarks_handle)",
+   "line": 359
+  },
+  {
+   "category": "Tree",
+   "id": "node_bookmark",
+   "image": "ct_pin-add",
+   "name": "Add to Boo_kmarks",
+   "shortcut": "<control><shift>k",
+   "desc": "Add the Current Node to the Bookmarks List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::bookmark_curr_node)",
+   "line": 361
+  },
+  {
+   "category": "Tree",
+   "id": "node_unbookmark",
+   "image": "ct_pin-remove",
+   "name": "Remove from Boo_kmarks",
+   "shortcut": "<shift><alt>k",
+   "desc": "Remove the Current Node from the Bookmarks List",
+   "action": "sigc::mem_fun(*pActions, &CtActions::bookmark_curr_node_remove)",
+   "line": 363
+  },
+  {
+   "category": "Tree",
+   "id": "nodes_all_expand",
+   "image": "ct_zoom-in",
+   "name": "E_xpand All Nodes",
+   "shortcut": "<control><shift>e",
+   "desc": "Expand All the Tree Nodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::nodes_expand_all)",
+   "line": 365
+  },
+  {
+   "category": "Tree",
+   "id": "nodes_all_collapse",
+   "image": "ct_zoom-out",
+   "name": "_Collapse All Nodes",
+   "shortcut": "<control><shift>l",
+   "desc": "Collapse All the Tree Nodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::nodes_collapse_all)",
+   "line": 367
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_up",
+   "image": "ct_go-up",
+   "name": "Node _Up",
+   "shortcut": "<shift><alt>Up",
+   "desc": "Move the Selected Node Up",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_up)",
+   "line": 369
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_down",
+   "image": "ct_go-down",
+   "name": "Node _Down",
+   "shortcut": "<shift><alt>Down",
+   "desc": "Move the Selected Node Down",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_down)",
+   "line": 371
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_left",
+   "image": "ct_go-back",
+   "name": "Node _Left",
+   "shortcut": "<shift><alt>Left",
+   "desc": "Move the Selected Node Left",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_left)",
+   "line": 373
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_right",
+   "image": "ct_go-forward",
+   "name": "Node _Right",
+   "shortcut": "<shift><alt>Right",
+   "desc": "Move the Selected Node Right",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_right)",
+   "line": 375
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_new_father",
+   "image": "ct_go-jump",
+   "name": "Node Change _Parent...",
+   "shortcut": "<shift><alt>j",
+   "desc": "Change the Selected Node's Parent",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_change_father)",
+   "line": 377
+  },
+  {
+   "category": "Tree",
+   "id": "tree_all_sort_asc",
+   "image": "ct_sort-asc",
+   "name": "Sort Tree _Ascending",
+   "shortcut": "",
+   "desc": "Sort the Tree Ascending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::tree_sort_ascending)",
+   "line": 379
+  },
+  {
+   "category": "Tree",
+   "id": "tree_all_sort_desc",
+   "image": "ct_sort-desc",
+   "name": "Sort Tree _Descending",
+   "shortcut": "",
+   "desc": "Sort the Tree Descending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::tree_sort_descending)",
+   "line": 381
+  },
+  {
+   "category": "Tree",
+   "id": "tree_sibl_sort_asc",
+   "image": "ct_sort-asc",
+   "name": "Sort Siblings A_scending",
+   "shortcut": "",
+   "desc": "Sort all the Siblings of the Selected Node Ascending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_siblings_sort_ascending)",
+   "line": 383
+  },
+  {
+   "category": "Tree",
+   "id": "tree_sibl_sort_desc",
+   "image": "ct_sort-desc",
+   "name": "Sort Siblings D_escending",
+   "shortcut": "",
+   "desc": "Sort all the Siblings of the Selected Node Descending",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_siblings_sort_descending)",
+   "line": 385
+  },
+  {
+   "category": "Tree",
+   "id": "tree_node_del",
+   "image": "ct_edit_delete",
+   "name": "De_lete Node",
+   "shortcut": "",
+   "desc": "Delete the Selected Node",
+   "action": "sigc::mem_fun(*pActions, &CtActions::node_delete)",
+   "line": 387
+  },
+  {
+   "category": "Find/Replace",
+   "id": "select_node",
+   "image": "ct_find",
+   "name": "_Quick Node Selection...",
+   "shortcut": "<control><shift>g",
+   "desc": "Quick Node Selection",
+   "action": "sigc::mem_fun(*pActions, &CtActions::command_selnode)",
+   "line": 392
+  },
+  {
+   "category": "Find/Replace",
+   "id": "find_in_node_names",
+   "image": "ct_find",
+   "name": "Find in _Nodes Names and Tags...",
+   "shortcut": "<control>t",
+   "desc": "Find in Nodes Names and Tags",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_a_node)",
+   "line": 394
+  },
+  {
+   "category": "Find/Replace",
+   "id": "find_in_node",
+   "image": "ct_find_sel",
+   "name": "_Find in Node Content...",
+   "shortcut": "<control>f",
+   "desc": "Find into the Selected Node Content",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_in_selected_node)",
+   "line": 396
+  },
+  {
+   "category": "Find/Replace",
+   "id": "find_in_allnodes",
+   "image": "ct_find_all",
+   "name": "Find _in Multiple Nodes...",
+   "shortcut": "<control><shift>f",
+   "desc": "Find in Multiple Nodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_in_multiple_nodes_act)",
+   "line": 398
+  },
+  {
+   "category": "Find/Replace",
+   "id": "find_iter_fw",
+   "image": "ct_find_again",
+   "name": "Find _Again",
+   "shortcut": "F3",
+   "desc": "Iterate the Last Find Operation",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_again)",
+   "line": 400
+  },
+  {
+   "category": "Find/Replace",
+   "id": "find_iter_bw",
+   "image": "ct_find_back",
+   "name": "Find _Back",
+   "shortcut": "F4",
+   "desc": "Iterate the Last Find Operation in Opposite Direction",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_back)",
+   "line": 402
+  },
+  {
+   "category": "Find/Replace",
+   "id": "replace_in_node",
+   "image": "ct_replace_sel",
+   "name": "_Replace in Node Content...",
+   "shortcut": "<control>h",
+   "desc": "Replace into the Selected Node Content",
+   "action": "sigc::mem_fun(*pActions, &CtActions::replace_in_selected_node)",
+   "line": 404
+  },
+  {
+   "category": "Find/Replace",
+   "id": "replace_in_allnodes",
+   "image": "ct_replace_all",
+   "name": "Replace in _Multiple Nodes...",
+   "shortcut": "<control><shift>h",
+   "desc": "Replace in Multiple Nodes",
+   "action": "sigc::mem_fun(*pActions, &CtActions::replace_in_multiple_nodes)",
+   "line": 406
+  },
+  {
+   "category": "Find/Replace",
+   "id": "replace_iter_fw",
+   "image": "ct_replace_again",
+   "name": "Replace A_gain",
+   "shortcut": "F6",
+   "desc": "Iterate the Last Replace Operation",
+   "action": "sigc::mem_fun(*pActions, &CtActions::replace_again)",
+   "line": 409
+  },
+  {
+   "category": "Find/Replace",
+   "id": "toggle_show_allmatches_dlg",
+   "image": "ct_find",
+   "name": "Show All Matches _Dialog...",
+   "shortcut": "<control><shift>a",
+   "desc": "Show Search All Matches Dialog",
+   "action": "sigc::mem_fun(*pActions, &CtActions::find_allmatchesdialog_restore)",
+   "line": 411
+  },
+  {
+   "category": "Find/Replace",
+   "id": "tree_clear_exclude_from_search",
+   "image": "ct_clear",
+   "name": "_Clear All Exclusions From Search",
+   "shortcut": "",
+   "desc": "Clear All Tree Nodes Properties of Exclusions From Search",
+   "action": "sigc::mem_fun(*pActions, &CtActions::tree_clear_property_exclude_from_search)",
+   "line": 414
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_tree",
+   "image": "ct_cherries",
+   "name": "Show/Hide _Tree Explorer",
+   "shortcut": "F9",
+   "desc": "Toggle Show/Hide Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_tree)",
+   "line": 419
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_vte",
+   "image": "ct_term",
+   "name": "Show/Hide Te_rminal",
+   "shortcut": "<control>F9",
+   "desc": "Toggle Show/Hide Terminal",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_vte)",
+   "line": 422
+  },
+  {
+   "category": "View",
+   "id": "toggle_focus_vte_text",
+   "image": "ct_go-jump",
+   "name": "Toggle Focus Terminal/Te_xt",
+   "shortcut": "<control><shift>t",
+   "desc": "Toggle Focus Between Terminal and Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_focus_vte_text)",
+   "line": 424
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_menubar",
+   "image": "ct_menubar",
+   "name": "Show/Hide _Menubar",
+   "shortcut": "F12",
+   "desc": "Toggle Show/Hide Menubar",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_menubar)",
+   "line": 427
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_toolbar",
+   "image": "ct_toolbar",
+   "name": "Show/Hide Tool_bar",
+   "shortcut": "",
+   "desc": "Toggle Show/Hide Toolbar",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_toolbars)",
+   "line": 429
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_statusbar",
+   "image": "ct_statusbar",
+   "name": "Show/Hide _Statusbar",
+   "shortcut": "",
+   "desc": "Toggle Show/Hide Statusbar",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_statusbar)",
+   "line": 431
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_treelines",
+   "image": "ct_treelines",
+   "name": "Show/Hide _Lines Node Parent to Children",
+   "shortcut": "",
+   "desc": "Toggle Show/Hide Lines Between Node Parent and Children",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_tree_lines)",
+   "line": 433
+  },
+  {
+   "category": "View",
+   "id": "toggle_show_node_name_head",
+   "image": "ct_node_name_header",
+   "name": "Show/Hide Node Name _Header",
+   "shortcut": "",
+   "desc": "Toggle Show/Hide Node Name Header",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_node_name_header)",
+   "line": 435
+  },
+  {
+   "category": "View",
+   "id": "toggle_focus_tree_text",
+   "image": "ct_go-jump",
+   "name": "Toggle _Focus Tree/Text",
+   "shortcut": "<control>Tab",
+   "desc": "Toggle Focus Between Tree and Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_focus_tree_text)",
+   "line": 437
+  },
+  {
+   "category": "View",
+   "id": "toolbar_icons_size_p",
+   "image": "ct_add",
+   "name": "_Increase Toolbar Icons Size",
+   "shortcut": "",
+   "desc": "Increase the Size of the Toolbar Icons",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toolbar_icons_size_increase)",
+   "line": 439
+  },
+  {
+   "category": "View",
+   "id": "toolbar_icons_size_m",
+   "image": "ct_remove",
+   "name": "_Decrease Toolbar Icons Size",
+   "shortcut": "",
+   "desc": "Decrease the Size of the Toolbar Icons",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toolbar_icons_size_decrease)",
+   "line": 441
+  },
+  {
+   "category": "View",
+   "id": "more_visit_nnh",
+   "image": "ct_add",
+   "name": "More Last _Visited Nodes on Node Name Header",
+   "shortcut": "",
+   "desc": "Increase the Number of Last Visited Nodes on Node Name Header",
+   "action": "sigc::mem_fun(*pActions, &CtActions::more_nodes_on_node_name_header)",
+   "line": 443
+  },
+  {
+   "category": "View",
+   "id": "less_visit_nnh",
+   "image": "ct_remove",
+   "name": "L_ess Last Visited Nodes on Node Name Header",
+   "shortcut": "",
+   "desc": "Decrease the Number of Last Visited Nodes on Node Name Header",
+   "action": "sigc::mem_fun(*pActions, &CtActions::less_nodes_on_node_name_header)",
+   "line": 445
+  },
+  {
+   "category": "View",
+   "id": "toggle_fullscreen",
+   "image": "ct_fullscreen",
+   "name": "Full Screen _On/Off",
+   "shortcut": "F11",
+   "desc": "Toggle Full Screen On/Off",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_fullscreen)",
+   "line": 447
+  },
+  {
+   "category": "View",
+   "id": "toggle_always_on_top",
+   "image": "ct_pin",
+   "name": "_Always On Top On/Off",
+   "shortcut": "",
+   "desc": "Always On Top On/Off",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_always_on_top)",
+   "line": 450
+  },
+  {
+   "category": "View",
+   "id": "menubar_in_titlebar",
+   "image": "ct_mb_in_tb_no",
+   "name": "Disable Menubar i_n Titlebar",
+   "shortcut": "",
+   "desc": "Do Not Place the Menubar in the Titlebar",
+   "action": "sigc::mem_fun(*pActions, &CtActions::disable_menubar_in_titlebar)",
+   "line": 454
+  },
+  {
+   "category": "View",
+   "id": "menubar_in_titlebar",
+   "image": "ct_mb_in_tb_yes",
+   "name": "Enable Menubar i_n Titlebar",
+   "shortcut": "",
+   "desc": "Place the Menubar in the Titlebar",
+   "action": "sigc::mem_fun(*pActions, &CtActions::enable_menubar_in_titlebar)",
+   "line": 458
+  },
+  {
+   "category": "Import",
+   "id": "import_ct_file",
+   "image": "ct_from_cherrytree",
+   "name": "From _CherryTree File",
+   "shortcut": "",
+   "desc": "Add Nodes of a CherryTree File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_ct_file)",
+   "line": 464
+  },
+  {
+   "category": "Import",
+   "id": "import_ct_folder",
+   "image": "ct_from_cherrytree",
+   "name": "From _CherryTree Folder",
+   "shortcut": "",
+   "desc": "Add Nodes of a CherryTree Folder to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_ct_folder)",
+   "line": 466
+  },
+  {
+   "category": "Import",
+   "id": "import_indented_list",
+   "image": "ct_from_txt",
+   "name": "From _Indented List File",
+   "shortcut": "",
+   "desc": "Add Nodes from an Indented List File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_indented_list_file)",
+   "line": 468
+  },
+  {
+   "category": "Import",
+   "id": "import_txt_file",
+   "image": "ct_from_txt",
+   "name": "From _Plain Text File",
+   "shortcut": "",
+   "desc": "Add Node from a Plain Text File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_node_from_plaintext_file)",
+   "line": 471
+  },
+  {
+   "category": "Import",
+   "id": "import_txt_folder",
+   "image": "ct_from_txt",
+   "name": "From _Folder of Plain Text Files",
+   "shortcut": "",
+   "desc": "Add Nodes from a Folder of Plain Text Files to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_plaintext_directory)",
+   "line": 473
+  },
+  {
+   "category": "Import",
+   "id": "import_html_file",
+   "image": "ct_from_html",
+   "name": "From _HTML File",
+   "shortcut": "",
+   "desc": "Add Node from an HTML File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_node_from_html_file)",
+   "line": 476
+  },
+  {
+   "category": "Import",
+   "id": "import_html_folder",
+   "image": "ct_from_html",
+   "name": "From _Folder of HTML Files",
+   "shortcut": "",
+   "desc": "Add Nodes from a Folder of HTML Files to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_node_from_html_directory)",
+   "line": 478
+  },
+  {
+   "category": "Import",
+   "id": "import_md_file",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Markdown File",
+   "shortcut": "",
+   "desc": "Add a node from a Markdown File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_node_from_md_file)",
+   "line": 481
+  },
+  {
+   "category": "Import",
+   "id": "import_md_folder",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Folder of Markdown Files",
+   "shortcut": "",
+   "desc": "Add Nodes from a Folder of Markdown Files to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_md_directory)",
+   "line": 483
+  },
+  {
+   "category": "Import",
+   "id": "import_gnote",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Gnote Folder",
+   "shortcut": "",
+   "desc": "Add Nodes of a Gnote Folder to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_gnote_directory)",
+   "line": 486
+  },
+  {
+   "category": "Import",
+   "id": "import_keepnote",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _KeepNote Folder",
+   "shortcut": "",
+   "desc": "Add Nodes of a KeepNote Folder to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_keepnote_directory) /* dad.nodes_add_from_keepnote_folder */",
+   "line": 488
+  },
+  {
+   "category": "Import",
+   "id": "import_leo",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Leo File",
+   "shortcut": "",
+   "desc": "Add Nodes of a Leo File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_leo_file)",
+   "line": 491
+  },
+  {
+   "category": "Import",
+   "id": "import_mempad",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Mempad File",
+   "shortcut": "",
+   "desc": "Add Nodes of a Mempad File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_mempad_file)",
+   "line": 493
+  },
+  {
+   "category": "Import",
+   "id": "import_notecase",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _NoteCase HTML File",
+   "shortcut": "",
+   "desc": "Add Nodes of a NoteCase HTML File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_notecase_html)",
+   "line": 495
+  },
+  {
+   "category": "Import",
+   "id": "import_rednotebook",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _RedNotebook HTML File",
+   "shortcut": "",
+   "desc": "Add Nodes of a RedNotebook HTML file to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_rednotebook_html)",
+   "line": 497
+  },
+  {
+   "category": "Import",
+   "id": "import_tomboy",
+   "image": "ct_import_in_cherrytree",
+   "name": "From T_omboy Folder",
+   "shortcut": "",
+   "desc": "Add Nodes of a Tomboy Folder to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_tomboy_directory)",
+   "line": 500
+  },
+  {
+   "category": "Import",
+   "id": "import_treepad",
+   "image": "ct_import_in_cherrytree",
+   "name": "From T_reepad Lite File",
+   "shortcut": "",
+   "desc": "Add Nodes of a Treepad Lite File to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_treepad_file)",
+   "line": 502
+  },
+  {
+   "category": "Import",
+   "id": "import_zim",
+   "image": "ct_import_in_cherrytree",
+   "name": "From _Zim Folder",
+   "shortcut": "",
+   "desc": "Add Nodes of a Zim Folder to the Current Tree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::import_nodes_from_zim_directory)",
+   "line": 504
+  },
+  {
+   "category": "Export",
+   "id": "export_pdf",
+   "image": "ct_to_pdf",
+   "name": "Export To _PDF",
+   "shortcut": "",
+   "desc": "Export To PDF",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_to_pdf)",
+   "line": 510
+  },
+  {
+   "category": "Export",
+   "id": "export_html",
+   "image": "ct_to_html",
+   "name": "Export To _HTML",
+   "shortcut": "",
+   "desc": "Export To HTML",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_to_html)",
+   "line": 512
+  },
+  {
+   "category": "Export",
+   "id": "export_txt",
+   "image": "ct_to_txt",
+   "name": "Export to Plain _Text",
+   "shortcut": "",
+   "desc": "Export to Plain Text",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_to_txt)",
+   "line": 514
+  },
+  {
+   "category": "Export",
+   "id": "export_ct",
+   "image": "ct_to_cherrytree",
+   "name": "_Export To CherryTree",
+   "shortcut": "",
+   "desc": "Export To CherryTree File or Folder",
+   "action": "sigc::mem_fun(*pActions, &CtActions::export_to_ct)",
+   "line": 516
+  },
+  {
+   "category": "Help",
+   "id": "ct_check_newer",
+   "image": "ct_network",
+   "name": "_Check Newer Version",
+   "shortcut": "",
+   "desc": "Check for a Newer Version Available Online",
+   "action": "sigc::mem_fun(*pActions, &CtActions::check_for_newer_version)",
+   "line": 521
+  },
+  {
+   "category": "Help",
+   "id": "ct_homepage",
+   "image": "ct_globe",
+   "name": "_Website",
+   "shortcut": "",
+   "desc": "Visit CherryTree's Website",
+   "action": "sigc::mem_fun(*pActions, &CtActions::online_home)",
+   "line": 523
+  },
+  {
+   "category": "Help",
+   "id": "ct_github",
+   "image": "ct_github",
+   "name": "_Source Code",
+   "shortcut": "",
+   "desc": "Browse CherryTree's Source Code Online",
+   "action": "sigc::mem_fun(*pActions, &CtActions::online_code)",
+   "line": 525
+  },
+  {
+   "category": "Help",
+   "id": "ct_issues",
+   "image": "ct_bug",
+   "name": "_Report a Bug",
+   "shortcut": "",
+   "desc": "Report a Bug in CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::online_issues)",
+   "line": 527
+  },
+  {
+   "category": "Help",
+   "id": "ct_donate",
+   "image": "ct_heart",
+   "name": "_Donate",
+   "shortcut": "",
+   "desc": "Donate to Support CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::online_donate)",
+   "line": 529
+  },
+  {
+   "category": "Help",
+   "id": "ct_help",
+   "image": "ct_help",
+   "name": "Online _Manual",
+   "shortcut": "F1",
+   "desc": "CherryTree's Online Manual",
+   "action": "sigc::mem_fun(*pActions, &CtActions::online_help)",
+   "line": 531
+  },
+  {
+   "category": "Help",
+   "id": "ct_about",
+   "image": "ct_about",
+   "name": "_About",
+   "shortcut": "",
+   "desc": "About CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::dialog_about)",
+   "line": 533
+  },
+  {
+   "category": "Help",
+   "id": "open_cfg_folder",
+   "image": "ct_directory",
+   "name": "_Open Preferences Directory",
+   "shortcut": "",
+   "desc": "Open the Directory with Preferences Files",
+   "action": "sigc::mem_fun(*pActions, &CtActions::folder_cfg_open)",
+   "line": 535
+  },
+  {
+   "category": "",
+   "id": "anch_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut Anchor",
+   "shortcut": "",
+   "desc": "Cut the Selected Anchor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_cut)",
+   "line": 547
+  },
+  {
+   "category": "",
+   "id": "anch_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Anchor",
+   "shortcut": "",
+   "desc": "Copy the Selected Anchor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_copy)",
+   "line": 549
+  },
+  {
+   "category": "",
+   "id": "anch_del",
+   "image": "ct_edit_delete",
+   "name": "_Delete Anchor",
+   "shortcut": "",
+   "desc": "Delete the Selected Anchor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_delete)",
+   "line": 551
+  },
+  {
+   "category": "",
+   "id": "anch_edit",
+   "image": "ct_anchor_edit",
+   "name": "Edit _Anchor...",
+   "shortcut": "",
+   "desc": "Edit the Underlying Anchor",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_edit)",
+   "line": 553
+  },
+  {
+   "category": "",
+   "id": "anch_link",
+   "image": "ct_anchor_link",
+   "name": "Copy Anchor Link",
+   "shortcut": "",
+   "desc": "Copy Link to the Underlying Anchor to Clipboard",
+   "action": "sigc::mem_fun(*pActions, &CtActions::anchor_link_to_clipboard)",
+   "line": 555
+  },
+  {
+   "category": "",
+   "id": "emb_file_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut Embedded File",
+   "shortcut": "",
+   "desc": "Cut the Selected Embedded File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_cut)",
+   "line": 557
+  },
+  {
+   "category": "",
+   "id": "emb_file_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Embedded File",
+   "shortcut": "",
+   "desc": "Copy the Selected Embedded File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_copy)",
+   "line": 559
+  },
+  {
+   "category": "",
+   "id": "emb_file_del",
+   "image": "ct_edit_delete",
+   "name": "_Delete Embedded File",
+   "shortcut": "",
+   "desc": "Delete the Selected Embedded File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_delete)",
+   "line": 561
+  },
+  {
+   "category": "",
+   "id": "emb_file_save",
+   "image": "ct_save-as",
+   "name": "Save _As...",
+   "shortcut": "",
+   "desc": "Save File As",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_save)",
+   "line": 563
+  },
+  {
+   "category": "",
+   "id": "emb_file_open",
+   "image": "ct_open",
+   "name": "_Open File...",
+   "shortcut": "",
+   "desc": "Open Embedded File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_open)",
+   "line": 565
+  },
+  {
+   "category": "",
+   "id": "emb_file_rename",
+   "image": "ct_edit",
+   "name": "_Rename",
+   "shortcut": "",
+   "desc": "Rename Embedded File",
+   "action": "sigc::mem_fun(*pActions, &CtActions::embfile_rename)",
+   "line": 567
+  },
+  {
+   "category": "",
+   "id": "tex_save",
+   "image": "ct_latex_save",
+   "name": "_Save LatexBox as PNG...",
+   "shortcut": "",
+   "desc": "Save the Selected LatexBox as a PNG file",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_save)",
+   "line": 569
+  },
+  {
+   "category": "",
+   "id": "tex_edit",
+   "image": "ct_latex_edit",
+   "name": "_Edit LatexBox...",
+   "shortcut": "",
+   "desc": "Edit the Selected LatexBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_edit)",
+   "line": 571
+  },
+  {
+   "category": "",
+   "id": "tex_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut LatexBox",
+   "shortcut": "",
+   "desc": "Cut the Selected LatexBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_cut)",
+   "line": 573
+  },
+  {
+   "category": "",
+   "id": "tex_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy LatexBox",
+   "shortcut": "",
+   "desc": "Copy the Selected LatexBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_copy)",
+   "line": 575
+  },
+  {
+   "category": "",
+   "id": "tex_del",
+   "image": "ct_edit_delete",
+   "name": "_Delete LatexBox",
+   "shortcut": "",
+   "desc": "Delete the Selected LatexBox",
+   "action": "sigc::mem_fun(*pActions, &CtActions::latex_delete)",
+   "line": 577
+  },
+  {
+   "category": "",
+   "id": "img_save",
+   "image": "ct_image_save",
+   "name": "_Save Image as PNG...",
+   "shortcut": "",
+   "desc": "Save the Selected Image as a PNG file",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_save)",
+   "line": 579
+  },
+  {
+   "category": "",
+   "id": "img_edit",
+   "image": "ct_image_edit",
+   "name": "_Edit Image...",
+   "shortcut": "",
+   "desc": "Edit the Selected Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_edit)",
+   "line": 581
+  },
+  {
+   "category": "",
+   "id": "img_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut Image",
+   "shortcut": "",
+   "desc": "Cut the Selected Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_cut)",
+   "line": 583
+  },
+  {
+   "category": "",
+   "id": "img_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Image",
+   "shortcut": "",
+   "desc": "Copy the Selected Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_copy)",
+   "line": 585
+  },
+  {
+   "category": "",
+   "id": "img_del",
+   "image": "ct_edit_delete",
+   "name": "_Delete Image",
+   "shortcut": "",
+   "desc": "Delete the Selected Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_delete)",
+   "line": 587
+  },
+  {
+   "category": "",
+   "id": "img_link_edit",
+   "image": "ct_link_handle",
+   "name": "Edit _Link...",
+   "shortcut": "",
+   "desc": "Edit the Link Associated to the Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_link_edit)",
+   "line": 589
+  },
+  {
+   "category": "",
+   "id": "img_link_dismiss",
+   "image": "ct_clear",
+   "name": "D_ismiss Link",
+   "shortcut": "",
+   "desc": "Dismiss the Link Associated to the Image",
+   "action": "sigc::mem_fun(*pActions, &CtActions::image_link_dismiss)",
+   "line": 591
+  },
+  {
+   "category": "",
+   "id": "toggle_show_mainwin",
+   "image": "CtConst::APP_NAME",
+   "name": "Show/Hide _CherryTree",
+   "shortcut": "",
+   "desc": "Toggle Show/Hide CherryTree",
+   "action": "sigc::mem_fun(*pActions, &CtActions::toggle_show_hide_main_window)",
+   "line": 593
+  },
+  {
+   "category": "",
+   "id": "apply_tag_link",
+   "image": "ct_link_handle",
+   "name": "Edit _Link...",
+   "shortcut": "",
+   "desc": "Edit the Underlying Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::apply_tag_link)",
+   "line": 598
+  },
+  {
+   "category": "",
+   "id": "link_cut",
+   "image": "ct_edit_cut",
+   "name": "C_ut Link",
+   "shortcut": "",
+   "desc": "Cut the Selected Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::link_cut)",
+   "line": 600
+  },
+  {
+   "category": "",
+   "id": "link_copy",
+   "image": "ct_edit_copy",
+   "name": "_Copy Link",
+   "shortcut": "",
+   "desc": "Copy the Selected Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::link_copy)",
+   "line": 602
+  },
+  {
+   "category": "",
+   "id": "link_dismiss",
+   "image": "ct_clear",
+   "name": "D_ismiss Link",
+   "shortcut": "",
+   "desc": "Dismiss the Selected Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::link_dismiss)",
+   "line": 604
+  },
+  {
+   "category": "",
+   "id": "link_delete",
+   "image": "ct_edit_delete",
+   "name": "_Delete Link",
+   "shortcut": "",
+   "desc": "Delete the Selected Link",
+   "action": "sigc::mem_fun(*pActions, &CtActions::link_delete)",
+   "line": 606
+  },
+  {
+   "category": "",
+   "id": "term_copy",
+   "image": "ct_edit_copy",
+   "name": "Copy Selection or All",
+   "shortcut": "<control><shift>c",
+   "desc": "Copy Selection or All",
+   "action": "sigc::mem_fun(*pActions, &CtActions::terminal_copy)",
+   "line": 611
+  },
+  {
+   "category": "",
+   "id": "term_paste",
+   "image": "ct_edit_paste",
+   "name": "Paste",
+   "shortcut": "<control><shift>v",
+   "desc": "Paste",
+   "action": "sigc::mem_fun(*pActions, &CtActions::terminal_paste)",
+   "line": 613
+  },
+  {
+   "category": "",
+   "id": "term_reset",
+   "image": "ct_clear",
+   "name": "Reset",
+   "shortcut": "",
+   "desc": "Reset",
+   "action": "sigc::mem_fun(*pActions, &CtActions::terminal_reset)",
+   "line": 615
+  }
+ ],
+ "po_stats": {
+  "ar.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 14
+  },
+  "bg.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 28
+  },
+  "cs.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 31
+  },
+  "de.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 42
+  },
+  "el.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 45
+  },
+  "es.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 47
+  },
+  "fa.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 23
+  },
+  "fi.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 30
+  },
+  "fr.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 48
+  },
+  "hi_IN.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 13
+  },
+  "hr.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 34
+  },
+  "hu.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 33
+  },
+  "hy.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 23
+  },
+  "it.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 43
+  },
+  "ja.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 23
+  },
+  "kk_KZ.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 236
+  },
+  "kk_LA.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 237
+  },
+  "ko.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 19
+  },
+  "lt.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 35
+  },
+  "nl.po": {
+   "total": 1037,
+   "fuzzy": 1,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 30
+  },
+  "pl.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 20
+  },
+  "pt.po": {
+   "total": 1037,
+   "fuzzy": 1,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 30
+  },
+  "pt_BR.po": {
+   "total": 1037,
+   "fuzzy": 1,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 32
+  },
+  "ro.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 42
+  },
+  "ru.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 259
+  },
+  "sk.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 30
+  },
+  "sl.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 35
+  },
+  "sv.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 25
+  },
+  "ta.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 29
+  },
+  "tr.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 24
+  },
+  "uk.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 20
+  },
+  "zh_CN.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 11
+  },
+  "zh_TW.po": {
+   "total": 1037,
+   "fuzzy": 0,
+   "plural": 0,
+   "msgctxt": 0,
+   "empty": 12
+  }
+ },
+ "zh_entries": [
+  [
+   "",
+   ""
+  ],
+  [
+   "Image Format Not Recognized",
+   "图片格式未能识别"
+  ],
+  [
+   "Insert Table",
+   "插入表格"
+  ],
+  [
+   "CSV File",
+   "CSV 文件"
+  ],
+  [
+   "Insert a CodeBox",
+   "插入一个代码框"
+  ],
+  [
+   "The Maximum Size for Embedded Files is %s MB.",
+   "嵌入文件的最大尺寸是 %s MB"
+  ],
+  [
+   "Do you want to Continue?",
+   "你想继续吗？"
+  ],
+  [
+   "Failed to retrieve the content of the node '%s'",
+   "无法在节点“%s”中检索内容"
+  ],
+  [
+   "Special Characters",
+   "特殊字符"
+  ],
+  [
+   "Tabs Replaced",
+   "制表符已替换"
+  ],
+  [
+   "Lines Stripped",
+   "已删除行尾空格的行"
+  ],
+  [
+   "No Text is Selected.",
+   "没有文字被选择"
+  ],
+  [
+   "CherryTree File",
+   "CherryTree文件"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "PDF File",
+   "PDF文件"
+  ],
+  [
+   "Plain Text Document",
+   "纯文本文档"
+  ],
+  [
+   "Preferences File",
+   "配置文件"
+  ],
+  [
+   "Has the System Tray appeared on the panel?",
+   "系统托盘是否已出现在面板上？"
+  ],
+  [
+   "Your system does not support the System Tray",
+   "你的系统不支持系统托盘"
+  ],
+  [
+   "This Change will have Effect Only After Restarting CherryTree.",
+   "改变仅在CherryTree下次启动时生效"
+  ],
+  [
+   "Replace in Current Node",
+   "在当前节点中替换..."
+  ],
+  [
+   "Search in Current Node",
+   "在当前节点中搜索..."
+  ],
+  [
+   "Matches",
+   "已匹配"
+  ],
+  [
+   "<b>The pattern '%s' was not found</b>",
+   "<b>匹配模式 '%s' 未找到</b>"
+  ],
+  [
+   "Replace in Multiple Nodes",
+   "在多个节点中替换"
+  ],
+  [
+   "Search in Multiple Nodes",
+   "在多个节点中搜索"
+  ],
+  [
+   "No Previous Search Was Performed During This Session.",
+   "当前会话没有历史搜索"
+  ],
+  [
+   "Tags",
+   "标签"
+  ],
+  [
+   ": ",
+   ": "
+  ],
+  [
+   "No Previous Text Format Was Performed During This Session.",
+   "当前会话没有格式化操作历史"
+  ],
+  [
+   "Link Name",
+   "链接名称"
+  ],
+  [
+   "The Cursor is Not into a Paragraph.",
+   "光标未进入一个段落"
+  ],
+  [
+   "Insert/Edit Link",
+   "插入/编辑链接"
+  ],
+  [
+   "Pick a Foreground Color",
+   "选择前景色"
+  ],
+  [
+   "Pick a Background Color",
+   "选择背景颜色"
+  ],
+  [
+   "Checking for Newer Version...",
+   "查找新版本..."
+  ],
+  [
+   "Failed to Retrieve Latest Version Information - Try Again Later.",
+   "获取最新版本信息失败，稍候再试"
+  ],
+  [
+   "A Newer Version Is Available!",
+   "有新版本可用！"
+  ],
+  [
+   "You Are Using the Latest Version Available.",
+   "您使用的是最新版本"
+  ],
+  [
+   "You Are Using a Development Version.",
+   "您正在使用开发版本"
+  ],
+  [
+   "Who is the Parent?",
+   "哪个是父节点？"
+  ],
+  [
+   "Cancel",
+   "取消"
+  ],
+  [
+   "OK",
+   "确定"
+  ],
+  [
+   "The Tree Root",
+   "树根"
+  ],
+  [
+   "The Selected Node",
+   "已选择的节点"
+  ],
+  [
+   "Automatic",
+   "自动"
+  ],
+  [
+   "Select Text Encoding (applies to all imported files)",
+   "选择文本编码（应用于所有导入的文件）"
+  ],
+  [
+   "Encoding",
+   "编码"
+  ],
+  [
+   "Rename",
+   "重命名"
+  ],
+  [
+   "PNG Image",
+   "PNG图片"
+  ],
+  [
+   "Write to %s Failed",
+   "写入到 %s 失败"
+  ],
+  [
+   "The Folder Link '%s' is Not Valid.",
+   "文件夹链接'%s'无效"
+  ],
+  [
+   "The File Link '%s' is Not Valid.",
+   "文件链接'%s'无效"
+  ],
+  [
+   "The Folder Link '%s' is Not Valid",
+   "文件夹链接'%s'无效"
+  ],
+  [
+   "The Link Refers to a Node that Does Not Exist Anymore (Id = %s)",
+   "链接所指向的节点不存在 (Id = %s)"
+  ],
+  [
+   "No anchor named '%s' found",
+   "未找到锚点 '%s'"
+  ],
+  [
+   "Edit CodeBox",
+   "编辑代码框"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   "安装软件包‘xterm’或在首选项对话框中配置不同的终端"
+  ],
+  [
+   "Edit Table Properties",
+   "编辑表格属性"
+  ],
+  [
+   "Insert Anchor",
+   "插入锚点"
+  ],
+  [
+   "Edit Anchor",
+   "编辑锚点"
+  ],
+  [
+   "Cannot Edit Embedded File in Read Only Node.",
+   "不能编辑只读节点下的嵌入文件"
+  ],
+  [
+   "Embedded File Automatically Updated:",
+   "嵌入文件已自动更新："
+  ],
+  [
+   "No Node is Selected",
+   "没有节点被选中"
+  ],
+  [
+   "The Tree is Empty!",
+   "树型为空！"
+  ],
+  [
+   "The Selected Node is Read Only.",
+   "选择的节点只读"
+  ],
+  [
+   "This Feature is Available Only in Rich Text Nodes.",
+   "此功能仅在富文本节点中有效"
+  ],
+  [
+   "This Feature is Not Available in Automatic Syntax Highlighting Nodes.",
+   "此功能在代码自动高亮的节点中无效"
+  ],
+  [
+   "No Table is Selected.",
+   "没有表格被选择"
+  ],
+  [
+   "No CodeBox is Selected.",
+   "没有代码框被选中"
+  ],
+  [
+   "The Source Tree Node is No Longer Available.",
+   "源树节点不再可用"
+  ],
+  [
+   "New Child Node Properties",
+   "新的子节点属性"
+  ],
+  [
+   "New Node Properties",
+   "新的节点属性"
+  ],
+  [
+   "Node Properties",
+   "节点属性"
+  ],
+  [
+   "",
+   "将节点类型更改为自动语法高亮将删除此节点中所有富文本格式，是否继续？"
+  ],
+  [
+   "Are you sure to <b>Delete the node '%s'?</b>",
+   "确实要<b>删除节点“%s”吗</b>"
+  ],
+  [
+   "Are you sure to <b>Delete %s selected nodes?</b>",
+   "确定要<b>删除选中的 %s 个节点</b>吗？"
+  ],
+  [
+   "The node <b>has Children, they will be Deleted too!</b>",
+   "此节点<b>有子节点，它们也将被删除</b>"
+  ],
+  [
+   "Selected nodes with children will be deleted too.",
+   "选中节点的子节点也会被删除。"
+  ],
+  [
+   "Select the New Parent",
+   "选择新的父节点"
+  ],
+  [
+   "The new chosen parent is still the old parent!",
+   "新选择的父节点和原先一样！"
+  ],
+  [
+   "The new parent can't be one of the nodes to move.",
+   "新的父节点不能是要移动的节点之一。"
+  ],
+  [
+   "The new parent can't be a descendant of a node to move.",
+   "新的父节点不能是要移动节点的子节点。"
+  ],
+  [
+   "The new parent can't be the very node to move!",
+   "新的父节点不能是要移动的节点本身！"
+  ],
+  [
+   "The new parent can't be one of his children!",
+   "新的父节点不能是要移动节点的子孙节点！"
+  ],
+  [
+   "%s Nodes Properties Changed",
+   "%s节点属性已改变"
+  ],
+  [
+   "Multiple selected nodes must have the same parent.",
+   "多个选中的节点必须具有相同的父节点。"
+  ],
+  [
+   "",
+   "节点名称标题栏中最近访问节点的数量已达到最大值。"
+  ],
+  [
+   "",
+   "节点名称标题栏中最近访问节点的数量已达到最小值。"
+  ],
+  [
+   "The Size of the Toolbar Icons is already at the Maximum Value.",
+   "工具栏图标已经最大"
+  ],
+  [
+   "The Size of the Toolbar Icons is already at the Minimum Value.",
+   "工具栏图标已经最小"
+  ],
+  [
+   "Print CherryTree version",
+   "打印CherryTree版本"
+  ],
+  [
+   "Numeric node ID to select",
+   "要选择的节点数字 ID"
+  ],
+  [
+   "Duplicate the selected node",
+   "复制选中的节点"
+  ],
+  [
+   "Name of duplicated node (optional)",
+   "复制的节点名称（可选）"
+  ],
+  [
+   "Node name to select",
+   "要选择的节点名称"
+  ],
+  [
+   "Anchor name to scroll to in node",
+   "节点中想要滚动到的锚点名称"
+  ],
+  [
+   "Export to HTML at specified directory path",
+   "在指定的目录路径下导出为HTML"
+  ],
+  [
+   "Export to Text at specified directory path",
+   "在指定的目录路径下导出为文本"
+  ],
+  [
+   "Export to PDF at specified directory path",
+   "在指定的目录路径下导出为PDF格式"
+  ],
+  [
+   "Overwrite if export path already exists",
+   "如果导出路径已经存在，则覆盖"
+  ],
+  [
+   "Export to a single file (for HTML or TXT)",
+   "导出成单一文件(网页或文本)"
+  ],
+  [
+   "Password to open document",
+   "文档密码"
+  ],
+  [
+   "Create a new window",
+   "创建一个新窗口"
+  ],
+  [
+   "Run in secondary session, independent from main session",
+   "在次会话中运行，独立于主会话"
+  ],
+  [
+   "Failed to decode clipboard text.",
+   "无法解码剪贴板文本。"
+  ],
+  [
+   "Failed to decode clipboard HTML.",
+   "无法解码剪贴板 HTML。"
+  ],
+  [
+   "Failed to decode clipboard links.",
+   "无法解码剪贴板链接。"
+  ],
+  [
+   "Execute Code",
+   "执行代码"
+  ],
+  [
+   "Copy Code",
+   "复制代码"
+  ],
+  [
+   "Change CodeBox Properties",
+   "修改代码框属性"
+  ],
+  [
+   "Arabic",
+   "阿拉伯语"
+  ],
+  [
+   "Armenian",
+   "亚美尼亚语"
+  ],
+  [
+   "Bulgarian",
+   "保加利亚语"
+  ],
+  [
+   "Chinese Simplified",
+   "简体中文"
+  ],
+  [
+   "Chinese Traditional",
+   "繁体中文"
+  ],
+  [
+   "Croatian",
+   "克罗地亚语"
+  ],
+  [
+   "Czech",
+   "捷克语"
+  ],
+  [
+   "Dutch",
+   "荷兰语"
+  ],
+  [
+   "Finnish",
+   "芬兰语"
+  ],
+  [
+   "French",
+   "法语"
+  ],
+  [
+   "German",
+   "德语"
+  ],
+  [
+   "Greek",
+   "希腊语"
+  ],
+  [
+   "Hindi India",
+   "印度印地语 "
+  ],
+  [
+   "Hungarian",
+   "匈牙利语"
+  ],
+  [
+   "Italian",
+   "意大利语"
+  ],
+  [
+   "Japanese",
+   "日语"
+  ],
+  [
+   "Kazakh",
+   "哈萨克语"
+  ],
+  [
+   "Kazakh (Latin)",
+   "哈萨克语(拉丁文)"
+  ],
+  [
+   "Korean",
+   "韩语"
+  ],
+  [
+   "Lithuanian",
+   "立陶宛语"
+  ],
+  [
+   "Persian",
+   "波斯语"
+  ],
+  [
+   "Polish",
+   "波兰语"
+  ],
+  [
+   "Portuguese",
+   "葡萄牙语"
+  ],
+  [
+   "Portuguese Brazil",
+   "巴西葡萄牙语"
+  ],
+  [
+   "Romanian",
+   "罗马尼亚语"
+  ],
+  [
+   "Russian",
+   "俄语"
+  ],
+  [
+   "Slovak",
+   "斯洛伐克语"
+  ],
+  [
+   "Slovenian",
+   "斯洛文尼亚语"
+  ],
+  [
+   "Spanish",
+   "西班牙语"
+  ],
+  [
+   "Swedish",
+   "瑞典语"
+  ],
+  [
+   "Tamil",
+   "泰米尔语"
+  ],
+  [
+   "Turkish",
+   "土耳其语"
+  ],
+  [
+   "Ukrainian",
+   "乌克兰语"
+  ],
+  [
+   "Start in CherryTree",
+   "在CherryTree中开始"
+  ],
+  [
+   "New Document",
+   "新建文档"
+  ],
+  [
+   "Open File",
+   "打开文件"
+  ],
+  [
+   "Open Folder",
+   "打开文件夹"
+  ],
+  [
+   "Create a new document or open an existing one.",
+   "创建新文档或打开现有文档。"
+  ],
+  [
+   "Don't show again",
+   "不再显示"
+  ],
+  [
+   "Recent Documents",
+   "最近文档"
+  ],
+  [
+   "Name",
+   "名称"
+  ],
+  [
+   "Path",
+   "路径"
+  ],
+  [
+   "Open Selected",
+   "打开所选"
+  ],
+  [
+   "Handle the Bookmarks List",
+   "处理书签列表"
+  ],
+  [
+   "Move the Selected Bookmark Up",
+   "将所选书签上移"
+  ],
+  [
+   "Move the Selected Bookmark Down",
+   "将所选书签下移"
+  ],
+  [
+   "Remove the Selected Bookmark",
+   "删除选定的书签"
+  ],
+  [
+   "Sort the Bookmarks Descending",
+   "对书签进行降序排序"
+  ],
+  [
+   "Sort the Bookmarks Ascending",
+   "书签升序排序"
+  ],
+  [
+   "Choose Storage Type",
+   "选择存储类型"
+  ],
+  [
+   "Single SQLite File",
+   "单个SQLite文件"
+  ],
+  [
+   "Single SQLite File, 7-zip Encrypted and Password Protected",
+   "单个SQLite文件，7-zip加密并受密码保护"
+  ],
+  [
+   "Single XML File",
+   "单个XML文件"
+  ],
+  [
+   "Single XML File, 7-zip Encrypted and Password Protected",
+   "单个XML文件，7-zip加密并受密码保护"
+  ],
+  [
+   "Multiple Files in Hierarchical Folder Structure",
+   "分层文件夹结构中的多个文件"
+  ],
+  [
+   "Storage Type",
+   "存储类型"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Enter the New Password Twice",
+   "输入两次新密码"
+  ],
+  [
+   "Autosave Every",
+   "自动保存每隔"
+  ],
+  [
+   "Minutes",
+   "分钟"
+  ],
+  [
+   "The Password Fields Must be Filled.",
+   "密码必填"
+  ],
+  [
+   "The Two Inserted Passwords Do Not Match.",
+   "两次输入密码不匹配"
+  ],
+  [
+   "Warning",
+   "警告"
+  ],
+  [
+   "Discard",
+   "丢弃"
+  ],
+  [
+   "Save",
+   "保存"
+  ],
+  [
+   "The Current Document was Updated.",
+   "当前文档已更新。"
+  ],
+  [
+   "Do you want to Save the Changes?",
+   "要保存文件的修改吗？"
+  ],
+  [
+   "Execute",
+   "执行"
+  ],
+  [
+   "Do you want to Execute the Code?",
+   "你想执行代码吗？"
+  ],
+  [
+   "Ask Confirmation Before Executing the Code",
+   "执行代码前询问确认"
+  ],
+  [
+   "Use Internal Terminal",
+   "使用内部终端"
+  ],
+  [
+   "",
+   "一个层级式笔记记录程序，具有富文本和代码高亮的功能"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "About CherryTree",
+   "关于CherryTree"
+  ],
+  [
+   "Tree Summary Information",
+   "树摘要信息"
+  ],
+  [
+   "Number of Rich Text Nodes",
+   "富文本节点个数"
+  ],
+  [
+   "Number of Plain Text Nodes",
+   "纯文本节点个数"
+  ],
+  [
+   "Number of Code Nodes",
+   "代码节点个数"
+  ],
+  [
+   "Number of Images",
+   "图片数量"
+  ],
+  [
+   "Number of LatexBoxes",
+   "Latex框个数"
+  ],
+  [
+   "Number of Embedded Files",
+   "嵌入文件个数"
+  ],
+  [
+   "Number of Tables",
+   "表格个数"
+  ],
+  [
+   "Number of CodeBoxes",
+   "代码框个数"
+  ],
+  [
+   "Number of Anchors",
+   "锚点个数"
+  ],
+  [
+   "Number of Shared Nodes / Groups",
+   "共享节点/组的数量"
+  ],
+  [
+   "Latex Text",
+   "Latex文本"
+  ],
+  [
+   "Image Size dpi",
+   "图像dpi大小"
+  ],
+  [
+   "Tutorial",
+   "教程"
+  ],
+  [
+   "Reference",
+   "参考"
+  ],
+  [
+   "LaTeX Math and Equations Tutorial",
+   "LaTeX数学和方程式教程 "
+  ],
+  [
+   "LaTeX Math Symbols Reference",
+   "LaTeX数学符号参考"
+  ],
+  [
+   "Image Properties",
+   "图片属性"
+  ],
+  [
+   "Rotate Left",
+   "向左旋转"
+  ],
+  [
+   "Rotate Right",
+   "向右旋转"
+  ],
+  [
+   "",
+   "要裁剪图片，请在单击确定前用鼠标选择区域"
+  ],
+  [
+   "Flip Horizontally",
+   "水平翻转"
+  ],
+  [
+   "Flip Vertically",
+   "垂直翻转"
+  ],
+  [
+   "Width",
+   "宽"
+  ],
+  [
+   "Height",
+   "高"
+  ],
+  [
+   "Plain Text",
+   "纯文本"
+  ],
+  [
+   "Automatic Syntax Highlighting",
+   "自动语法高亮"
+  ],
+  [
+   "Type",
+   "类型"
+  ],
+  [
+   "pixels",
+   "像素"
+  ],
+  [
+   "Size",
+   "尺寸"
+  ],
+  [
+   "Show Line Numbers",
+   "显示行号"
+  ],
+  [
+   "Highlight Matching Brackets",
+   "高亮括号匹配"
+  ],
+  [
+   "Options",
+   "选项"
+  ],
+  [
+   "Rows",
+   "行"
+  ],
+  [
+   "Columns",
+   "列"
+  ],
+  [
+   "Default Width",
+   "默认宽度"
+  ],
+  [
+   "Table Size",
+   "表格尺寸"
+  ],
+  [
+   "Column Properties",
+   "列属性"
+  ],
+  [
+   "Lightweight Interface (much faster for large tables)",
+   "轻量级界面（大表格下更加快速） "
+  ],
+  [
+   "Import from CSV File",
+   "从CSV文件导入"
+  ],
+  [
+   "Clear",
+   "清除"
+  ],
+  [
+   "Reset",
+   "重置"
+  ],
+  [
+   "Search for",
+   "查找"
+  ],
+  [
+   "Replace with",
+   "替换为"
+  ],
+  [
+   "Replace in Link Targets",
+   "在链接目标中替换"
+  ],
+  [
+   "Replace options",
+   "替换选项"
+  ],
+  [
+   "Match Case",
+   "匹配大小写"
+  ],
+  [
+   "Regular Expression",
+   "正则表达式"
+  ],
+  [
+   "Online Manual",
+   "在线手册"
+  ],
+  [
+   "Accent Insensitive",
+   "不区分变音符号"
+  ],
+  [
+   "Override Exclusions",
+   "覆盖排除项"
+  ],
+  [
+   "Whole Word",
+   "完整单词"
+  ],
+  [
+   "Start Word",
+   "单词开始部分"
+  ],
+  [
+   "More Words, Exact Match",
+   "更多词语，精确匹配"
+  ],
+  [
+   "More Words, Disregard Order",
+   "多个词语，忽略顺序"
+  ],
+  [
+   "More Words, Match Any",
+   "更多词语，匹配任意"
+  ],
+  [
+   "Forward",
+   "向前"
+  ],
+  [
+   "Backward",
+   "向后"
+  ],
+  [
+   "All, List Matches",
+   "所有，并列出匹配"
+  ],
+  [
+   "First From Selection",
+   "在所选中搜索"
+  ],
+  [
+   "First in All Range",
+   "在当前页搜索"
+  ],
+  [
+   "Node Created After",
+   "在此之后创建的节点"
+  ],
+  [
+   "Node Created Before",
+   "在此之前创建的节点"
+  ],
+  [
+   "Node Modified After",
+   "在此之后修改的节点"
+  ],
+  [
+   "Node Modified Before",
+   "在此之前修改过的节点"
+  ],
+  [
+   "Time filter",
+   "时间筛选器"
+  ],
+  [
+   "Node Content",
+   "节点内容"
+  ],
+  [
+   "Node Name and Tags",
+   "节点名和标签"
+  ],
+  [
+   "Only Selected Node and Subnodes",
+   "仅已选择的节点及其子节点"
+  ],
+  [
+   "Show Iterated Find/Replace Dialog",
+   "显示循环搜索/替换对话框"
+  ],
+  [
+   "Search options",
+   "搜索选项"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Hide (Restore with '%s')",
+   "隐藏 (用 ‘%s’ 恢复)"
+  ],
+  [
+   "Node Name",
+   "节点名称"
+  ],
+  [
+   "Line",
+   "行"
+  ],
+  [
+   "Line Content",
+   "行内容"
+  ],
+  [
+   "Hide",
+   "隐藏"
+  ],
+  [
+   "Iterate Latest Find/Replace",
+   "重复上次搜索/替换"
+  ],
+  [
+   "Close",
+   "关闭"
+  ],
+  [
+   "Find Previous",
+   "查找上一个"
+  ],
+  [
+   "Find Next",
+   "查找下一个"
+  ],
+  [
+   "Replace",
+   "替换"
+  ],
+  [
+   "Undo",
+   "撤销"
+  ],
+  [
+   "Remove",
+   "移除"
+  ],
+  [
+   "Remove User Colour from Palette",
+   "从调色板中移除用户颜色"
+  ],
+  [
+   "Colour",
+   "颜色"
+  ],
+  [
+   "More",
+   "更多"
+  ],
+  [
+   "Less",
+   "更少"
+  ],
+  [
+   "Question",
+   "问题"
+  ],
+  [
+   "Info",
+   "信息"
+  ],
+  [
+   "Error",
+   "错误"
+  ],
+  [
+   "Select File",
+   "选择文件"
+  ],
+  [
+   "Open",
+   "打开"
+  ],
+  [
+   "Select Folder",
+   "选择文件夹"
+  ],
+  [
+   "Save File as",
+   "文件另存为"
+  ],
+  [
+   "Save To Folder",
+   "保存到文件夹"
+  ],
+  [
+   "To WebSite",
+   "链接到网站"
+  ],
+  [
+   "To File",
+   "连接到文件"
+  ],
+  [
+   "To Folder",
+   "链接到文件夹"
+  ],
+  [
+   "To Node",
+   "链接到节点"
+  ],
+  [
+   "Anchor Name (optional)",
+   "锚点名称(可选)"
+  ],
+  [
+   "There are No Anchors in the Selected Node.",
+   "在已选中的节点中没有锚点"
+  ],
+  [
+   "Choose Existing Anchor",
+   "选择现有的锚点"
+  ],
+  [
+   "Anchor Name",
+   "锚点名称"
+  ],
+  [
+   "The pattern '%s' was not found",
+   "匹配模式 '%s' 未找到"
+  ],
+  [
+   "Bold",
+   "粗体"
+  ],
+  [
+   "Italic",
+   "斜体"
+  ],
+  [
+   "Underline",
+   "下划线"
+  ],
+  [
+   "Strikethrough",
+   "删除线"
+  ],
+  [
+   "Use Selected Color",
+   "使用所选颜色"
+  ],
+  [
+   "Use Selected Icon",
+   "使用所选图标"
+  ],
+  [
+   "Rich Text",
+   "富文本"
+  ],
+  [
+   "Node Type",
+   "节点类型"
+  ],
+  [
+   "Tags for Searching",
+   "搜索标签"
+  ],
+  [
+   "Exclude from Searches",
+   "排除搜索："
+  ],
+  [
+   "This Node",
+   "该节点"
+  ],
+  [
+   "The Subnodes",
+   "子节点"
+  ],
+  [
+   "Read Only",
+   "只读"
+  ],
+  [
+   "Unique Id",
+   "唯一ID"
+  ],
+  [
+   "Shared Nodes Group",
+   "共享节点组 "
+  ],
+  [
+   "Choose Existing Tag",
+   "选择现有的标签"
+  ],
+  [
+   "Tag Name",
+   "标签名称"
+  ],
+  [
+   "Pick a Color",
+   "选择颜色"
+  ],
+  [
+   "Select Node Icon",
+   "选择节点图标"
+  ],
+  [
+   "Involved Nodes",
+   "涉及到的节点"
+  ],
+  [
+   "Selected Text Only",
+   "已选择的文本"
+  ],
+  [
+   "Selected Nodes Only",
+   "仅选中的节点"
+  ],
+  [
+   "Selected Node Only",
+   "仅选中的节点"
+  ],
+  [
+   "Selected Nodes and Subnodes",
+   "选中的节点及其子节点"
+  ],
+  [
+   "Selected Node and Subnodes",
+   "已选择的节点和子节点"
+  ],
+  [
+   "All the Tree",
+   "整棵树"
+  ],
+  [
+   "Include Node Name",
+   "包含节点名称"
+  ],
+  [
+   "Links Tree in Every Page",
+   "在所有页面中链接树"
+  ],
+  [
+   "New Node in New Page",
+   "在新页面建立新节点"
+  ],
+  [
+   "Single File",
+   "单独的文件"
+  ],
+  [
+   "Subnodes in Subfolders",
+   "子文件夹中的子节点"
+  ],
+  [
+   "Exclude Node ID from File Names",
+   "从文件名中排除节点 ID"
+  ],
+  [
+   "Include Empty Parent Nodes",
+   "包含空的父节点"
+  ],
+  [
+   "Index",
+   "索引"
+  ],
+  [
+   "Warning: One or More Images Were Reduced to Enter the Page!",
+   "警告：一张或多张图片被缩小以适应页面！"
+  ],
+  [
+   "LaTeX rendering was blocked for security reasons",
+   "出于安全原因，LaTeX渲染已被阻止"
+  ],
+  [
+   "The source contains file I/O commands that can access local files",
+   "源代码包含可以访问本地文件的文件输入/输出命令"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Could not access the executables 'latex' and 'dvipng'",
+   "无法访问可执行文件“latex”和“dvipng”"
+  ],
+  [
+   "For example, on Ubuntu the packages to install are:",
+   "例如，在Ubuntu上安装软件包："
+  ],
+  [
+   "For example, on macOS the packages to install are:",
+   "例如，在 macOS 上需要安装的软件包："
+  ],
+  [
+   "Could not access the executable 'latex'",
+   "无法访问可执行文件“latex”"
+  ],
+  [
+   "Could not access the executable 'dvipng'",
+   "无法访问可执行文件“dvipng”"
+  ],
+  [
+   "Downloading",
+   "正在下载"
+  ],
+  [
+   "Failed to decode the text file '%s'. Try another encoding.",
+   "无法解码文本文件“%s”。请尝试其他编码。"
+  ],
+  [
+   "The Path %s does Not Exist",
+   "路径%s不存在"
+  ],
+  [
+   "Open a Recent CherryTree Document",
+   "最近打开的CherryTree文档"
+  ],
+  [
+   "_Hide",
+   "隐藏(_H)"
+  ],
+  [
+   "_Quit",
+   "退出(_Q)"
+  ],
+  [
+   "Hide the Window",
+   "隐藏窗口"
+  ],
+  [
+   "Quit the Application",
+   "退出程序"
+  ],
+  [
+   "Spell Check",
+   "拼写检查"
+  ],
+  [
+   "Word Count",
+   "字数"
+  ],
+  [
+   "Date Created",
+   "创建日期"
+  ],
+  [
+   "Date Modified",
+   "修改日期"
+  ],
+  [
+   "Subnodes",
+   "子节点"
+  ],
+  [
+   "",
+   "在此会话中未执行一个节点复制或源树不再可用"
+  ],
+  [
+   "Show Menubar:",
+   "显示菜单栏："
+  ],
+  [
+   "\\\"%s\\\" is Not a CherryTree File",
+   "\\\"%s\\\" 不是一个CherryTree文档"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "Do you want to Open the Last Backup?",
+   "是否要打开最后一次备份？"
+  ],
+  [
+   "Failed to Load from Backup Data",
+   "从备份数据加载失败"
+  ],
+  [
+   "No node named '%s' found.",
+   "未找到名为“%s”的节点"
+  ],
+  [
+   "Temporary Files were Created and Opened with External Applications.",
+   "临时文件已被创建并被外部程序打开。"
+  ],
+  [
+   "Quit the External Applications Before Quit CherryTree.",
+   "退出CherryTree前先退出外部程序。"
+  ],
+  [
+   "Did you Quit the External Applications?",
+   "您是否已退出外部程序？"
+  ],
+  [
+   "Cannot Save: \\\"%s\\\" is Read-Only",
+   "无法保存：\\\"%s\\\" 是只读的"
+  ],
+  [
+   "The Document was Reloaded After External Update to CT* File.",
+   "因CT*文件在外部被修改，文档已重载"
+  ],
+  [
+   "Previous",
+   "上一个"
+  ],
+  [
+   "Next",
+   "下一个"
+  ],
+  [
+   "Showing selected nodes %s-%s of %s",
+   "正在显示选中的节点 %s-%s，共 %s 个"
+  ],
+  [
+   "Copy Selection or All",
+   "复制已选中内容或所有内容"
+  ],
+  [
+   "Paste",
+   "粘贴"
+  ],
+  [
+   "Menu",
+   "菜单"
+  ],
+  [
+   "Remove from list",
+   "从列表中删除"
+  ],
+  [
+   "No recent documents",
+   "没有最近使用的文档"
+  ],
+  [
+   "Bookmarks",
+   "书签"
+  ],
+  [
+   "No bookmarks",
+   "没有书签"
+  ],
+  [
+   "_File",
+   "文件(_F)"
+  ],
+  [
+   "_Edit",
+   "编辑(_E)"
+  ],
+  [
+   "_Insert",
+   "插入(_I)"
+  ],
+  [
+   "F_ormat",
+   "格式化(_o)"
+  ],
+  [
+   "_Tree",
+   "树型(_T)"
+  ],
+  [
+   "Too_ls",
+   "工具(_l)"
+  ],
+  [
+   "_Search",
+   "搜索(_S)"
+  ],
+  [
+   "_View",
+   "查看(_V)"
+  ],
+  [
+   "_Bookmarks",
+   "书签(_B)"
+  ],
+  [
+   "_Help",
+   "帮助(_H)"
+  ],
+  [
+   "Insert _Date Node",
+   "插入日期节点(_D)"
+  ],
+  [
+   "Node _Move",
+   "节点移动(_M)"
+  ],
+  [
+   "Nod_es Sort",
+   "节点排序(_e)"
+  ],
+  [
+   "B_ookmarks",
+   "书签(_o)"
+  ],
+  [
+   "_Import",
+   "导入(_I)"
+  ],
+  [
+   "_Export",
+   "导出(_E)"
+  ],
+  [
+   "_Preferences",
+   "设置(_P)"
+  ],
+  [
+   "_Recent Documents",
+   "最近文档(_R)"
+  ],
+  [
+   "C_hange Case",
+   "改变大小写(_H)"
+  ],
+  [
+   "L_ist",
+   "列表(_i)"
+  ],
+  [
+   "_Justify",
+   "对齐(_J)"
+  ],
+  [
+   "Toggle _Font Property",
+   "切换字体属性(_F)"
+  ],
+  [
+   "_Toggle Heading Property",
+   "切换标题属性(_T)"
+  ],
+  [
+   "I_nsert",
+   "植入(_N)"
+  ],
+  [
+   "_Find",
+   "查找(_F)"
+  ],
+  [
+   "_Replace",
+   "替换(_R)"
+  ],
+  [
+   "Ro_w",
+   "行(_w)"
+  ],
+  [
+   "_Table",
+   "表格(_T)"
+  ],
+  [
+   "_CodeBox",
+   "代码框(_C)"
+  ],
+  [
+   "File",
+   "文件"
+  ],
+  [
+   "_New Instance...",
+   "新建实例(_N)..."
+  ],
+  [
+   "Start a New Instance of CherryTree",
+   "开始一个新的CherryTree实例"
+  ],
+  [
+   "_Open File...",
+   "打开文件(_O)..."
+  ],
+  [
+   "Open a CherryTree File",
+   "打开一个CherryTree文档"
+  ],
+  [
+   "Open Fo_lder...",
+   "打开文件夹(_L)..."
+  ],
+  [
+   "Open a CherryTree Folder",
+   "打开一个CherryTree文件夹"
+  ],
+  [
+   "_Save",
+   "保存(_S)"
+  ],
+  [
+   "Save File",
+   "保存文件"
+  ],
+  [
+   "Save and _Vacuum",
+   "保存并清理(_V)"
+  ],
+  [
+   "Save File and Vacuum",
+   "保存文件并清理"
+  ],
+  [
+   "Save _As...",
+   "另存为(_A)"
+  ],
+  [
+   "Save File As",
+   "另存文件为"
+  ],
+  [
+   "Pa_ge Setup...",
+   "页面设置(_G)"
+  ],
+  [
+   "Set up the Page for Printing",
+   "设置打印页面"
+  ],
+  [
+   "P_rint...",
+   "打印(_R)"
+  ],
+  [
+   "Print",
+   "打印"
+  ],
+  [
+   "Preferences",
+   "设置"
+  ],
+  [
+   "_Import Preferences...",
+   "导入配置(_I)"
+  ],
+  [
+   "Import Preferences",
+   "导入配置"
+  ],
+  [
+   "_Export Preferences...",
+   "导出配置(_E)"
+  ],
+  [
+   "Export Preferences",
+   "导出配置"
+  ],
+  [
+   "Tree In_fo",
+   "树信息(_f)"
+  ],
+  [
+   "_Document Path to Clipboard",
+   "文档路径复制到剪贴板(_D)"
+  ],
+  [
+   "Copy Document Path to Clipboard",
+   "将文档路径复制到剪贴板"
+  ],
+  [
+   "E_xit CherryTree",
+   "退出CherryTree(_x)"
+  ],
+  [
+   "Exit from CherryTree",
+   "从CherryTree中退出"
+  ],
+  [
+   "Edit/Insert",
+   "编辑/插入"
+  ],
+  [
+   "_Undo",
+   "撤销(_U)"
+  ],
+  [
+   "Undo Last Operation",
+   "撤销上次操作"
+  ],
+  [
+   "_Redo",
+   "重做(_R)"
+  ],
+  [
+   "Redo Previously Discarded Operation",
+   "重复上次已撤销的操作"
+  ],
+  [
+   "Insert I_mage...",
+   "插入图片(_M)..."
+  ],
+  [
+   "Insert an Image",
+   "插入一张图片"
+  ],
+  [
+   "Insert Late_x...",
+   "插入Latex(_X)"
+  ],
+  [
+   "Insert LatexBox",
+   "插入Latex框"
+  ],
+  [
+   "Insert _Table...",
+   "插入表格(_T)"
+  ],
+  [
+   "Insert a Table",
+   "插入一个表格"
+  ],
+  [
+   "Insert _CodeBox...",
+   "插入代码框(_C)..."
+  ],
+  [
+   "Insert _File...",
+   "插入文件(_F)..."
+  ],
+  [
+   "Insert File",
+   "插入文件"
+  ],
+  [
+   "Insert/Edit _Link...",
+   "插入/编辑链接(_L)"
+  ],
+  [
+   "Insert a Link/Edit the Underlying Link",
+   "插入/编辑链接"
+  ],
+  [
+   "Insert _Anchor...",
+   "插入锚点(_A)..."
+  ],
+  [
+   "Insert an Anchor",
+   "插入一个锚点"
+  ],
+  [
+   "Insert T_OC and Headers Collapsors...",
+   "插入目录和标题折叠器(_O)..."
+  ],
+  [
+   "Insert Table of Contents and Headers Collapsors/Expanders",
+   "插入目录和标题折叠/展开器"
+  ],
+  [
+   "Insert Timestam_p",
+   "插入时间戳(_p)"
+  ],
+  [
+   "Insert Timestamp",
+   "插入时间戳"
+  ],
+  [
+   "Insert _Special Character...",
+   "插入特殊字符(_S)..."
+  ],
+  [
+   "Insert a Special Character",
+   "插入一个特殊字符"
+  ],
+  [
+   "Insert _Horizontal Rule",
+   "插入分割线(_H)"
+  ],
+  [
+   "Insert Horizontal Rule",
+   "插入分割线"
+  ],
+  [
+   "_Lower Case of Selection/Word",
+   "将选中文本/单词转换为小写(_L)"
+  ],
+  [
+   "Lower the Case of the Selection/the Underlying Word",
+   "选中文字转换为小写"
+  ],
+  [
+   "_Upper Case of Selection/Word",
+   "将选中内容或单词转换为大写(_U)"
+  ],
+  [
+   "Upper the Case of the Selection/the Underlying Word",
+   "将选中内容或光标所在单词转换为大写"
+  ],
+  [
+   "_Toggle Case of Selection/Word",
+   "切换选中文本/单词的大小写(_T)"
+  ],
+  [
+   "Toggle the Case of the Selection/the Underlying Word",
+   "切换选中内容或光标所在单词的大小写"
+  ],
+  [
+   "Cu_t as Plain Text",
+   "剪切为纯文本(_t)"
+  ],
+  [
+   "Cut as Plain Text, Discard the Rich Text Formatting",
+   "剪切为纯文本，去除富文本的格式"
+  ],
+  [
+   "_Copy as Plain Text",
+   "复制为纯文本(_C)"
+  ],
+  [
+   "Copy as Plain Text, Discard the Rich Text Formatting",
+   "复制为纯文本，去除富文本的格式"
+  ],
+  [
+   "_Paste as Plain Text",
+   "粘贴为纯文本(_P)"
+  ],
+  [
+   "Paste as Plain Text, Discard the Rich Text Formatting",
+   "粘贴为纯文本，去除富文本的格式"
+  ],
+  [
+   "C_ut Row",
+   "剪切行(_u)"
+  ],
+  [
+   "Cut the Current Row/Selected Rows",
+   "剪切当前/已选中行"
+  ],
+  [
+   "C_opy Row",
+   "复制行(_O)"
+  ],
+  [
+   "Copy the Current Row/Selected Rows",
+   "复制当前/已选中行"
+  ],
+  [
+   "De_lete Row",
+   "删除行(_L)"
+  ],
+  [
+   "Delete the Current Row/Selected Rows",
+   "删除当前/已选中行"
+  ],
+  [
+   "_Duplicate Row",
+   "复制行(_D)"
+  ],
+  [
+   "Duplicate the Current Row/Selection",
+   "复制当前/已选中行"
+  ],
+  [
+   "_Move Up Row",
+   "行上移(_M)"
+  ],
+  [
+   "Move Up the Current Row/Selected Rows",
+   "上移当前/已选中行"
+  ],
+  [
+   "Mo_ve Down Row",
+   "行下移(_v)"
+  ],
+  [
+   "Move Down the Current Row/Selected Rows",
+   "下移当前/已选中行"
+  ],
+  [
+   "C_ut Table",
+   "剪切表格(_X)"
+  ],
+  [
+   "Cut the Selected Table",
+   "剪切已选中表格"
+  ],
+  [
+   "_Copy Table",
+   "复制表格(_C)"
+  ],
+  [
+   "Copy the Selected Table",
+   "复制已选中表格"
+  ],
+  [
+   "_Delete Table",
+   "删除表格(_D)"
+  ],
+  [
+   "Delete the Selected Table",
+   "删除已选中表格"
+  ],
+  [
+   "_Add Column",
+   "添加列(_A)"
+  ],
+  [
+   "Add a Table Column",
+   "添加表格列"
+  ],
+  [
+   "Cu_t Column",
+   "剪切列(_t)"
+  ],
+  [
+   "Cut a Table Column",
+   "剪切表格列"
+  ],
+  [
+   "_Copy Column",
+   "复制列(_C)"
+  ],
+  [
+   "Copy a Table Column",
+   "复制表格列"
+  ],
+  [
+   "_Paste Column",
+   "粘贴列(_P)"
+  ],
+  [
+   "Paste a Table Column",
+   "粘贴表格列"
+  ],
+  [
+   "De_lete Column",
+   "删除列(_L)"
+  ],
+  [
+   "Delete the Selected Table Column",
+   "删除选定的表格列"
+  ],
+  [
+   "Move Column _Left",
+   "向左移动列(_L)"
+  ],
+  [
+   "Move the Selected Column Left",
+   "将所选列向左移动"
+  ],
+  [
+   "Move Column _Right",
+   "向右移动列(_R)"
+  ],
+  [
+   "Move the Selected Column Right",
+   "将所选列向右移动"
+  ],
+  [
+   "Increase Column Width",
+   "增加列宽"
+  ],
+  [
+   "Increase the Width of the Column",
+   "增加列的宽度"
+  ],
+  [
+   "Decrease Column Width",
+   "减小列宽"
+  ],
+  [
+   "Decrease the Width of the Column",
+   "减小列的宽度"
+  ],
+  [
+   "_Add Row",
+   "添加行(_A)"
+  ],
+  [
+   "Add a Table Row",
+   "添加一行"
+  ],
+  [
+   "Cu_t Row",
+   "剪切行(_X)"
+  ],
+  [
+   "Cut a Table Row",
+   "剪切一行"
+  ],
+  [
+   "_Copy Row",
+   "复制行(_C)"
+  ],
+  [
+   "Copy a Table Row",
+   "复制一行"
+  ],
+  [
+   "_Paste Row",
+   "粘贴行(_P)"
+  ],
+  [
+   "Paste a Table Row",
+   "粘贴一行"
+  ],
+  [
+   "Delete the Selected Table Row",
+   "删除当前所选行"
+  ],
+  [
+   "Move Row _Up",
+   "上移行(_U)"
+  ],
+  [
+   "Move the Selected Row Up",
+   "将当前所选行向上移动"
+  ],
+  [
+   "Move Row _Down",
+   "下移行(_D)"
+  ],
+  [
+   "Move the Selected Row Down",
+   "将当前所选行向下移动"
+  ],
+  [
+   "Sort Rows De_scending",
+   "降序排序行(_S)"
+  ],
+  [
+   "Sort all the Rows Descending",
+   "降序排序所有行"
+  ],
+  [
+   "Sort Rows As_cending",
+   "升序排序行(_C)"
+  ],
+  [
+   "Sort all the Rows Ascending",
+   "升序排序所有行"
+  ],
+  [
+   "_Edit Table Properties...",
+   "编辑表格属性(_E)..."
+  ],
+  [
+   "Edit the Table Properties",
+   "编辑表格属性"
+  ],
+  [
+   "_Table Export...",
+   "导出表格(_T)"
+  ],
+  [
+   "Export Table as CSV File",
+   "导出表格为CSV文件"
+  ],
+  [
+   "Change CodeBox _Properties...",
+   "修改代码框属性(_P)..."
+  ],
+  [
+   "Edit the Properties of the CodeBox",
+   "编辑代码框属性"
+  ],
+  [
+   "CodeBox _Load From Text File...",
+   "加载文本文件到代码框(_L)"
+  ],
+  [
+   "Load the CodeBox Content From a Text File",
+   "加载文本文件到代码框中"
+  ],
+  [
+   "CodeBox _Save To Text File...",
+   "代码框保存到文本文件(_S)"
+  ],
+  [
+   "Save the CodeBox Content To a Text File",
+   "保存代码框内容到文本文件"
+  ],
+  [
+   "C_ut CodeBox",
+   "剪切代码框(_U)"
+  ],
+  [
+   "Cut the Selected CodeBox",
+   "剪切当前所选的代码框"
+  ],
+  [
+   "_Copy CodeBox",
+   "复制代码框(_C)"
+  ],
+  [
+   "Copy the Selected CodeBox",
+   "复制当前所选的代码框"
+  ],
+  [
+   "_Copy CodeBox Content",
+   "复制代码框内容(_C)"
+  ],
+  [
+   "Copy the Content of the Selected CodeBox",
+   "复制当前所选的代码框内容"
+  ],
+  [
+   "_Delete CodeBox",
+   "删除代码框(_D)"
+  ],
+  [
+   "Delete the Selected CodeBox",
+   "删除当前所选的代码框"
+  ],
+  [
+   "Delete CodeBox _Keep Content",
+   "删除代码框但保留其内容(_K)"
+  ],
+  [
+   "Delete the Selected CodeBox But Keep Its Content",
+   "删除所选的代码框但保留其内容"
+  ],
+  [
+   "Increase CodeBox Width",
+   "增加代码框宽度"
+  ],
+  [
+   "Increase the Width of the CodeBox",
+   "增加代码框的宽度"
+  ],
+  [
+   "Decrease CodeBox Width",
+   "减少代码框宽度"
+  ],
+  [
+   "Decrease the Width of the CodeBox",
+   "减少代码框的宽度"
+  ],
+  [
+   "Increase CodeBox Height",
+   "增加代码框高度"
+  ],
+  [
+   "Increase the Height of the CodeBox",
+   "增加代码框的高度"
+  ],
+  [
+   "Decrease CodeBox Height",
+   "减少代码框高度"
+  ],
+  [
+   "Decrease the Height of the CodeBox",
+   "减少代码框的高度"
+  ],
+  [
+   "Format",
+   "格式化"
+  ],
+  [
+   "Format Clo_ne",
+   "复制格式(_n)"
+  ],
+  [
+   "Clone the Text Format Type at Cursor",
+   "在光标处克隆文本格式类型"
+  ],
+  [
+   "Repeat _Last Format",
+   "重复_上次格式"
+  ],
+  [
+   "Repeat Latest Text Format Type",
+   "重复最近使用的文本格式类型"
+  ],
+  [
+   "_Remove Formatting",
+   "移除格式化(_R)"
+  ],
+  [
+   "Remove the Formatting from the Selected Text",
+   "移除已选择文字格式化"
+  ],
+  [
+   "Text _Color Foreground",
+   "文字前景色(_C)"
+  ],
+  [
+   "Change the Color of the Selected Text Foreground",
+   "修改已选文字的前景色"
+  ],
+  [
+   "Text C_olor Background",
+   "文字背景色(_O)"
+  ],
+  [
+   "Change the Color of the Selected Text Background",
+   "修改已选文字的背景色"
+  ],
+  [
+   "Toggle _Bold Property",
+   "切换粗体(_B)"
+  ],
+  [
+   "Toggle Bold Property of the Selected Text",
+   "切换已选文字的粗体属性"
+  ],
+  [
+   "Toggle _Italic Property",
+   "切换斜体(_I)"
+  ],
+  [
+   "Toggle Italic Property of the Selected Text",
+   "切换已选文字的斜体属性"
+  ],
+  [
+   "Toggle _Underline Property",
+   "切换下划线(_U)"
+  ],
+  [
+   "Toggle Underline Property of the Selected Text",
+   "切换已选文字的下划线属性"
+  ],
+  [
+   "Toggle Stri_kethrough Property",
+   "切换删除线(_K)"
+  ],
+  [
+   "Toggle Strikethrough Property of the Selected Text",
+   "切换已选文字的删除线属性"
+  ],
+  [
+   "Toggle h_1 Property",
+   "切换h_1属性"
+  ],
+  [
+   "Toggle h1 Property of the Selected Text",
+   "切换选定文本的h1属性"
+  ],
+  [
+   "Toggle h_2 Property",
+   "切换h_2属性"
+  ],
+  [
+   "Toggle h2 Property of the Selected Text",
+   "切换选定文本的h2属性"
+  ],
+  [
+   "Toggle h_3 Property",
+   "切换h_3属性"
+  ],
+  [
+   "Toggle h3 Property of the Selected Text",
+   "切换选定文本的h3属性"
+  ],
+  [
+   "Toggle h_4 Property",
+   "切换h_4属性"
+  ],
+  [
+   "Toggle h4 Property of the Selected Text",
+   "切换选定文本的h4属性"
+  ],
+  [
+   "Toggle h_5 Property",
+   "切换h_5属性"
+  ],
+  [
+   "Toggle h5 Property of the Selected Text",
+   "切换所选文本的h5属性"
+  ],
+  [
+   "Toggle h_6 Property",
+   "切换h_6属性"
+  ],
+  [
+   "Toggle h6 Property of the Selected Text",
+   "切换选定文本的h6属性"
+  ],
+  [
+   "Toggle _Small Property",
+   "切换小字(_S)"
+  ],
+  [
+   "Toggle Small Property of the Selected Text",
+   "切换已选文字的小字属性"
+  ],
+  [
+   "Toggle Su_bscript Property",
+   "切换下标(_B)"
+  ],
+  [
+   "Toggle Subscript Property of the Selected Text",
+   "切换已选文字的下标属性"
+  ],
+  [
+   "Toggle Su_perscript Property",
+   "切换上标(_P)"
+  ],
+  [
+   "Toggle Superscript Property of the Selected Text",
+   "切换已选文字的上标属性"
+  ],
+  [
+   "Toggle _Monospace Property",
+   "切换等宽(_M)"
+  ],
+  [
+   "Toggle Monospace Property of the Selected Text",
+   "切换已选文字的等宽属性"
+  ],
+  [
+   "Set/Unset _Bulleted List",
+   "设置/取消符号列表(_B)"
+  ],
+  [
+   "Set/Unset the Current Paragraph/Selection as a Bulleted List",
+   "将当前段落/选中内容设为或取消符号列表"
+  ],
+  [
+   "Set/Unset _Numbered List",
+   "设置/取消数字列表(_N)"
+  ],
+  [
+   "Set/Unset the Current Paragraph/Selection as a Numbered List",
+   "将当前段落/选中内容设为或取消为数字列表"
+  ],
+  [
+   "Set/Unset _To-Do List",
+   "设置/取消To-Do列表(_T)"
+  ],
+  [
+   "Set/Unset the Current Paragraph/Selection as a To-Do List",
+   "将当前段落/选中内容设为或取消为待办事项列表"
+  ],
+  [
+   "Justify _Left",
+   "左对齐(_L)"
+  ],
+  [
+   "Justify Left the Current Paragraph",
+   "当前段落左对齐"
+  ],
+  [
+   "Justify _Center",
+   "居中对齐(_C)"
+  ],
+  [
+   "Justify Center the Current Paragraph",
+   "当前段落居中对齐"
+  ],
+  [
+   "Justify _Right",
+   "右对齐(_R)"
+  ],
+  [
+   "Justify Right the Current Paragraph",
+   "当前段落右对齐"
+  ],
+  [
+   "Justify _Fill",
+   "两端对齐(_F)"
+  ],
+  [
+   "Justify Fill the Current Paragraph",
+   "当前段落两端对齐"
+  ],
+  [
+   "_Indent Paragraph",
+   "缩进段落(_I)"
+  ],
+  [
+   "Indent the Current Paragraph",
+   "缩进当前段落"
+  ],
+  [
+   "_Unindent Paragraph",
+   "取消缩进段落(_U)"
+  ],
+  [
+   "Unindent the Current Paragraph",
+   "解除当前段落的缩进"
+  ],
+  [
+   "_Expand TOC Headers",
+   "展开标题对应的内容(_E)"
+  ],
+  [
+   "Expand TOC Headers",
+   "展开由标题锚点标记的内容"
+  ],
+  [
+   "_Collapse TOC Headers",
+   "收起标题对应的内容(_C)"
+  ],
+  [
+   "Collapse TOC Headers",
+   "收起由标题锚点标记的内容"
+  ],
+  [
+   "Tools",
+   "工具"
+  ],
+  [
+   "Enable/Disable _Spell Check",
+   "启用/禁用拼写检查(_S)"
+  ],
+  [
+   "Toggle Enable/Disable Spell Check",
+   "启用/禁用拼写检查"
+  ],
+  [
+   "Enable/Disable _VIM Mode",
+   "启用/禁用VIM模式(_V)"
+  ],
+  [
+   "Toggle Enable/Disable VIM Mode",
+   "切换启用/禁用VIM模式"
+  ],
+  [
+   "Stri_p Trailing Spaces",
+   "删除行尾空格(_p)"
+  ],
+  [
+   "Strip Trailing Spaces",
+   "删除行尾空格"
+  ],
+  [
+   "_Replace Tabs with Spaces",
+   "替换制表符为空格(_R)"
+  ],
+  [
+   "Replace Tabs with Spaces",
+   "替换制表符为空格"
+  ],
+  [
+   "_Command Palette...",
+   "命令选项板(_C)"
+  ],
+  [
+   "Command Palette",
+   "命令选项板"
+  ],
+  [
+   "_Execute Code All",
+   "执行所有代码(_E)"
+  ],
+  [
+   "Execute All Code in CodeBox or Node",
+   "执行代码框或节点中的所有代码"
+  ],
+  [
+   "E_xecute Code Line or Selection",
+   "执行代码行或所选内容(_E)"
+  ],
+  [
+   "Execute Code from Current Line or Selected Text",
+   "从当前行或选定文本执行代码"
+  ],
+  [
+   "Tree",
+   "树型"
+  ],
+  [
+   "Go _Back",
+   "后退(_B)"
+  ],
+  [
+   "Go to the Previous Visited Node",
+   "回到上一个已访问过的节点"
+  ],
+  [
+   "Go _Forward",
+   "前进(_F)"
+  ],
+  [
+   "Go to the Next Visited Node",
+   "回到下一个已访问过的节点"
+  ],
+  [
+   "Add _Node...",
+   "添加节点(_N)..."
+  ],
+  [
+   "Add a Node having the same Parent of the Selected Node",
+   "添加一个与当前选中节点具有相同父节点的节点"
+  ],
+  [
+   "Add _Subnode...",
+   "添加子节点(_S)"
+  ],
+  [
+   "Add a Child Node to the Selected Node",
+   "为当前所选节点添加一个子节点"
+  ],
+  [
+   "_Duplicate Node",
+   "复制节点(_D)"
+  ],
+  [
+   "Duplicate the Selected Node",
+   "复制所选节点"
+  ],
+  [
+   "Duplicate Node _and Subnodes",
+   "复制节点及其子节点(_a)"
+  ],
+  [
+   "Duplicate the Selected Node and the Subnodes",
+   "复制选中的节点及其子节点"
+  ],
+  [
+   "_Create Shared Node",
+   "创建共享节点(_C)"
+  ],
+  [
+   "Create a New Node Sharing the Same Data of the Selected Node",
+   "从选中节点创建一个共享相同数据的新节点"
+  ],
+  [
+   "Copy Node and S_ubnodes",
+   "复制节点及其子节点(_U)"
+  ],
+  [
+   "Copy the Selected Node and the Subnodes",
+   "复制选中的节点及其子节点"
+  ],
+  [
+   "_Paste Node and Subnodes",
+   "粘贴节点及其子节点(_P)"
+  ],
+  [
+   "Paste the Copied Node and Subnodes",
+   "粘贴已复制的节点及其子节点"
+  ],
+  [
+   "Insert _Today's Node Under Tree Root",
+   "在根节点下插入今日节点(_T)"
+  ],
+  [
+   "",
+   "在根节点下插入今日的年/月/日层级节点"
+  ],
+  [
+   "Insert Toda_y's Node Under Selected Node",
+   "在选中节点下插入今日节点(_Y)"
+  ],
+  [
+   "",
+   "在选中节点下插入今日的年/月/日层级节点"
+  ],
+  [
+   "Insert T_omorrow's Node Under Tree Root",
+   "在根节点下插入明日节点(_O)"
+  ],
+  [
+   "",
+   "在根节点下插入明日的年/月/日层级节点"
+  ],
+  [
+   "Insert Tomorro_w's Node Under Selected Node",
+   "在选中节点下插入明日节点(_W)"
+  ],
+  [
+   "",
+   "在选中节点下插入明日的年/月/日层级节点"
+  ],
+  [
+   "C_hange Node Properties...",
+   "修改节点属性(_H)..."
+  ],
+  [
+   "Edit the Properties of the Selected Node",
+   "编辑当前所选节点的属性"
+  ],
+  [
+   "Toggle _Read Only",
+   "切换只读(_R)"
+  ],
+  [
+   "Toggle the Read Only Property of the Selected Node",
+   "切换已选节点的只读属性"
+  ],
+  [
+   "Cop_y Link to Node",
+   "复制指向节点的链接(_y)"
+  ],
+  [
+   "Copy Link to the Selected Node to Clipboard",
+   "将指向选定节点的链接复制到剪贴板"
+  ],
+  [
+   "Children _Inherit Syntax",
+   "继承语法高亮(_I)"
+  ],
+  [
+   "",
+   "改变当前所选节点的子节点语法高亮与其父节点相同"
+  ],
+  [
+   "_Handle Bookmarks...",
+   "处理书签(_H)"
+  ],
+  [
+   "Add to Boo_kmarks",
+   "添加到书签(_k)"
+  ],
+  [
+   "Add the Current Node to the Bookmarks List",
+   "添加当前节点到书签列表"
+  ],
+  [
+   "Remove from Boo_kmarks",
+   "从书签中移除(_k)"
+  ],
+  [
+   "Remove the Current Node from the Bookmarks List",
+   "从书签列表中移除当前节点"
+  ],
+  [
+   "E_xpand All Nodes",
+   "展开所有节点(_X)"
+  ],
+  [
+   "Expand All the Tree Nodes",
+   "展开所有树节点"
+  ],
+  [
+   "_Collapse All Nodes",
+   "收缩所有节点(_C)"
+  ],
+  [
+   "Collapse All the Tree Nodes",
+   "收缩所有树节点"
+  ],
+  [
+   "Node _Up",
+   "上移节点(_U)"
+  ],
+  [
+   "Move the Selected Node Up",
+   "将当前所选节点向上移动"
+  ],
+  [
+   "Node _Down",
+   "下移节点(_D)"
+  ],
+  [
+   "Move the Selected Node Down",
+   "将当前所选节点向下移动"
+  ],
+  [
+   "Node _Left",
+   "左移节点"
+  ],
+  [
+   "Move the Selected Node Left",
+   "将当前所选节点向左移动"
+  ],
+  [
+   "Node _Right",
+   "右移节点(_R)"
+  ],
+  [
+   "Move the Selected Node Right",
+   "将当前所选节点向右移动"
+  ],
+  [
+   "Node Change _Parent...",
+   "改变父节点(_P)"
+  ],
+  [
+   "Change the Selected Node's Parent",
+   "改变当前所选节点的父节点"
+  ],
+  [
+   "Sort Tree _Ascending",
+   "升序排序树(_A)"
+  ],
+  [
+   "Sort the Tree Ascending",
+   "升序排序所有树"
+  ],
+  [
+   "Sort Tree _Descending",
+   "降序排序树(_D)"
+  ],
+  [
+   "Sort the Tree Descending",
+   "降序排序树"
+  ],
+  [
+   "Sort Siblings A_scending",
+   "升序排序同级(_S)"
+  ],
+  [
+   "Sort all the Siblings of the Selected Node Ascending",
+   "升序排序所有与当前所选同级的节点"
+  ],
+  [
+   "Sort Siblings D_escending",
+   "降序排序同级(_E)"
+  ],
+  [
+   "Sort all the Siblings of the Selected Node Descending",
+   "降序排序所有与当前所选同级的节点"
+  ],
+  [
+   "De_lete Node",
+   "删除节点(_L)"
+  ],
+  [
+   "Delete the Selected Node",
+   "删除已选择节点"
+  ],
+  [
+   "Find/Replace",
+   "查找/替换"
+  ],
+  [
+   "_Quick Node Selection...",
+   "快速节点选择(_Q)..."
+  ],
+  [
+   "Quick Node Selection",
+   "快速节点选择"
+  ],
+  [
+   "Find in _Nodes Names and Tags...",
+   "在节点名和标签中搜索(_N)..."
+  ],
+  [
+   "Find in Nodes Names and Tags",
+   "在节点名和标签中搜索"
+  ],
+  [
+   "_Find in Node Content...",
+   "在节点内容中搜索(_F)..."
+  ],
+  [
+   "Find into the Selected Node Content",
+   "在已选节点内容中搜索"
+  ],
+  [
+   "Find _in Multiple Nodes...",
+   "在多个节点中搜索...(_I)"
+  ],
+  [
+   "Find in Multiple Nodes",
+   "在多个节点中搜索"
+  ],
+  [
+   "Find _Again",
+   "重复搜索(_A)"
+  ],
+  [
+   "Iterate the Last Find Operation",
+   "重复上次的搜索操作"
+  ],
+  [
+   "Find _Back",
+   "反向搜索(_B)"
+  ],
+  [
+   "Iterate the Last Find Operation in Opposite Direction",
+   "反方向重复上次搜索"
+  ],
+  [
+   "_Replace in Node Content...",
+   "在节点内容中替换(_R)"
+  ],
+  [
+   "Replace into the Selected Node Content",
+   "在当前已选节点内容中替换"
+  ],
+  [
+   "Replace in _Multiple Nodes...",
+   "在多个节点中替换...(_M)"
+  ],
+  [
+   "Replace A_gain",
+   "重复上次替换(_g)"
+  ],
+  [
+   "Iterate the Last Replace Operation",
+   "重复上次替换操作"
+  ],
+  [
+   "Show All Matches _Dialog...",
+   "显示所有匹配结果对话框(_D)..."
+  ],
+  [
+   "Show Search All Matches Dialog",
+   "显示所有已匹配的搜索对话框"
+  ],
+  [
+   "_Clear All Exclusions From Search",
+   "清除搜索中的所有排除项(_C)"
+  ],
+  [
+   "Clear All Tree Nodes Properties of Exclusions From Search",
+   "清除所有树节点的搜索排除属性"
+  ],
+  [
+   "View",
+   "视图"
+  ],
+  [
+   "Show/Hide _Tree Explorer",
+   "显示/隐藏树资源管理器(_T)"
+  ],
+  [
+   "Toggle Show/Hide Tree",
+   "切换树的显示"
+  ],
+  [
+   "Show/Hide Te_rminal",
+   "显示/隐藏终端(_R)"
+  ],
+  [
+   "Toggle Show/Hide Terminal",
+   "切换终端的显示或隐藏"
+  ],
+  [
+   "Toggle Focus Terminal/Te_xt",
+   "切换终端/文本焦点(_x)"
+  ],
+  [
+   "Toggle Focus Between Terminal and Text",
+   "在终端和文本之间切换焦点"
+  ],
+  [
+   "Show/Hide _Menubar",
+   "显示/隐藏菜单栏(_M)"
+  ],
+  [
+   "Toggle Show/Hide Menubar",
+   "切换菜单栏的显示/隐藏"
+  ],
+  [
+   "Show/Hide Tool_bar",
+   "显示/隐藏工具栏(_B)"
+  ],
+  [
+   "Toggle Show/Hide Toolbar",
+   "切换工具栏的显示/隐藏"
+  ],
+  [
+   "Show/Hide _Statusbar",
+   "显示/隐藏状态栏(_S)"
+  ],
+  [
+   "Toggle Show/Hide Statusbar",
+   "切换状态栏的显示"
+  ],
+  [
+   "Show/Hide _Lines Node Parent to Children",
+   "显示/隐藏父子节点之间的关系线(_L)"
+  ],
+  [
+   "Toggle Show/Hide Lines Between Node Parent and Children",
+   "切换父子节点之间关系线的显示"
+  ],
+  [
+   "Show/Hide Node Name _Header",
+   "显示/隐藏节点标题头(_H)"
+  ],
+  [
+   "Toggle Show/Hide Node Name Header",
+   "切换节点标题头的显示"
+  ],
+  [
+   "Toggle _Focus Tree/Text",
+   "切换树/文本焦点(_F)"
+  ],
+  [
+   "Toggle Focus Between Tree and Text",
+   "在树和文本之间切换焦点"
+  ],
+  [
+   "_Increase Toolbar Icons Size",
+   "增加工具栏图标大小(_I)"
+  ],
+  [
+   "Increase the Size of the Toolbar Icons",
+   "增加工具栏图标大小"
+  ],
+  [
+   "_Decrease Toolbar Icons Size",
+   "减少工具栏图标大小(_D)"
+  ],
+  [
+   "Decrease the Size of the Toolbar Icons",
+   "减少工具栏图标大小"
+  ],
+  [
+   "More Last _Visited Nodes on Node Name Header",
+   "在节点名称标题中显示更多最近访问节点(_V)"
+  ],
+  [
+   "Increase the Number of Last Visited Nodes on Node Name Header",
+   "增加节点名称标题中最近访问节点的数量"
+  ],
+  [
+   "L_ess Last Visited Nodes on Node Name Header",
+   "在节点名称标题中显示更少最近访问节点(_e)"
+  ],
+  [
+   "Decrease the Number of Last Visited Nodes on Node Name Header",
+   "减少节点名称标题中最近访问节点的数量"
+  ],
+  [
+   "Full Screen _On/Off",
+   "全屏开/关(_O)"
+  ],
+  [
+   "Toggle Full Screen On/Off",
+   "切换全屏"
+  ],
+  [
+   "_Always On Top On/Off",
+   "开启/关闭始终置顶(_A)"
+  ],
+  [
+   "Always On Top On/Off",
+   "开启/关闭始终置顶"
+  ],
+  [
+   "Disable Menubar i_n Titlebar",
+   "取消将菜单栏放置在标题栏中(_N)"
+  ],
+  [
+   "Do Not Place the Menubar in the Titlebar",
+   "不将菜单栏放置在标题栏中"
+  ],
+  [
+   "Enable Menubar i_n Titlebar",
+   "将菜单栏放置在标题栏中"
+  ],
+  [
+   "Place the Menubar in the Titlebar",
+   "将菜单栏放置在标题栏中"
+  ],
+  [
+   "Import",
+   "导入"
+  ],
+  [
+   "From _CherryTree File",
+   "来自CherryTree文件(_C)"
+  ],
+  [
+   "Add Nodes of a CherryTree File to the Current Tree",
+   "将CherryTree文件添加节点到当前树"
+  ],
+  [
+   "From _CherryTree Folder",
+   "来自CherryTree文件夹(_C)"
+  ],
+  [
+   "Add Nodes of a CherryTree Folder to the Current Tree",
+   "将CherryTree文件夹添加节点到当前树"
+  ],
+  [
+   "From _Indented List File",
+   "来自Indented List文件(_I)"
+  ],
+  [
+   "Add Nodes from an Indented List File to the Current Tree",
+   "将缩进列表文件中的节点添加到当前树"
+  ],
+  [
+   "From _Plain Text File",
+   "来自纯文本文件(_P)"
+  ],
+  [
+   "Add Node from a Plain Text File to the Current Tree",
+   "从纯文本文件向当前树添加节点"
+  ],
+  [
+   "From _Folder of Plain Text Files",
+   "来自纯文本文件夹(_F)"
+  ],
+  [
+   "Add Nodes from a Folder of Plain Text Files to the Current Tree",
+   "从包含纯文本文件的文件夹向当前树添加节点"
+  ],
+  [
+   "From _HTML File",
+   "来自HTML文件(_H)"
+  ],
+  [
+   "Add Node from an HTML File to the Current Tree",
+   "将HTML文件添加节点到当前树"
+  ],
+  [
+   "From _Folder of HTML Files",
+   "来自HTML文件夹(_F)"
+  ],
+  [
+   "Add Nodes from a Folder of HTML Files to the Current Tree",
+   "将HTML文件夹中的节点添加到当前树"
+  ],
+  [
+   "From _Markdown File",
+   "来自Markdown文件"
+  ],
+  [
+   "Add a node from a Markdown File to the Current Tree",
+   "将Markdown文件中的节点添加到当前树中"
+  ],
+  [
+   "From _Folder of Markdown Files",
+   "来自Markdown文件的文件夹(_F)"
+  ],
+  [
+   "Add Nodes from a Folder of Markdown Files to the Current Tree",
+   "将节点从Markdown文件夹添加到当前树"
+  ],
+  [
+   "From _Gnote Folder",
+   "从Gnote文件夹(_G)"
+  ],
+  [
+   "Add Nodes of a Gnote Folder to the Current Tree",
+   "从Gnote文件夹添加节点到当前树"
+  ],
+  [
+   "From _KeepNote Folder",
+   "从KeepNote文件夹(_K)"
+  ],
+  [
+   "Add Nodes of a KeepNote Folder to the Current Tree",
+   "从KeepNote文件夹添加节点到当前树"
+  ],
+  [
+   "From _Leo File",
+   "从Leo文件(_L)"
+  ],
+  [
+   "Add Nodes of a Leo File to the Current Tree",
+   "从Leo文件添加节点到当前树"
+  ],
+  [
+   "From _Mempad File",
+   "从Mempad文件(_M)"
+  ],
+  [
+   "Add Nodes of a Mempad File to the Current Tree",
+   "从Mempad文件添加节点到当前树"
+  ],
+  [
+   "From _NoteCase HTML File",
+   "从 NoteCase HTML 文件导入(_N)"
+  ],
+  [
+   "Add Nodes of a NoteCase HTML File to the Current Tree",
+   "将NoteCase HTML文件的节点添加到当前树"
+  ],
+  [
+   "From _RedNotebook HTML File",
+   "来自RedNotebook HTML(_R)"
+  ],
+  [
+   "Add Nodes of a RedNotebook HTML file to the Current Tree",
+   "将RedNotebook HTML文件的节点添加到当前树"
+  ],
+  [
+   "From T_omboy Folder",
+   "来自Tomboy文件夹(_O)"
+  ],
+  [
+   "Add Nodes of a Tomboy Folder to the Current Tree",
+   "将Tomboy文件夹中的节点添加到当前树"
+  ],
+  [
+   "From T_reepad Lite File",
+   "来自Treepad文件(_R)"
+  ],
+  [
+   "Add Nodes of a Treepad Lite File to the Current Tree",
+   "将Treepad Lite文件中的节点添加到当前树"
+  ],
+  [
+   "From _Zim Folder",
+   "来自Zim文件夹(_Z)"
+  ],
+  [
+   "Add Nodes of a Zim Folder to the Current Tree",
+   "将Zim文件夹添加节点到当前树"
+  ],
+  [
+   "Export",
+   "导出"
+  ],
+  [
+   "Export To _PDF",
+   "导出到PDF(_P)"
+  ],
+  [
+   "Export To PDF",
+   "导出到PDF"
+  ],
+  [
+   "Export To _HTML",
+   "导出到HTML(_H)"
+  ],
+  [
+   "Export To HTML",
+   "导出到HTML"
+  ],
+  [
+   "Export to Plain _Text",
+   "导出为纯文本(_T)"
+  ],
+  [
+   "Export to Plain Text",
+   "导出为纯文本"
+  ],
+  [
+   "_Export To CherryTree",
+   "导出到CherryTree文档(_E)"
+  ],
+  [
+   "Export To CherryTree File or Folder",
+   "导出到 CherryTree 文件或文件夹"
+  ],
+  [
+   "Help",
+   "帮助"
+  ],
+  [
+   "_Check Newer Version",
+   "检查新版本(_C)"
+  ],
+  [
+   "Check for a Newer Version Available Online",
+   "在线检查新的版本"
+  ],
+  [
+   "_Website",
+   "官网(_W)"
+  ],
+  [
+   "Visit CherryTree's Website",
+   "访问CherryTree官网"
+  ],
+  [
+   "_Source Code",
+   "源代码(_S)"
+  ],
+  [
+   "Browse CherryTree's Source Code Online",
+   "在线浏览CherryTree源码"
+  ],
+  [
+   "_Report a Bug",
+   "反馈缺陷(_R)"
+  ],
+  [
+   "Report a Bug in CherryTree",
+   "反馈CherryTree缺陷"
+  ],
+  [
+   "_Donate",
+   "捐赠(_D)"
+  ],
+  [
+   "Donate to Support CherryTree",
+   "捐赠以支持CherryTree"
+  ],
+  [
+   "Online _Manual",
+   "在线手册(_M)"
+  ],
+  [
+   "CherryTree's Online Manual",
+   "在线手册"
+  ],
+  [
+   "_About",
+   "关于(_A)"
+  ],
+  [
+   "_Open Preferences Directory",
+   "打开偏好目录(_O)"
+  ],
+  [
+   "Open the Directory with Preferences Files",
+   "打开包含首选项文件的目录"
+  ],
+  [
+   "C_ut Anchor",
+   "剪切锚点(_U)"
+  ],
+  [
+   "Cut the Selected Anchor",
+   "剪切已选中的锚点"
+  ],
+  [
+   "_Copy Anchor",
+   "复制锚点(_C)"
+  ],
+  [
+   "Copy the Selected Anchor",
+   "复制已选中的锚点"
+  ],
+  [
+   "_Delete Anchor",
+   "删除锚点(_D)"
+  ],
+  [
+   "Delete the Selected Anchor",
+   "删除已选中的锚点"
+  ],
+  [
+   "Edit _Anchor...",
+   "编辑锚点(_A)"
+  ],
+  [
+   "Edit the Underlying Anchor",
+   "编辑锚点"
+  ],
+  [
+   "Copy Anchor Link",
+   "复制Anchor链接"
+  ],
+  [
+   "Copy Link to the Underlying Anchor to Clipboard",
+   "将基础Anchor的链接复制到剪贴板"
+  ],
+  [
+   "C_ut Embedded File",
+   "剪切嵌入文件(_U)"
+  ],
+  [
+   "Cut the Selected Embedded File",
+   "剪切已选中的嵌入文件"
+  ],
+  [
+   "_Copy Embedded File",
+   "复制嵌入文件(_C)"
+  ],
+  [
+   "Copy the Selected Embedded File",
+   "复制已选中的嵌入文件"
+  ],
+  [
+   "_Delete Embedded File",
+   "删除嵌入文件(_D)"
+  ],
+  [
+   "Delete the Selected Embedded File",
+   "删除已选中的嵌入文件"
+  ],
+  [
+   "Open Embedded File",
+   "打开嵌入文件"
+  ],
+  [
+   "_Rename",
+   "重命名(_R)"
+  ],
+  [
+   "Rename Embedded File",
+   "重命名嵌入文件"
+  ],
+  [
+   "_Save LatexBox as PNG...",
+   "Latex框另存为PNG(_S)..."
+  ],
+  [
+   "Save the Selected LatexBox as a PNG file",
+   "将选中Latex框另存为PNG文件"
+  ],
+  [
+   "_Edit LatexBox...",
+   "编辑Latex框(_E)"
+  ],
+  [
+   "Edit the Selected LatexBox",
+   "编辑选中的Latex框"
+  ],
+  [
+   "C_ut LatexBox",
+   "剪切Latex框(_U)"
+  ],
+  [
+   "Cut the Selected LatexBox",
+   "剪切选中的Latex框"
+  ],
+  [
+   "_Copy LatexBox",
+   "复制Latex框(_C)"
+  ],
+  [
+   "Copy the Selected LatexBox",
+   "复制选中的Latex框"
+  ],
+  [
+   "_Delete LatexBox",
+   "删除Latex框(_D)"
+  ],
+  [
+   "Delete the Selected LatexBox",
+   "删除选中的Latex框"
+  ],
+  [
+   "_Save Image as PNG...",
+   "图片另存为PNG(_S)"
+  ],
+  [
+   "Save the Selected Image as a PNG file",
+   "将选中图片另存为PNG文件"
+  ],
+  [
+   "_Edit Image...",
+   "编辑图片(_E)..."
+  ],
+  [
+   "Edit the Selected Image",
+   "编辑选中图片"
+  ],
+  [
+   "C_ut Image",
+   "剪切图片(_X)"
+  ],
+  [
+   "Cut the Selected Image",
+   "剪切已选中图片"
+  ],
+  [
+   "_Copy Image",
+   "复制图片(_C)"
+  ],
+  [
+   "Copy the Selected Image",
+   "复制已选中图片"
+  ],
+  [
+   "_Delete Image",
+   "删除图片(_D)"
+  ],
+  [
+   "Delete the Selected Image",
+   "删除已选中图片"
+  ],
+  [
+   "Edit _Link...",
+   "编辑链接(_L)"
+  ],
+  [
+   "Edit the Link Associated to the Image",
+   "编辑图片所关联的链接"
+  ],
+  [
+   "D_ismiss Link",
+   "取消链接(_D)"
+  ],
+  [
+   "Dismiss the Link Associated to the Image",
+   "移除与图片关联的链接"
+  ],
+  [
+   "Show/Hide _CherryTree",
+   "显示/隐藏CherryTree(_C)"
+  ],
+  [
+   "Toggle Show/Hide CherryTree",
+   "切换CherryTree的显示"
+  ],
+  [
+   "Edit the Underlying Link",
+   "编辑相关链接"
+  ],
+  [
+   "C_ut Link",
+   "剪切链接(_U)"
+  ],
+  [
+   "Cut the Selected Link",
+   "剪切已选择链接"
+  ],
+  [
+   "_Copy Link",
+   "复制链接(_C)"
+  ],
+  [
+   "Copy the Selected Link",
+   "复制已选择链接"
+  ],
+  [
+   "Dismiss the Selected Link",
+   "移除所选链接的格式"
+  ],
+  [
+   "_Delete Link",
+   "删除链接(_D)"
+  ],
+  [
+   "Delete the Selected Link",
+   "删除已选择链接"
+  ],
+  [
+   "English",
+   "英语"
+  ],
+  [
+   "Text and Code",
+   "文本和代码"
+  ],
+  [
+   "Plain Text and Code",
+   "纯文本和代码"
+  ],
+  [
+   "Tree Explorer",
+   "树型资源管理器"
+  ],
+  [
+   "Theme",
+   "主题"
+  ],
+  [
+   "Interface",
+   "界面"
+  ],
+  [
+   "Links",
+   "链接"
+  ],
+  [
+   "Toolbar",
+   "工具栏"
+  ],
+  [
+   "Keyboard Shortcuts",
+   "快捷键"
+  ],
+  [
+   "Miscellaneous",
+   "杂项"
+  ],
+  [
+   "Monospace",
+   "等宽字体"
+  ],
+  [
+   "Code Font",
+   "代码字体"
+  ],
+  [
+   "Terminal Font",
+   "终端字体"
+  ],
+  [
+   "Tree Font",
+   "树型字体"
+  ],
+  [
+   "Reset to Default",
+   "还原至默认"
+  ],
+  [
+   "Fonts",
+   "字体"
+  ],
+  [
+   "Enable Word Count in Statusbar",
+   "启用状态栏中的字数统计"
+  ],
+  [
+   "Show the Document Directory in the Window Title",
+   "在窗口标题中显示文件目录"
+  ],
+  [
+   "Show the Full Path in the Node Name Header",
+   "在节点名称栏中显示完整路径"
+  ],
+  [
+   "Dedicated Bookmarks Menu in Menubar",
+   "在菜单栏中显示专用书签菜单"
+  ],
+  [
+   "Menubar in Titlebar",
+   "标题栏中的菜单栏"
+  ],
+  [
+   "Toolbar Icons Size",
+   "工具栏图标大小"
+  ],
+  [
+   "Last Visited Nodes on Node Name Header",
+   "节点名称标题中最近访问的节点"
+  ],
+  [
+   "Scrollbar Slider Minimum Size (0 = System Default)",
+   "滚动条滑块最小大小（0=使用系统默认值）"
+  ],
+  [
+   "Scrollbar Overlays Text Editor",
+   "滚动条在文本编辑器上层"
+  ],
+  [
+   "System Default",
+   "系统默认值"
+  ],
+  [
+   "Yes",
+   "是"
+  ],
+  [
+   "No",
+   "否"
+  ],
+  [
+   "Enable Tooltips When Hovering",
+   "悬停时启用工具提示"
+  ],
+  [
+   "Menus",
+   "菜单"
+  ],
+  [
+   "Max Search Results per Page",
+   "每页的最大搜索结果数"
+  ],
+  [
+   "Save Search/Replace History Between Sessions",
+   "在会话之间保存搜索/替换历史记录"
+  ],
+  [
+   "Enable Custom Web Link Clicked Action",
+   "启用并定义网页链接点击动作"
+  ],
+  [
+   "Enable Custom File Link Clicked Action",
+   "启用并定义文件链接点击动作"
+  ],
+  [
+   "Enable Custom Folder Link Clicked Action",
+   "启用并定义文件夹链接点击动作"
+  ],
+  [
+   "Custom Actions",
+   "自定义动作"
+  ],
+  [
+   "Colors",
+   "颜色"
+  ],
+  [
+   "Double Click for Link Action",
+   "双击执行链接操作"
+  ],
+  [
+   "Underline Links",
+   "链接下划线"
+  ],
+  [
+   "Use Relative Paths for Files And Folders",
+   "对文件和文件夹使用相对路径"
+  ],
+  [
+   "Anchor Size",
+   "锚点大小"
+  ],
+  [
+   "Change Selected",
+   "改变当前所选"
+  ],
+  [
+   "The Keyboard Shortcut '%s' is already in use.",
+   "快捷键’%s’已被占用"
+  ],
+  [
+   "The current associated action is '%s'",
+   "当前关联动作是’%s’"
+  ],
+  [
+   "Do you want to steal the shortcut?",
+   "要覆盖这个快捷键吗？"
+  ],
+  [
+   "Edit Keyboard Shortcut",
+   "编辑快捷键"
+  ],
+  [
+   "No Keyboard Shortcut",
+   "没有快捷键"
+  ],
+  [
+   "Autosave on Quit",
+   "退出前自动保存"
+  ],
+  [
+   "Create a Backup Copy Before Saving",
+   "保存前创建备份"
+  ],
+  [
+   "Number of Backups to Keep",
+   "欲保留的备份数"
+  ],
+  [
+   "Custom Backup Directory",
+   "自定义备份目录"
+  ],
+  [
+   "Select Folder...",
+   "选择文件夹..."
+  ],
+  [
+   "Multiple Files Storage, Use Embedded File Name On Disk",
+   "多文件存储，使用磁盘上的嵌入式文件名"
+  ],
+  [
+   "Saving",
+   "保存中"
+  ],
+  [
+   "Automatically Check for Newer Version",
+   "自动检查新版本"
+  ],
+  [
+   "Reload Document From Last Session",
+   "重载上一次会话中的文档"
+  ],
+  [
+   "Show Start Dialog When No Document Is Loaded",
+   "未加载文档时显示开始对话框"
+  ],
+  [
+   "Reload After External Update to CT* File",
+   "CT* 文件被外部更新后重新加载"
+  ],
+  [
+   "Enable Debug Log",
+   "开启调试日志"
+  ],
+  [
+   "Debug Log Directory",
+   "调试日志文件夹"
+  ],
+  [
+   "Enable System Tray Docking",
+   "启用系统托盘"
+  ],
+  [
+   "Start Minimized in the System Tray",
+   "程序启动后最小化到托盘"
+  ],
+  [
+   "System Tray",
+   "系统托盘"
+  ],
+  [
+   "Language",
+   "语言"
+  ],
+  [
+   "URL",
+   "URL"
+  ],
+  [
+   "Port",
+   "端口"
+  ],
+  [
+   "Username",
+   "用户名"
+  ],
+  [
+   "Password",
+   "密码"
+  ],
+  [
+   "Proxy",
+   "代理"
+  ],
+  [
+   "Show White Spaces",
+   "显示空白字符"
+  ],
+  [
+   "Highlight Current Line",
+   "高亮当前行"
+  ],
+  [
+   "Text Editor",
+   "文本编辑器"
+  ],
+  [
+   "Internal Terminal Shell",
+   "内部终端 Shell"
+  ],
+  [
+   "Add",
+   "添加"
+  ],
+  [
+   "Remove Selected",
+   "移除所选"
+  ],
+  [
+   "Command per Node/CodeBox Type",
+   "用于节点/代码框类型的命令"
+  ],
+  [
+   "Terminal Command",
+   "终端命令"
+  ],
+  [
+   "Code Execution",
+   "代码执行"
+  ],
+  [
+   "Select Element to Add",
+   "选择元素添加"
+  ],
+  [
+   "Enable Spell Check",
+   "启用拼写检查"
+  ],
+  [
+   "Spell Check Language",
+   "拼写检查语言"
+  ],
+  [
+   "Expand CodeBoxes Automatically",
+   "自动展开代码框"
+  ],
+  [
+   "CodeBoxes Have Toolbar",
+   "在代码框中开启工具栏"
+  ],
+  [
+   "Threshold Number of Table Cells for Lightweight Interface",
+   "轻型界面下的表单元格阈值数量"
+  ],
+  [
+   "Embedded File Icon Size",
+   "嵌入文件的图标大小"
+  ],
+  [
+   "Embedded File Size Limit (MB)",
+   "嵌入式文件大小限制(MB)"
+  ],
+  [
+   "Show File Name on Top of Embedded File Icon",
+   "在嵌入式文件图标的顶部显示文件名"
+  ],
+  [
+   "Do Not Auto-Select Objects on Single Click",
+   "单击时不自动选择对象"
+  ],
+  [
+   "Workaround for clipboard-related freezes on KDE 6 with Klipper",
+   "针对使用Klipper的KDE 6中剪贴板相关冻结问题的临时解决方案"
+  ],
+  [
+   "Limit of Undoable Steps Per Node",
+   "每个节点撤销步数限制"
+  ],
+  [
+   "Auto Link CamelCase Text to Node With Same Name",
+   "自动将驼峰格式的文本链接到同名节点"
+  ],
+  [
+   "Auto Link URLs",
+   "自动链接URL"
+  ],
+  [
+   "At Triple Click Select the Whole Paragraph",
+   "三次点击选择整个段落"
+  ],
+  [
+   "Enable Markdown Auto Replacement (Experimental)",
+   "启用Markdown自动替换（实验性）。"
+  ],
+  [
+   "Scale",
+   "尺寸"
+  ],
+  [
+   "Text Color Foreground",
+   "文本颜色前景"
+  ],
+  [
+   "Text Color Background",
+   "文本背景色"
+  ],
+  [
+   "Small",
+   "小型的"
+  ],
+  [
+   "Scalable Tags",
+   "可伸缩标签"
+  ],
+  [
+   "Chars for Bulleted List",
+   "项目符号列表的字符"
+  ],
+  [
+   "Chars for Todo List",
+   "待办事项列表的字符"
+  ],
+  [
+   "Chars for Table Of Content",
+   "目录所用字符"
+  ],
+  [
+   "Chars for Smart Double Quotes",
+   "智能双引号的字符"
+  ],
+  [
+   "Chars for Smart Single Quotes",
+   "智能单引号的字符"
+  ],
+  [
+   "Enable Smart Quotes Auto Replacement",
+   "启动智能引号替换"
+  ],
+  [
+   "Enable Symbol Auto Replacement",
+   "启用符号自动替换"
+  ],
+  [
+   "Supported Symbols Auto Replacements",
+   "支持的符号自动替换"
+  ],
+  [
+   "Only at the Start of the Line",
+   "仅在行首"
+  ],
+  [
+   "Tab Width",
+   "制表符宽度"
+  ],
+  [
+   "Insert Spaces Instead of Tabs",
+   "用空格代替Tab"
+  ],
+  [
+   "Use Line Wrapping",
+   "启用换行显示"
+  ],
+  [
+   "Line Wrapping Indentation",
+   "换行缩进"
+  ],
+  [
+   "Enable Automatic Indentation",
+   "启用自动缩进"
+  ],
+  [
+   "Scroll Beyond Last Line",
+   "滚动到最后一行之后"
+  ],
+  [
+   "Cursor Blinking",
+   "光标闪烁"
+  ],
+  [
+   "On",
+   "开"
+  ],
+  [
+   "Off",
+   "关"
+  ],
+  [
+   "Text Margin: Left",
+   "文本边距：左"
+  ],
+  [
+   "Right",
+   "右"
+  ],
+  [
+   "Vertical Space Around Lines",
+   "行之间的距离"
+  ],
+  [
+   "Vertical Space in Wrapped Lines",
+   "换行之间的间距"
+  ],
+  [
+   "Timestamp Format",
+   "时间戳格式"
+  ],
+  [
+   "Horizontal Rule",
+   "水平分隔线"
+  ],
+  [
+   "Chars to Select at Double Click",
+   "双击选择的字符"
+  ],
+  [
+   "Light Background, Dark Text",
+   "浅色背景，深色文字"
+  ],
+  [
+   "Dark Background, Light Text",
+   "深色背景，浅色文字"
+  ],
+  [
+   "Custom Background",
+   "自定义背景"
+  ],
+  [
+   "Text",
+   "文字"
+  ],
+  [
+   "Selection Background",
+   "选区背景色"
+  ],
+  [
+   "Table",
+   "表格"
+  ],
+  [
+   "Code",
+   "代码"
+  ],
+  [
+   "Style Schemes",
+   "样式方案"
+  ],
+  [
+   "Text Foreground",
+   "文本前景"
+  ],
+  [
+   "Text Background",
+   "文本背景"
+  ],
+  [
+   "Selection Foreground",
+   "选择前景"
+  ],
+  [
+   "Cursor",
+   "光标"
+  ],
+  [
+   "Current Line Background",
+   "当前行背景"
+  ],
+  [
+   "Line Numbers Foreground",
+   "行号前景"
+  ],
+  [
+   "Line Numbers Background",
+   "行号背景"
+  ],
+  [
+   "Style Scheme Editor",
+   "样式方案编辑器"
+  ],
+  [
+   "Set Dark Theme Icons",
+   "深色主题图标"
+  ],
+  [
+   "Set Light Theme Icons",
+   "浅色主题图标"
+  ],
+  [
+   "Set Default Icons",
+   "系统默认图标"
+  ],
+  [
+   "Icon Theme",
+   "图标主题"
+  ],
+  [
+   "Split Toolbar",
+   "分割工具栏"
+  ],
+  [
+   "Use Different Cherries per Level",
+   "每层级使用不同的樱桃图标"
+  ],
+  [
+   "No Icon",
+   "无图标"
+  ],
+  [
+   "Hide Auxiliary Icon",
+   "隐藏辅助图标"
+  ],
+  [
+   "Default Text Nodes Icons",
+   "文本节点的默认图标"
+  ],
+  [
+   "Restore Expanded/Collapsed Status",
+   "还原展开/收起状态"
+  ],
+  [
+   "Expand all Nodes",
+   "展开所有节点"
+  ],
+  [
+   "Collapse all Nodes",
+   "收缩所有节点"
+  ],
+  [
+   "Nodes in Bookmarks Always Visible",
+   "在书签中的节点始终显示"
+  ],
+  [
+   "Nodes Status at Startup",
+   "启动时节点状态"
+  ],
+  [
+   "Tree Nodes Names Wrapping Width",
+   "节点名称换行显示时的宽度"
+  ],
+  [
+   "Display Tree on the Right Side",
+   "节点树显示在右侧"
+  ],
+  [
+   "Move Focus to Text at Mouse Click",
+   "点击鼠标移动焦距至文字"
+  ],
+  [
+   "Expand Node at Mouse Click",
+   "点击鼠标展开节点"
+  ],
+  [
+   "Show Node Titles in Multi-Node Selection",
+   "在多节点选择中显示节点标题"
+  ],
+  [
+   "'%s' is Not a Valid Archive",
+   "'%s'不是有效的压缩文件"
+  ],
+  [
+   "Writing to Disk...",
+   "正在写入到磁盘..."
+  ],
+  [
+   "You Have No Write Access to %s",
+   "您没有对 %s 的写入权限"
+  ],
+  [
+   "Enter Password for %s",
+   "请输入 %s 的密码"
+  ],
+  [
+   "Failed integrity check of the saved document. Try File-->Save As",
+   "检查文件完整性失败，请尝试另存文件"
+  ],
+  [
+   "Failed to encrypt the file",
+   "加密文件失败"
+  ],
+  [
+   "A Restore From Backup Was Necessary For:",
+   "以下内容需要从备份还原："
+  ],
+  [
+   "The database file %s is corrupt, see log for more details.",
+   "数据库文件%s已损坏，详细情况请看日志"
+  ],
+  [
+   "",
+   "%s 写入失败 - 文件丢失。请重新连接USB驱动器或共享资源"
+  ],
+  [
+   "%s write failed - is file blocked by a sync program?",
+   "%s 写入失败 - 文件被同步程序阻止了吗？"
+  ],
+  [
+   "",
+   "%s 重新打开失败 - 文件丢失。请重新连接USB驱动器或共享资源"
+  ],
+  [
+   "CherryTree Hierarchical Note Taking",
+   "CherryTree层级笔记记录"
+  ],
+  [
+   "_Exit CherryTree",
+   "退出CherryTree(_E)"
+  ],
+  [
+   "HTML Document",
+   "HTML 文档"
+  ],
+  [
+   "Markdown Document",
+   "Markdown文件"
+  ],
+  [
+   "Mempad Document",
+   "Mempad文件"
+  ],
+  [
+   "Treepad Document",
+   "Treepad文件"
+  ],
+  [
+   "Leo Document",
+   "Leo文件"
+  ],
+  [
+   "Are you sure to Reset to Default?",
+   "您确定要重置为默认值吗？"
+  ]
+ ]
+}
