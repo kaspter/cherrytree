@@ -149,21 +149,23 @@ jobs:
           if ! printf '%s\n' "$REMOTE_TAGS" | grep -q "refs/tags/${RELEASE_TAG}\^{}"; then
             echo "::warning::remote tag ${RELEASE_TAG} is lightweight or missing; annotated m* tags are preferred"
           fi
+          NOTES="/tmp/release-notes.md"
+          {
+            echo "CherryTree RustCT v${VERSION} — Linux x86_64 release"
+            echo
+            echo "- Tag: \`${RELEASE_TAG}\`"
+            echo "- Source commit: \`${GITHUB_SHA}\`"
+            echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Built with: Rust $(rustc --version | awk '{print $2}'), ubuntu-22.04"
+            echo "- Assets: \`${DEB}\` (Debian package, Architecture amd64, stripped release binary), \`${TAR}\` (stripped binary + LICENSE + README), \`SHA256SUMS\`"
+            echo "- Install verification: clean ubuntu-22.04 \`dpkg -i\` / \`dpkg -s\` / 15s Xvfb smoke / \`dpkg -r\` job \`verify-deb-install\` (same workflow run)"
+            echo
+            echo "License: GPL-3.0-or-later (see LICENSE in the repository and in the tarball)."
+          } > "$NOTES"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "out/${DEB}" "out/${TAR}" out/SHA256SUMS --clobber
+            gh release edit "$RELEASE_TAG" --notes-file "$NOTES"
           else
-            NOTES="/tmp/release-notes.md"
-            {
-              echo "CherryTree RustCT v${VERSION} — Linux x86_64 release"
-              echo
-              echo "- Tag: \`${RELEASE_TAG}\`"
-              echo "- Source commit: \`${GITHUB_SHA}\`"
-              echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-              echo "- Built with: Rust $(rustc --version | awk '{print $2}'), ubuntu-22.04"
-              echo "- Assets: \`${DEB}\` (Debian package, stripped release binary), \`${TAR}\` (stripped binary + LICENSE + README), \`SHA256SUMS\`"
-              echo
-              echo "License: GPL-3.0-or-later (see LICENSE in the repository and in the tarball)."
-            } > "$NOTES"
             args=( "$RELEASE_TAG" "out/${DEB}" "out/${TAR}" out/SHA256SUMS \
               --title "CherryTree RustCT v${VERSION} (${RELEASE_TAG})" --notes-file "$NOTES" )
             if [ "$DRAFT" = "true" ]; then
