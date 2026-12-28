@@ -7,9 +7,11 @@
 
 #![forbid(unsafe_code)]
 
+use std::sync::Arc;
+
 use ct_ui::commands::CommandRegistry;
 use ct_ui::i18n::{I18n, StdEnv};
-use ct_ui::menu_bar::{ItemState, MenuModel, ResolvedNode};
+use ct_ui::menu_bar::{AvailabilityCheck, ItemState, MenuModel, ResolvedNode};
 
 fn build_model(locale: Option<&str>) -> MenuModel {
     let registry = CommandRegistry::builtin().expect("builtin registry builds");
@@ -387,5 +389,31 @@ fn model_covers_registry_actions_without_duplicates() {
     assert!(
         missing >= 10,
         "expected unregistered upstream actions to stay Missing"
+    );
+}
+
+#[test]
+fn availability_predicate_disables_pending_actions() {
+    let model = build_model(Some("en"));
+
+    // Without an injected predicate, registry-hit actions stay enabled and
+    // Missing actions are disabled (backward-compatible default).
+    assert!(!model.action("ct_save").unwrap().is_disabled(None));
+    assert!(!model.action("act_undo").unwrap().is_disabled(None));
+    assert!(model.action("import_txt_folder").unwrap().is_disabled(None));
+
+    // T8.6 injects the router readiness check; only ready actions stay enabled.
+    let ready: std::collections::HashSet<String> =
+        ["ct_save"].iter().map(|id| id.to_string()).collect();
+    let check: AvailabilityCheck = Arc::new(move |id: &str| ready.contains(id));
+
+    assert!(!model.action("ct_save").unwrap().is_disabled(Some(&check)));
+    assert!(model.action("act_undo").unwrap().is_disabled(Some(&check)));
+    // A Missing action stays disabled regardless of the predicate.
+    assert!(
+        model
+            .action("import_txt_folder")
+            .unwrap()
+            .is_disabled(Some(&check))
     );
 }
