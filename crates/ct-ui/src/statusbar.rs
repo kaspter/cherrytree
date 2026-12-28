@@ -8,6 +8,8 @@
 use ct_core::{Document, NodeData, NodeId, PLAIN_TEXT_SYNTAX, RICH_TEXT_SYNTAX};
 use ct_storage::config::ConfigFile;
 
+use crate::i18n::I18n;
+
 /// Default timestamp format (config-keys §3.3, `TIMESTAMP_FORMAT_DEFAULT`).
 pub const DEFAULT_TIMESTAMP_FORMAT: &str = "%Y/%m/%d - %H:%M";
 
@@ -61,7 +63,8 @@ impl StatusbarConfig {
     }
 }
 
-/// Centralized UI labels (spec §2.2, §2.4; OBS-2: later replaced by i18n).
+/// Centralized UI labels; constants remain the msgid source translated through
+/// [`I18n`] by [`compose_node_info`](spec §6).
 mod labels {
     pub const NO_NODE_SELECTED: &str = "No Node is Selected";
     pub const SEPARATOR: &str = "  -  ";
@@ -113,11 +116,13 @@ impl StatusbarModel {
 }
 
 /// Map the node syntax id to its status-bar type label (spec §2.2 §1).
-fn type_label(syntax: &str) -> &str {
-    match syntax {
-        RICH_TEXT_SYNTAX => labels::RICH_TEXT,
-        PLAIN_TEXT_SYNTAX => labels::PLAIN_TEXT,
-        other => other,
+/// Known syntaxes resolve through the label resolver; unknown syntaxes pass
+/// through verbatim.
+fn type_label(data: &NodeData, resolve: &dyn Fn(&str) -> String) -> String {
+    match data.syntax.as_str() {
+        RICH_TEXT_SYNTAX => resolve(labels::RICH_TEXT),
+        PLAIN_TEXT_SYNTAX => resolve(labels::PLAIN_TEXT),
+        other => other.to_owned(),
     }
 }
 
@@ -276,39 +281,56 @@ fn section(label: &str, value: &str) -> String {
     format!("{label}: {value}")
 }
 
-/// Compose the middle node-information text (spec §2.2).
+/// Resolve a centralized status-bar label through the i18n catalog; missing
+/// translations fall back to the English msgid (spec §6).
+pub fn translate_label(i18n: &I18n, msgid: &str) -> String {
+    i18n.tr(msgid)
+}
+
+/// Compose the middle node-information text with a label resolver injected.
 ///
 /// Sections appear in the fixed order Node Type → Tags → Spell Check → Word
 /// Count → Date Created → Date Modified → Subnodes; missing/conditional
 /// sections are skipped. Sections are joined by `  -  `.
-pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &StatusbarConfig) -> String {
+fn compose_node_info(
+    doc: &Document,
+    node_id: Option<NodeId>,
+    config: &StatusbarConfig,
+    resolve: &dyn Fn(&str) -> String,
+) -> String {
     let Some(id) = node_id else {
-        return labels::NO_NODE_SELECTED.to_string();
+        return resolve(labels::NO_NODE_SELECTED);
     };
     let Some(entry) = doc.node(id) else {
-        return labels::NO_NODE_SELECTED.to_string();
+        return resolve(labels::NO_NODE_SELECTED);
     };
     let data = &entry.data;
 
     let mut sections: Vec<String> = Vec::new();
 
     // 1. Node Type
-    sections.push(section(labels::NODE_TYPE, type_label(&data.syntax)));
+    sections.push(section(
+        &resolve(labels::NODE_TYPE),
+        &type_label(data, resolve),
+    ));
 
     // 2. Tags (non-empty only)
     if !data.tags.is_empty() {
-        sections.push(section(labels::TAGS, &data.tags));
+        sections.push(section(&resolve(labels::TAGS), &data.tags));
     }
 
     // 3. Spell Check (config on && text node)
     if config.spell_check_on && is_text_node(data) {
-        sections.push(section(labels::SPELL_CHECK, &config.spell_check_lang));
+        sections.push(section(
+            &resolve(labels::SPELL_CHECK),
+            &config.spell_check_lang,
+        ));
     }
 
     // 4. Word Count
     if config.word_count_on {
         sections.push(section(
-            labels::WORD_COUNT,
+            &resolve(labels::WORD_COUNT),
             &node_word_count(doc, id).to_string(),
         ));
     }
@@ -316,7 +338,7 @@ pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &Statusba
     // 5. Date Created
     if data.ts_creation > 0 {
         sections.push(section(
-            labels::DATE_CREATED,
+            &resolve(labels::DATE_CREATED),
             &format_timestamp(data.ts_creation, &config.timestamp_format),
         ));
     }
@@ -324,7 +346,7 @@ pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &Statusba
     // 6. Date Modified
     if data.ts_last_save > 0 {
         sections.push(section(
-            labels::DATE_MODIFIED,
+            &resolve(labels::DATE_MODIFIED),
             &format_timestamp(data.ts_last_save, &config.timestamp_format),
         ));
     }
@@ -337,9 +359,26 @@ pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &Statusba
     } else {
         direct.to_string()
     };
-    sections.push(section(labels::SUBNODES, &subnodes));
+    sections.push(section(&resolve(labels::SUBNODES), &subnodes));
 
     sections.join(labels::SEPARATOR)
+}
+
+/// Compose the middle node-information text with English msgid labels (the
+/// identity fallback path used before an i18n instance is injected).
+pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &StatusbarConfig) -> String {
+    compose_node_info(doc, node_id, config, &|msgid| msgid.to_owned())
+}
+
+/// Compose the middle node-information text with labels resolved through the
+/// given i18n context; missing translations fall back to the English msgid.
+pub fn node_info_text_localized(
+    doc: &Document,
+    node_id: Option<NodeId>,
+    config: &StatusbarConfig,
+    i18n: &I18n,
+) -> String {
+    compose_node_info(doc, node_id, config, &|msgid| i18n.tr(msgid))
 }
 
 /// Project the window header title (spec §3).

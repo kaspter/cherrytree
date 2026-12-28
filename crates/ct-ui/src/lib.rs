@@ -22,6 +22,7 @@ pub mod commands;
 pub mod config;
 pub mod error;
 pub mod find_dialog;
+pub mod i18n;
 pub mod import_export;
 pub mod keys;
 pub mod multi_node;
@@ -35,6 +36,7 @@ pub mod theme;
 pub mod tree;
 
 pub use error::UiError;
+pub use i18n::{Catalog, EnvLookup, I18n, Locale, PoParseError, StdEnv, parse_po, resolve_locale};
 pub use import_export::{
     ExportCommand, ExportControllerError, ExportFormat, ExportOutcome, ExportRequest, ExportScope,
     ImportCommand, ImportControllerError, ImportOutcome, ImportParent, ImportRequest,
