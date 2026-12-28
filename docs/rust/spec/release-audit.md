@@ -275,18 +275,22 @@ candidate, not yet a release approval:
 - OBS-04: Current `ct-testkit` subcommand gap (`export-diff`, `replay`) recorded as
   NOT VERIFIED; decide in a later wave whether to add these channels (not T7.1 code).
 
-### 8.1 B-phase conclusions (T7.1, 2026-12-28; C2 re-verifies)
+### 8.1 B-phase conclusions (T7.1, 2026-12-28; C1/C2 re-verified, round 1 closed)
 
-- OBS-01: Root `LICENSE`/`COPYING` is **missing**; `packaging/deb/copyright` registers
-  upstream holders (`2009-2025 Giuseppe Penone`, `Evgenii Gurianov`) under
-  GPL-3.0-or-later, matching `workspace.package.license`. Remedy (add root license file)
-  is an A0/AH decision, not a T7.1 code change.
+- OBS-01: **Resolved.** Root `LICENSE` GPL-3.0 full text added by A0 commit `9faf8683`
+  (674 lines), matching `workspace.package.license = GPL-3.0-or-later`.
+  `packaging/deb/copyright` still registers only upstream holders (`2009-2025 Giuseppe
+  Penone`, `Evgenii Gurianov`); the Rust reimplementation author line is a minor follow-up
+  for AH confirmation (C2 m-2), non-blocking for GPL-3.0-or-later compatibility.
 - OBS-02: All 16 adopted direct crates and all 755 registry transitive crates carry a
-  license field in `cargo metadata`; no license metadata gap recorded.
-- OBS-03: No AGPL/SSPL. Seven flagged transitive crates: MPL-2.0 ×3 (`cbindgen`,
-  `dwrote`, `option-ext`); MIT/Apache/LGPL-2.1-or-later ×2 (`r-efi` 5.3.0/7.2.0);
-  Apache-2.0 OR BSL-1.0 (`ryu`); Apache-2.0 OR GPL-2.0-only (`self_cell`). C2 must
-  confirm the shipped Linux link path uses a permissive option; details in
-  `docs/rust/reports/verify-T7.1.md` §3.2.
+  license field in `cargo metadata`; 0 license metadata gaps (C2 independent metadata run).
+- OBS-03: No AGPL/SSPL. Seven flagged transitive crates judged against the actual Linux
+  link path (C2 §2.3, archived in `review-T7.1-C2.md`): `cbindgen` (macOS/iOS gated) and
+  `dwrote` (Windows gated) and `r-efi` 5.3.0/7.2.0 (UEFI gated) are **not** on the Linux
+  graph; `option-ext` (MPL-2.0, file-level weak copyleft, combinable with GPL-3.0-or-later)
+  is on the Linux runtime graph; `ryu` 1.0.23 (Apache-2.0 OR BSL-1.0, where BSL-1.0 is
+  Boost Software License 1.0, OSI-approved) and `self_cell` 1.3.0 (Apache-2.0 OR
+  GPL-2.0-only) ship on the permissive Apache/Boost option; the GPL-2.0-only and LGPL
+  options must not be selected. Details in `docs/rust/reports/verify-T7.1.md` §3.2.
 - OBS-04: Confirmed `ct-testkit` has only `Compare`/`Roundtrip`; `export-diff` and
   `replay` are absent and recorded NOT VERIFIED. Adding these channels is a later wave.
