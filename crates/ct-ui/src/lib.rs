@@ -17,6 +17,10 @@
 //! document, opened (clean), dirty and pending-confirmation states, with the
 //! new/open/save/close entry hooks wired to the existing storage backends.
 //!
+//! T8.5 indexes the upstream theme schemes, tree-explorer color tokens,
+//! dynamic CSS widget metrics, font roles and action-icon stock resolution
+//! ([`style_sheet`]); all display-free data, no GPUI view attached here.
+//!
 //! Spec: `docs/rust/spec/ui-shell.md`, `docs/rust/spec/statusbar-navigation.md`.
 
 #![forbid(unsafe_code)]
@@ -39,6 +43,7 @@ pub mod readonly;
 pub mod shell_state;
 pub mod state_machine;
 pub mod statusbar;
+pub mod style_sheet;
 pub mod terminal_panel;
 pub mod theme;
 pub mod tree;
