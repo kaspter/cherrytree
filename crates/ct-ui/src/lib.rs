@@ -28,6 +28,7 @@ pub mod navigation;
 pub mod readonly;
 pub mod shell_state;
 pub mod statusbar;
+pub mod terminal_panel;
 pub mod theme;
 pub mod tree;
 
