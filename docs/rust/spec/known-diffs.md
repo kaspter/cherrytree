@@ -215,3 +215,5 @@
 | KD-ED-09 | T5.11 B/C | 全量匹配高亮装饰/从光标起迭代/计数展示位置/禁用选项提示文案/查找替换共用面板 GPUI 装配未做；`NoActiveDocument`/`ReadOnly` 预留变体未构造；`SelectedNodeSubtree` 传 None 会退化全文档；替换末位定位不回绕；重算错误吞掉 | 接受；视图接线波次补 |
 | KD-ED-10 | T5.12 B/C | 多节点纯模型/缓存 headless 落地：GPUI 视图装配/实体挂载/事件订阅/Xvfb 多选分页走查未做；临时实例上限/24px 行高与 80 下限/光标滚动缓存 key/选择历史按钮/多文档多窗口/主题 token 未定；`toggle_targets` 返回 roots 而非完整选中集（祖先+后代只读态待核对）；`is_stale` 未在生产路径调用；分页钳制未对齐 25 边界；页高估算未复用 paging 口径；未绑定节点 `allows=false` 与 `is_readonly=false` 口径不一致；`ViewHandle` 占位待 T5.1 桥替换 | 接受；随视图/动作波次补 |
 | KD-ENV-02 | M5 B/C/AV | 共享 target 多 worktree 重复编译与 4 核 LTO 链接导致排队超时；约定 `flock /tmp/ct-cargo.lock timeout 2400s` 串行、统一 `source scripts/m4-env.sh`、禁私有 target；T5.4/T5.7 C 阶段锁饥饿改由最终 AV `scripts/check.sh` 统一复跑全绿 | 环境项；最终 AV 记录为准 |
+
+**AH/北仑确认（2026-12-28）：接受 §4.10 M5 编辑器全部非阻断差异与残余 MINOR/OBS，批准 M5 Gate 放行与发布存档。**

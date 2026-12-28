@@ -2,7 +2,7 @@
 
 - 时间/触发：2026-12-28（UTC+8）；T5.1–T5.12 全部完成，独立 C/AV 审查（2 轮修复闭环项已复审）与最终完整 AV 通过，已合入 `reimpl`。
 - 自动判定：`bash scripts/gate.sh M5` → `PASS M5: 12 个任务均 done 且检查通过` / `GATE M5: PASS`（exit 0）。
-- 放行状态：**M5 Gate 自动判定通过**；`gates.M5` 保持 `pending / approved_by: null`，待 AH/北仑人工确认 M5 验收与已知差异后再由 A0 合并 `reimpl → RustCT`、打 annotated tag `m5` 并推送。本轮未改 `RustCT`、未打 tag；`reimpl` 分支已推送 `origin/reimpl`，`RustCT`/tag `m5` 待 AH 确认后发布。
+- 放行状态：**M5 Gate 自动判定通过，并已获 AH/北仑人工确认放行**；`gates.M5 = passed / approved_by: AH`。发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`，在合并提交创建 annotated tag `m5`；推送 `reimpl`、`RustCT`、`m5` 并以 `git ls-remote` 复核一致。
 
 ## 1. 逐任务验收矩阵
 
@@ -51,4 +51,11 @@
 ## 5. 自动 Gate 结果与结论
 
 - `bash scripts/gate.sh M5`（最终提交后 clean worktree）：**PASS**，12 个任务 state=done、无 blocker、报告文件存在、last_check.exit=0；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md` 存在；无跟踪 `out/`、无 >1MB 入库文件（fixtures 白名单除外）。
-- **结论：M5 Gate 自动判定通过。待 AH/北仑人工确认 M5 验收与已知差异后，由 A0 合并 `reimpl → RustCT`、打 annotated tag `m5` 并推送；在此之前不合并 `RustCT`、不打 tag。**
+- **结论：M5 Gate 自动判定通过；AH/北仑人工确认与发布动作见 §6。**
+
+## 6. AH/北仑人工确认与发布
+
+- AH/北仑确认：接受 `docs/rust/spec/known-diffs.md` §4.10 全部 M5 非阻断差异与残余 MINOR/OBS，批准 M5 Gate 放行与发布存档。
+- `status.json`：`gates.M5 = passed / approved_by: AH`。
+- 发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`；在合并提交创建 annotated tag `m5`；推送 `reimpl`、`RustCT`、`m5` 并 `git ls-remote` 复核一致；工作树干净、无遗留 `ct-ui`/`Xvfb`/cargo 进程。
+- 飞书在线计划文档同步最新 revision（链接见发布汇报）。
