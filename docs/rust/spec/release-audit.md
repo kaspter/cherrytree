@@ -274,3 +274,19 @@ candidate, not yet a release approval:
   transitive; flag for A0/AH.
 - OBS-04: Current `ct-testkit` subcommand gap (`export-diff`, `replay`) recorded as
   NOT VERIFIED; decide in a later wave whether to add these channels (not T7.1 code).
+
+### 8.1 B-phase conclusions (T7.1, 2026-12-28; C2 re-verifies)
+
+- OBS-01: Root `LICENSE`/`COPYING` is **missing**; `packaging/deb/copyright` registers
+  upstream holders (`2009-2025 Giuseppe Penone`, `Evgenii Gurianov`) under
+  GPL-3.0-or-later, matching `workspace.package.license`. Remedy (add root license file)
+  is an A0/AH decision, not a T7.1 code change.
+- OBS-02: All 16 adopted direct crates and all 755 registry transitive crates carry a
+  license field in `cargo metadata`; no license metadata gap recorded.
+- OBS-03: No AGPL/SSPL. Seven flagged transitive crates: MPL-2.0 ×3 (`cbindgen`,
+  `dwrote`, `option-ext`); MIT/Apache/LGPL-2.1-or-later ×2 (`r-efi` 5.3.0/7.2.0);
+  Apache-2.0 OR BSL-1.0 (`ryu`); Apache-2.0 OR GPL-2.0-only (`self_cell`). C2 must
+  confirm the shipped Linux link path uses a permissive option; details in
+  `docs/rust/reports/verify-T7.1.md` §3.2.
+- OBS-04: Confirmed `ct-testkit` has only `Compare`/`Roundtrip`; `export-diff` and
+  `replay` are absent and recorded NOT VERIFIED. Adding these channels is a later wave.
