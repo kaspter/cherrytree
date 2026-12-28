@@ -242,3 +242,12 @@
 **A0 最终 AV 修复记录（2026-12-28）**：`ct-export` 可选 oracle 字节比对此前只检查可执行位，遇到 oracle 存在但缺 GTK 运行库（exit 127）会失败。最终 AV 以最小测试修复 `6b7796c6` 在 `oracle_binary()` 通过 `ldd` 预检共享库，缺库按不可用跳过（定向 `cargo test -p ct-export --lib` 69 passed；产品导出断言不放松）；重跑完整 `check.sh` 964 passed / 0 failed。此环境项与 KD-ENV-03/KD-PERF-01 同口径。
 
 **AH/北仑确认（2026-12-28）：接受 §4.11 M6 全部非阻断差异；接受性能基线按 N/A 如实记录、D2 ×1.20 阈值不放宽，待 GTK 栈/干净容器就绪后补测；接受当前 debug 未 strip 打包清单，后续安排真实 Debian/release 重打包复验；批准 M6 Gate 放行与发布存档。**
+
+### 4.12 M7 发布审计与归档确认（AH/北仑 2026-12-28）
+
+M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并已获 AH/北仑签字：
+
+**AH/北仑确认（2026-12-28）：1) 接受性能基线四场景 N/A、D2 ×1.20 阈值不放宽，KD-PERF-01/02 待 GTK 栈/干净容器就绪后补测；2) 接受当前 debug 未 strip 打包清单，KD-PKG-01/02 安排真实 Debian/Ubuntu `dpkg -i` 与 release 重打包复验；3) 接受环境阻塞的 NOT VERIFIED 行（oracle 互读/export-diff、replay、可编辑交互走查、30 分钟长跑、D2 性能比率）以现有等价覆盖作为 v1 证据并列入后续补测计划；4) 确认 7 个标记传递包按 C2 Linux 发货路径结论使用宽松选项链接（不选 GPL-2.0-only/LGPL 选项）；5) 确认 `packaging/deb/copyright` 在打包迭代补登 Rust 重实现作者署名行；6) 批准 M7 Gate 放行与发布存档，授权 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m7`、推送 `RustCT`/`reimpl`/tag `m7` 并 `ls-remote` 复核。**
+
+- 根目录 `LICENSE` 已由 A0 `9faf8683` 补齐 GPL-3.0 全文（674 行），C2 M-1 关闭；`packaging/deb/copyright` 署名行按第 5 项随打包迭代补登。
+- 审计报告与证据：`docs/rust/reports/release-audit.md`、`gate-M7.md`、`verify-T7.1.md`、`review-T7.1-C1.md`、`review-T7.1-C2.md`。

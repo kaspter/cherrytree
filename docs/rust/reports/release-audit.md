@@ -6,8 +6,8 @@
 - 独立复核：C1 `docs/rust/reports/review-T7.1-C1.md`（PASS with 文档级修订，0 BLOCKER /
   0 MAJOR / 7 MINOR，全部闭环）；C2 `docs/rust/reports/review-T7.1-C2.md`（PASS with minors，
   0 BLOCKER；M-1 根 LICENSE 已由 `9faf8683` 修复；m-1..m-5 已闭环或转 AH）。
-- 状态：**审计汇编完成，自动证据已归集；不构成 M7 放行或 `m7` tag 已创建的声明。**
-  最终合并/tag/推送为 A0/AH 动作，须待 AH 签字确认 §7 待办项。
+- 状态：**已获 AH/北仑 2026-12-28 签字放行；`status.json` `gates.M7 = passed / approved_by: AH`。**
+  发布动作（`reimpl → RustCT` `--no-ff` 合并、annotated tag `m7`、推送与 `ls-remote` 复核）由 A0 按 §7.3 授权执行，发布提交链与远端复核结果见飞书在线计划文档 §39 及发布汇报。
 
 ## 1. Version and scope
 
@@ -30,7 +30,7 @@
 | M4 | T4.1–T4.4 | GPUI 外壳/命令表/快捷键/主题、树侧栏只读投影、core→render model 只读渲染、状态栏/书签/导航与外壳接线 | `gate-M4.md`（AH 批准，只读走查截图在案） |
 | M5 | T5.1–T5.12 | 编辑器桥、事务撤销重做、文本输入/选区/IME 降级、字符/列表/代码框/表格/对象编辑、剪贴板占位、拼写开关占位、查找替换、多节点编辑 | `gate-M5.md`（AH 批准） |
 | M6 | T6.1–T6.7 | 首选项纯逻辑 controller、导入/导出对话框、命令面板/状态机、终端面板占位、纯 Rust `.po` i18n、bench（复用既有 `serde_json`，未新增三方 crate）、`.deb` 手工组包 | `gate-M6.md`（AH 批准） |
-| M7 | T7.1 | 发布审计、验收矩阵复核、许可证合规审计、发布说明与计划归档（本报告） | `gate-M7.md`（自动判定 PASS，待 AH 签字） |
+| M7 | T7.1 | 发布审计、验收矩阵复核、许可证合规审计、发布说明与计划归档（本报告） | `gate-M7.md`（自动 PASS + AH 放行） |
 
 ## 3. Acceptance matrix summary
 
@@ -117,7 +117,7 @@
   `review-T7.1-C2.md`）：cbindgen/dwrote/r-efi 不在 Linux 图；option-ext MPL-2.0 文件级义务；
   ryu 按 Boost-1.0/Apache 选项；self_cell 按 Apache-2.0 选项。
 
-### 7.2 需 AH/北仑签字确认后才可放行的项
+### 7.2 已获 AH/北仑签字确认的放行项（2026-12-28）
 
 1. **性能基线**：接受四场景 oracle 基线/比率 N/A 如实记录、D2 ×1.20 阈值不放宽；
    待 GTK 栈/干净容器就绪后补测（KD-PERF-01/02）。
@@ -130,8 +130,10 @@
 5. **deb copyright 署名**：补登 Rust 重实现作者行（C2 m-2，minor）；根 `LICENSE` 已由
    A0 `9faf8683` 补齐，M-1 闭环。
 
-> 在上述项签字确认、A0 跑完最终完整 `check.sh` 且 `gate.sh M7` PASS 之前，本报告不声明
-> M7 已放行、不声明 tag `m7` 已创建。
+### 7.3 AH/北仑放行确认（2026-12-28）
+
+- AH/北仑确认：① 接受性能基线四场景 N/A、D2 ×1.20 阈值不放宽，KD-PERF-01/02 待 GTK 栈/干净容器就绪后补测；② 接受当前 debug 未 strip 打包清单，KD-PKG-01/02 安排真实 Debian/Ubuntu `dpkg -i` 与 release 重打包复验；③ 接受环境阻塞的 NOT VERIFIED 行以现有等价覆盖作为 v1 证据，并列入后续补测计划；④ 确认 7 个标记包按 C2 Linux 发货路径结论使用宽松选项链接；⑤ 确认 `packaging/deb/copyright` 在打包迭代补登 Rust 重实现作者署名行；⑥ 批准 M7 Gate 放行与发布存档，授权 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m7`、推送 `RustCT`/`reimpl`/tag `m7` 并 `ls-remote` 复核。
+- `status.json`：`gates.M7 = passed / approved_by: AH`；T7.1 `done`；结论：M7 Gate 已放行，最终完整 AV 964 passed / 0 failed / 0 ignored（65 targets）与 C1/C2 独立复核均已归档。
 
 ## 8. Archive declaration
 
@@ -146,7 +148,7 @@
 | M4 | passed | AH | `docs/rust/reports/gate-M4.md` |
 | M5 | passed | AH | `docs/rust/reports/gate-M5.md` |
 | M6 | passed | AH | `docs/rust/reports/gate-M6.md` |
-| M7 | pending（自动 Gate PASS，待 AH 签字） | — | `docs/rust/reports/gate-M7.md` |
+| M7 | passed | AH | `docs/rust/reports/gate-M7.md` |
 
 ### 8.2 Artifact index（入库文档/资产）
 
@@ -162,7 +164,7 @@
 
 ### 8.3 Archive statement
 
-本批完成 T7.1 审计汇编、第 1 轮文档修订与归档索引；M0–M6 自动 Gate 与 AH 批准记录可追溯。
-C1 7 MINOR 全部闭环；C2 M-1 由 A0 `9faf8683` 修复，m-1/m-3/m-4/m-5 已在文档闭环，m-2 转
-AH 补登 deb copyright 署名。M7 状态保持 pending，待 A0 最终 AV、AH 签字后由 A0 产出
-`gate-M7.md` 并执行合并/tag 发布动作；本报告不声明 M7 已放行或 tag `m7` 已创建。
+本批完成 T7.1 审计汇编、C1/C2 独立复核闭环、A0 最终完整 AV 与 M7 Gate 自动判定，并于
+2026-12-28 获 AH/北仑签字放行；M0–M7 自动 Gate 与 AH 批准记录可追溯。C1 7 MINOR 全部闭环；
+C2 M-1 由 A0 `9faf8683` 修复，m-1/m-3/m-4/m-5 已在文档闭环，m-2 按 AH 确认随打包迭代补登
+deb copyright 署名。M7 Gate 状态 `passed / approved_by: AH`；发布动作按 §7.3 授权由 A0 执行。

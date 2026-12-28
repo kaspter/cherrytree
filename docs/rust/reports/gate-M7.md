@@ -1,12 +1,12 @@
-# Gate M7 记录（发布审计与归档）— 自动判定 PASS（待 AH/北仑签字确认）
+# Gate M7 记录（发布审计与归档）— 自动判定 PASS / 已获 AH/北仑放行
 
 - 时间/触发：2026-12-28 18:15（UTC+8）；T7.1 A 规格冻结（`198e835c`）、B 审计汇编（`00c97d55`）、
   C1/C2 独立联合审计与第 1 轮修订（`87227a45`，合并 `d2507efa`）、A0 根 `LICENSE` 补齐
   （`9faf8683`）与最终完整 AV 均完成。
 - 自动判定：`bash scripts/gate.sh M7` → `PASS M7: 1 个任务均 done 且检查通过` / `GATE M7: PASS`
   （exit 0；最终 clean worktree 复核）。
-- 放行状态：**待 AH/北仑人工签字**；`status.json` `gates.M7 = pending / approved_by: null`。
-  未合并 `RustCT`、未创建 tag `m7`、未推送 `reimpl`/`RustCT`/tag；发布动作须等 AH 签字后进行。
+- 放行状态：**已获 AH/北仑 2026-12-28 人工确认放行**；`status.json` `gates.M7 = passed / approved_by: AH`。
+  发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`，在合并提交创建 annotated tag `m7`，推送 `RustCT`、`reimpl`、tag `m7` 并 `git ls-remote` 复核一致；工作树干净、无遗留 `ct-ui`/`Xvfb`/cargo 进程。
 - 规格/证据：`docs/rust/spec/release-audit.md` v1.0、`docs/rust/plan/tasks/T7.1.md`、
   `docs/rust/reports/release-audit.md`、`verify-T7.1.md`、`T7.1.md`、
   `review-T7.1-C1.md`、`review-T7.1-C2.md`、`docs/rust/plan/handoff/T7.1.md`。
@@ -72,7 +72,7 @@
 - 根 `LICENSE` 已补 GPL-3.0 全文；`packaging/deb/copyright` 缺 Rust 作者署名行（minor）转 AH；
   不阻断 GPL-3.0-or-later 兼容。
 
-## 5. 待 AH/北仑签字确认项（`release-audit.md` §7.2）
+## 5. AH/北仑签字确认项（`release-audit.md` §7.2，2026-12-28 已全部确认）
 
 1. **性能基线**：接受四场景 oracle 基线/比率 N/A 如实记录，D2 ×1.20 阈值不放宽；待 GTK 栈/干净
    容器就绪后补测（KD-PERF-01/02）。
@@ -92,9 +92,17 @@
 - `bash scripts/gate.sh M7`（最终提交后 clean worktree）：**PASS**；T7.1 state=done、无 blocker、
   报告文件存在、`last_check.exit=0`；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md`
   存在；无跟踪 `out/`、无 >1MB 入库文件（fixtures/spikes 白名单除外）。
-- **结论：M7 Gate 自动判定通过；状态 `pending / approved_by=null`，待 AH/北仑签字确认 §5 后由
-  A0 更新 `gates.M7 = passed / approved_by: AH`、同步飞书并执行合并/tag 发布。**
+- **结论：M7 Gate 自动判定通过，并已获 AH/北仑 2026-12-28 签字放行；`gates.M7 = passed / approved_by: AH`。发布动作见 §7。**
 
-## 7. 放行与发布记录
+## 7. AH/北仑放行与发布记录
 
-- 状态：待 AH/北仑签字（尚未执行发布动作）。
+- **AH/北仑确认（2026-12-28）**：
+  1. 接受性能基线四场景 N/A、D2 ×1.20 阈值不放宽，KD-PERF-01/02 待 GTK 栈/干净容器就绪后补测；
+  2. 接受当前 debug 未 strip 打包清单，KD-PKG-01/02 安排真实 Debian/Ubuntu `dpkg -i` 与 release 重打包复验；
+  3. 接受环境阻塞的 NOT VERIFIED 行以现有等价覆盖作为 v1 证据，并列入后续补测计划；
+  4. 确认 7 个标记包按 C2 Linux 发货路径结论使用宽松选项链接；
+  5. 确认 `packaging/deb/copyright` 在打包迭代补登 Rust 重实现作者署名行；
+  6. 批准 M7 Gate 放行与发布存档，授权 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m7`、推送 `RustCT`/`reimpl`/tag `m7` 并 `ls-remote` 复核。
+- `status.json`：`gates.M7 = passed / approved_by: AH`；T7.1 `done`，最终完整 AV exit 0（964 passed / 0 failed / 0 ignored，65 targets）。
+- 发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`；在合并提交创建 annotated tag `m7`；推送 `RustCT`、`reimpl`、tag `m7` 并 `git ls-remote` 复核一致；工作树干净、无遗留 `ct-ui`/`Xvfb`/cargo 进程。审批提交、合并提交、tag 对象/指向 SHA 与远端复核记录见飞书在线计划文档 §39 及发布汇报。
+- 飞书在线计划文档同步最新 revision（链接见发布汇报）。
