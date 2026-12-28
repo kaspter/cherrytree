@@ -1,0 +1,17 @@
+[package]
+name = "ct-bench"
+description = "Performance harness for CherryTree Rust reimplementation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+ct-core = { path = "../crates/ct-core" }
+ct-storage = { path = "../crates/ct-storage" }
+ct-search = { path = "../crates/ct-search" }
+serde_json = { workspace = true }

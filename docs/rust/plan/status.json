@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T08:39:00+08:00",
+  "updated_at": "2026-12-28T16:28:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -689,93 +689,121 @@
     },
     "T6.1": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T6.1-impl",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.1.md",
       "report": "docs/rust/reports/T6.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.2": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W2",
+      "branch": "agent/T6.2-impl",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.2.md",
       "report": "docs/rust/reports/T6.2.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.3": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W1",
+      "branch": "agent/T6.3-impl",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.3.md",
       "report": "docs/rust/reports/T6.3.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.4": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W3",
+      "branch": "agent/T6.4-impl",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.4.md",
       "report": "docs/rust/reports/T6.4.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.5": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W2",
+      "branch": "agent/T6.5-impl",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.5.md",
       "report": "docs/rust/reports/T6.5.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.6": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W3",
+      "branch": "agent/T6.6-impl",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.6.md",
       "report": "docs/rust/reports/T6.6.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T6.7": {
       "milestone": "M6",
-      "state": "todo",
-      "owner": null,
-      "branch": null,
+      "state": "done",
+      "owner": "W3",
+      "branch": "agent/T6.7-impl",
       "au_planned": 2,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 2,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.7.md",
       "report": "docs/rust/reports/T6.7.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M6.md"
+      },
       "blocker": null
     },
     "T7.1": {
@@ -824,9 +852,9 @@
       "approved_by": "AH"
     },
     "M6": {
-      "state": "pending",
+      "state": "passed",
       "report": "docs/rust/reports/gate-M6.md",
-      "approved_by": null
+      "approved_by": "AH"
     },
     "M7": {
       "state": "pending",

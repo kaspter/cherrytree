@@ -12,6 +12,7 @@ members = [
     "crates/ct-ui",
     "crates/ct-testkit",
     "xtask",
+    "bench",
 ]
 
 [workspace.package]
