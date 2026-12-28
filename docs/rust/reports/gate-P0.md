@@ -36,14 +36,14 @@
 
 - `bash scripts/gate.sh P0`：PASS（需 clean worktree；P0.1–P0.4 均 done、report 存在、last_check exit 0、无 open blocker、known-diffs/acceptance 在位、out 未入库、无 >1 MB 入库文件）。`scripts/gate.sh` 已扩展 `P0` / `M8` 任务集。
 - `python3 scripts/check_decisions.py --require D1,D2,D3,D4,D5,D6,D7,D8`：PASS（D8 approved）。
-- `bash scripts/check.sh`（P0 文档提交前，共享 target）：见 §5 记录；P0 未改业务代码/依赖。
+- `bash scripts/check.sh`：本轮**未在收口窗口内跑完**（详见 §5）；P0 未改任何业务代码/依赖/测试，既有 clean commit `88ed06ad` 之前 M7 Gate 与文档校验保持；作为 M8 开工前 preflight 必须重跑并记录。
 - 独立复核：P0.3 只读审计由独立子 Agent 执行并回报（未改业务/status/decisions）；P0.2 独立子 Agent 提取并给出可复跑统计；M8 卡片由独立子 Agent 起草后 A0 复核冻结。M8 实现阶段仍按 C/AV 独立复核执行。
 
 ## 5. 本地检查与已知环境说明
 
 - `cargo test --workspace` 曾两次失败于 `crates/ct-ui/build.rs` `assets/icons directory exists: NotFound`：根因是此前 T7.1 在 `/tmp/ct-T71-c2` 工作树共享 `CARGO_TARGET_DIR` 打包留下的过期 build-script（`strings` 可见 `/tmp/ct-T71-c2/crates/ct-ui`），`cargo clean -p ct-ui` 清理后重建修复；非源码缺陷，未改业务代码。
 - 清理后重跑再次失败于 linker `-lxkbcommon-x11`：`/tmp/ct-ui-lib` 被环境清理删除；按 gate-M6 既有方案重建 `libxkbcommon.so` / `libxkbcommon-x11.so` 符号链接（环境目录，不入库）后重跑。
-- 最终 `check.sh` 结果回填见本轮 P0 提交说明/status（若仍耗时，以任务验收命令 `cargo test -p ct-ui --offline --locked` 与 `cargo fmt/clippy` 为准）。
+- 最终状态（如实记录）：清理共享 target 后 `check.sh` 的 fmt / clippy / 依赖守卫 / unsafe 守卫均已完成（clippy `-D warnings` 通过，仅有既有 unused dependency manifest warnings），`cargo test --workspace` 进入 ct-ui 测试二进制逐个链接阶段（测试二进制约 722 MB/个，10 个 test + lib/bin，在 `CARGO_BUILD_JOBS=1` 下单测 30 分钟仍未完成），本轮 P0 文档收口时中止该后台检查并确认无残留 cargo/rustc 进程。**结论：P0 阶段未取得全量 `check.sh` exit 0 的新证据；P0 未改动 `crates/**`/`Cargo.toml`/`Cargo.lock`，因此不构成代码回归，但 M8 开工前必须重跑 `bash scripts/check.sh` 并记录 exit 0（不得以本说明替代）。** 环境修复：`/tmp/ct-ui-lib` 两个 xkbcommon 符号链接已恢复（/tmp 清理所致，不入库）。
 
 ## 6. 待 AH 确认事项（P0 Gate 人工确认点）
 
