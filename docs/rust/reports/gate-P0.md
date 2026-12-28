@@ -1,7 +1,7 @@
 # P0 Gate 记录 — 差异基线与设计资产冻结（v3.0）
 
 - 日期：2026-12-28；阶段：P0（P0.1–P0.4）；计划：`docs/rust/REIMPLEMENTATION_PLAN.md` v3.0 §17（D8 重基线）
-- 结论：**P0 自动化 Gate PASS（A0 P0.4 自检）**；`status.gates.P0` 保持 `pending`，待 AH 人工确认点（基准截图/设计资产/parity matrix/依赖审批 + M8 细节冻结）签字后置 `passed` 并派发 M8 实现。
+- 结论：**P0 Gate PASS（AH 已放行，2026-12-29）**——`status.gates.P0 = passed / approved_by=AH`；P0 Gate 自动判定 PASS（A0 P0.4 自检）+ AH 人工确认点（基准截图/设计资产/parity matrix/依赖审批 + M8 细节冻结）签字完成，立即派发 M8 实现。
 - 工作树：`reimpl` 本轮 P0 文档提交（clean）；未改业务代码、`Cargo.toml`/`Cargo.lock`、既有 `m7`/`m7-release`。
 
 ## 1. 任务清单与验收
@@ -51,3 +51,12 @@
 2. M8 七张任务卡范围与依赖边界（blocked B1–B6 留后续、M8 不含可编辑视图/对话框）是否确认；
 3. 是否授权立即派发 T8.1（`agent/T8.1`）并随后并行 T8.2–T8.5；
 4. 遗留待审批三方依赖（P0.3 §4.2）在 M9–M12 对应任务启动前需 AH 逐项批准。
+
+
+## 7. AH 放行与发布记录（2026-12-29）
+
+- **AH 决定**：北仑/AH 于 2026-12-29 授权放行 P0 Gate（`gates.P0 = passed / approved_by=AH`），接受 P0.1 基准截图、P0.2 设计资产、P0.3 parity matrix/风险审计与 P0.4 M8 冻结清单；立即启动 M8 波次（T8.1 先行 → T8.2/T8.3/T8.4/T8.5 并行 → T8.6 → T8.7）。
+- **发布/同步**：`reimpl` 提交 P0 放行记录并推送；按流程合并 `reimpl → RustCT` 并推送（仅文档/status 更新，未改业务代码）；`ls-remote` 复核见提交说明/汇报。
+- **P0 tag 决策**：本轮**不创建 P0 tag**——P0 为差异基线与设计资产冻结阶段，无发布构建产物；v3.0 阶段 tag 命名与发布节奏按计划 §16 由 AH 逐阶段确认（既有 `m7`/`m7-release` 不移动）。如需标签化基线，可按 AH 指定名称追加 annotated tag，不改写既有 tag。
+- **M8 派发**：T8.1–T8.7 已冻结任务卡与写域；T8.1 先行，其余按依赖派发；M8 期间保持六条完成标准、统一 `scripts/m4-env.sh`、写域隔离、单轮聚焦 C/AV 独立复核；新增三方依赖（终端/文件选择器等）先登记提请审批，不自行引入。
+- **质量门禁**：M8 开工前必须重跑 `bash scripts/check.sh` 取得 exit 0（P0 阶段因共享 target 重链接未完成，见 §5）；Gate 不降级，禁止 placeholder/静态图/logic-only 冒充界面完成。
