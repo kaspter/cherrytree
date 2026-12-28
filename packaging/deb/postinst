@@ -1,0 +1,11 @@
+#!/bin/sh
+# postinst script for the cherrytree Rust reimplementation.
+# Aligned with upstream packaging: refresh the desktop database after install.
+
+set -e
+
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database >/dev/null 2>&1 || true
+fi
+
+exit 0

@@ -144,8 +144,16 @@ CT_UI_SMOKE_SECONDS=3 bash crates/ct-ui/scripts/smoke.sh
 - `[T6.1-ALIGN]`：首选项/主题资源打包范围随 T6.1 落地回填。
 - `[T6.6-ALIGN]`：release 二进制可用性与耗时口径引用 perf-report 环境指纹。
 - OBS-01：desktop `Exec` 的 `--new_window` 口径待 ct-ui CLI 对齐；当前先按既有位置参数。
+  - **B 阶段回填（2026-12-28）**：`ct-ui` 入口（`main.rs`）无 `--new_window` 选项；打包 desktop 用 `Exec=cherrytree %f`，文件内已标注。CLI 落地后再对齐。
 - OBS-02：AppImage / snap / Flatpak 格式待 A0/AH 决策。
+  - **B 阶段回填**：v1 仅交付 `.deb`，未实现其他格式。
 - OBS-03：fakeroot 缺失对组包属主/权限的影响，在真实 deb 环境复核。
+  - **B 阶段回填**：本机无 `fakeroot`；脚本以 `dpkg-deb --root-owner-group` 归一属主，目录 0755、二进制 0755、desktop/icon/doc 0644；属主/权限仍需真实 deb 环境复核。
 - OBS-04：依赖清单以 `ldd` 实测共享库为准，GTK3 上游依赖不照搬。
+  - **B 阶段回填**：实测 Depends = `libbsd0, libc6, libgcc-s1, libmd0, libxau6, libxcb1, libxcb-xkb1, libxdmcp6, libxkbcommon0, libxkbcommon-x11-0`；`not found` 无；soname→包名映射在 `build-deb.sh`，真实装机环境复核。
 - OBS-05：本地化（po/40 语言）是否随包，随 T6.5 i18n 落地回填。
+  - **B 阶段回填**：当前包未含 po/语言资源；desktop 仅保留英文 Comment，本地化 Comment[xx] 待 T6.5。
 - D-T6.7-01：沙箱干净容器启动能力（unshare 挂载命名空间）B 阶段实测；受限则按 §5.2 记阻塞。
+  - **B 阶段回填（阻塞）**：`docker`/`podman` 缺失；`unshare -U true`、`unshare -U -m true` exit 0，但 `unshare -U -m chroot` 报 EPERM（unprivileged 用户不得 chroot，exit 125）。按 §5.2 记阻塞，未伪造容器内 PASS。
+- D-T6.7-02：T6.1 主题/图标外挂资源范围回填到 §3.4。
+  - **B 阶段回填**：当前仅主图标随包；外挂主题/缺省图标资源范围待 T6.1 落地后回填。
