@@ -20,8 +20,8 @@
 use std::sync::Arc;
 
 use gpui_kit::{
-    Context, Div, InteractiveElement, IntoElement, ParentElement, Render, Rgba, Styled, Window,
-    div, px,
+    BoxShadow, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render, Rgba,
+    Styled, Window, div, point, px,
 };
 
 use crate::commands::CommandRegistry;
@@ -1173,6 +1173,13 @@ pub enum ItemState {
     Missing,
 }
 
+/// Runtime availability predicate injected by the shell (T8.6).
+///
+/// Returns `true` when the action is dispatchable in the current shell state.
+/// The menu bar never evaluates router readiness itself; it only forwards the
+/// id through the [`MenuSink`] after rendering.
+pub type AvailabilityCheck = Arc<dyn Fn(&str) -> bool + Send + Sync + 'static>;
+
 /// A resolved leaf action ready for rendering.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedAction {
@@ -1194,6 +1201,18 @@ pub struct ResolvedAction {
     pub checked: Option<bool>,
 }
 
+impl ResolvedAction {
+    /// Whether this action is disabled in the current menu state.
+    ///
+    /// A [`ItemState::Missing`] action is always disabled. When an availability
+    /// predicate is injected, an `Available` action is also disabled when the
+    /// predicate returns `false` for its id. Without a predicate, every
+    /// registry-hit action stays enabled (backward-compatible default).
+    pub fn is_disabled(&self, availability: Option<&AvailabilityCheck>) -> bool {
+        self.state == ItemState::Missing || availability.is_some_and(|check| !check(self.id))
+    }
+}
+
 /// A resolved nested submenu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedSubmenu {
@@ -1205,8 +1224,6 @@ pub struct ResolvedSubmenu {
     pub icon: &'static str,
     /// Filled at runtime from the recent-documents / bookmarks lists.
     pub dynamic: bool,
-    /// Resolution state of the submenu itself.
-    pub state: ItemState,
     pub children: Vec<ResolvedNode>,
 }
 
@@ -1295,17 +1312,11 @@ fn resolve_nodes(
                 children,
             } => {
                 let resolved_children = resolve_nodes(children, registry, i18n);
-                let state = if registry.by_id(id).is_some() {
-                    ItemState::Available
-                } else {
-                    ItemState::Missing
-                };
                 ResolvedNode::Submenu(ResolvedSubmenu {
                     id,
                     label: strip_mnemonic(&i18n.tr(label)),
                     icon,
                     dynamic,
-                    state,
                     children: resolved_children,
                 })
             }
@@ -1383,31 +1394,65 @@ const TOP_PADDING_Y: f32 = 4.0;
 const ITEM_PADDING_X: f32 = 10.0;
 const ITEM_PADDING_Y: f32 = 4.0;
 const DISABLED_ALPHA: f32 = 0.45;
+/// Dropdown panel width; upstream GTK menus land in the 280–320 px range.
+const PANEL_WIDTH: f32 = 300.0;
+/// Approximate top button height (vertical padding plus one text line).
+const TOP_BUTTON_HEIGHT: f32 = 24.0;
 
-/// GPUI menu bar view: top-level row plus dropdown panel for the open menu.
+/// GPUI menu bar view: top-level row plus an absolutely positioned dropdown
+/// panel for the open menu.
 ///
-/// The view owns the resolved model and an optional activation sink. Opening a
-/// menu toggles the panel; activating an available action forwards its id to
-/// the sink. Popup-window grab, hover-to-open nested submenus and runtime
-/// checked/disabled state are refined during T8.6 shell integration.
+/// The panel floats above the toolbar/body region and does not push the
+/// surrounding layout down. Opening a menu toggles the panel; activating an
+/// available action forwards its id to the sink and closes the panel.
+/// Popup-window grab, hover-to-open nested submenus and runtime checked state
+/// are refined during T8.6 shell integration.
 pub struct MenuBarView {
     model: MenuModel,
     sink: Option<Arc<dyn MenuSink>>,
+    availability: Option<AvailabilityCheck>,
     colors: ShellColors,
     open: Option<usize>,
 }
 
 impl MenuBarView {
-    /// Construct the view. The shell supplies the resolved model, shell colors
-    /// and the activation sink (T8.6); a `None` sink renders the menu without
-    /// dispatching anything.
+    /// Construct the view without an availability predicate. Registry-hit
+    /// actions stay enabled; the shell supplies the resolved model, shell
+    /// colors and the activation sink (T8.6). A `None` sink renders the menu
+    /// without dispatching anything.
     pub fn new(model: MenuModel, colors: ShellColors, sink: Option<Arc<dyn MenuSink>>) -> Self {
         Self {
             model,
             sink,
+            availability: None,
             colors,
             open: None,
         }
+    }
+
+    /// Construct the view with a runtime availability predicate.
+    ///
+    /// T8.6 injects the router readiness check (`router.is_ready`); `Available`
+    /// actions for which the predicate returns `false` render disabled with no
+    /// click handler, shortcut labels dimmed alongside the row.
+    pub fn new_with_availability(
+        model: MenuModel,
+        colors: ShellColors,
+        sink: Option<Arc<dyn MenuSink>>,
+        availability: AvailabilityCheck,
+    ) -> Self {
+        Self {
+            model,
+            sink,
+            availability: Some(availability),
+            colors,
+            open: None,
+        }
+    }
+
+    /// Replace the runtime availability predicate after construction.
+    pub fn set_availability(&mut self, check: AvailabilityCheck) {
+        self.availability = Some(check);
     }
 
     /// Read-only access to the resolved model (tests / T8.6 integration).
@@ -1423,6 +1468,14 @@ impl MenuBarView {
         cx.notify();
     }
 
+    fn dispatch(&mut self, action_id: &str, cx: &mut Context<Self>) {
+        if let Some(sink) = &self.sink {
+            sink.dispatch(action_id);
+        }
+        self.open = None;
+        cx.notify();
+    }
+
     fn rgba(color: Color, alpha: f32) -> Rgba {
         Rgba {
             r: color.r as f32 / 255.0,
@@ -1432,8 +1485,28 @@ impl MenuBarView {
         }
     }
 
-    fn render_top_button(&self, index: usize, top: &ResolvedTop, cx: &mut Context<Self>) -> Div {
-        let entity = cx.entity().clone();
+    fn panel_shadow(&self) -> Vec<BoxShadow> {
+        let shadow_color = Self::rgba(self.colors.foreground, 0.18).into();
+        vec![BoxShadow {
+            color: shadow_color,
+            offset: point(px(0.0), px(2.0)),
+            blur_radius: px(6.0),
+            spread_radius: px(0.0),
+            inset: false,
+        }]
+    }
+
+    fn render_top(&self, index: usize, top: &ResolvedTop, entity: &Entity<Self>) -> Div {
+        let button = self.render_top_button(index, top, entity);
+        let panel = self
+            .open
+            .filter(|open| *open == index)
+            .and_then(|_| self.model.top.get(index))
+            .map(|top| self.render_panel(&top.children, entity));
+        div().relative().child(button).children(panel)
+    }
+
+    fn render_top_button(&self, index: usize, top: &ResolvedTop, entity: &Entity<Self>) -> Div {
         let fg = Self::rgba(self.colors.foreground, 1.0);
         let active = self.open == Some(index);
         let mut button = div()
@@ -1445,6 +1518,7 @@ impl MenuBarView {
         if active {
             button = button.bg(Self::rgba(self.colors.background, 1.0));
         }
+        let entity = entity.clone();
         button
             .interactivity()
             .on_click(move |_event, _window, app_cx| {
@@ -1453,7 +1527,30 @@ impl MenuBarView {
         button.child(top.label.clone())
     }
 
-    fn render_nodes(&self, nodes: &[ResolvedNode], depth: usize) -> Vec<Div> {
+    fn render_panel(&self, children: &[ResolvedNode], entity: &Entity<Self>) -> Div {
+        let bg = Self::rgba(self.colors.background, 1.0);
+        let border = Self::rgba(self.colors.foreground, 0.25);
+        div()
+            .absolute()
+            .top(px(TOP_BUTTON_HEIGHT))
+            .left(px(0.0))
+            .w(px(PANEL_WIDTH))
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .shadow(self.panel_shadow())
+            .occlude()
+            .flex()
+            .flex_col()
+            .children(self.render_nodes(children, 0, entity))
+    }
+
+    fn render_nodes(
+        &self,
+        nodes: &[ResolvedNode],
+        depth: usize,
+        entity: &Entity<Self>,
+    ) -> Vec<Div> {
         nodes
             .iter()
             .flat_map(|node| match node {
@@ -1466,7 +1563,7 @@ impl MenuBarView {
                         .child(div().flex().w_full().h(px(1.0)));
                     vec![rule]
                 }
-                ResolvedNode::Action(action) => self.render_action_row(action, depth),
+                ResolvedNode::Action(action) => self.render_action_row(action, depth, entity),
                 ResolvedNode::Submenu(submenu) => {
                     let mut row = div()
                         .flex()
@@ -1478,18 +1575,22 @@ impl MenuBarView {
                     let fg = Self::rgba(self.colors.foreground, 1.0);
                     row = row.text_color(fg).child(submenu.label.clone());
                     let mut children = vec![row];
-                    children.extend(self.render_nodes(&submenu.children, depth + 1));
+                    children.extend(self.render_nodes(&submenu.children, depth + 1, entity));
                     children
                 }
             })
             .collect()
     }
 
-    fn render_action_row(&self, action: &ResolvedAction, depth: usize) -> Vec<Div> {
-        let disabled = action.state == ItemState::Missing;
+    fn render_action_row(
+        &self,
+        action: &ResolvedAction,
+        depth: usize,
+        entity: &Entity<Self>,
+    ) -> Vec<Div> {
+        let disabled = action.is_disabled(self.availability.as_ref());
         let alpha = if disabled { DISABLED_ALPHA } else { 1.0 };
         let fg = Self::rgba(self.colors.foreground, alpha);
-        let entity = self.sink.clone();
         let action_id = action.id;
 
         let mut row = div()
@@ -1501,11 +1602,10 @@ impl MenuBarView {
             .py(px(ITEM_PADDING_Y))
             .text_color(fg);
         if !disabled {
+            let entity = entity.clone();
             row.interactivity()
-                .on_click(move |_event, _window, _app_cx| {
-                    if let Some(sink) = &entity {
-                        sink.dispatch(action_id);
-                    }
+                .on_click(move |_event, _window, app_cx| {
+                    entity.update(app_cx, |view, cx| view.dispatch(action_id, cx));
                 });
         }
         let label = action.label.clone();
@@ -1519,29 +1619,12 @@ impl Render for MenuBarView {
         let fg = Self::rgba(self.colors.foreground, 1.0);
         let bg = Self::rgba(self.colors.background, 1.0);
 
+        let entity = cx.entity().clone();
         let mut top_row = div().flex().flex_row().items_center().text_color(fg);
         for (index, top) in self.model.top.iter().enumerate() {
-            top_row = top_row.child(self.render_top_button(index, top, cx));
+            top_row = top_row.child(self.render_top(index, top, &entity));
         }
 
-        let panel = self
-            .open
-            .and_then(|index| self.model.top.get(index))
-            .map(|top| {
-                div()
-                    .flex()
-                    .flex_col()
-                    .w_full()
-                    .bg(bg)
-                    .children(self.render_nodes(&top.children, 0))
-            });
-
-        div()
-            .flex()
-            .flex_col()
-            .w_full()
-            .bg(bg)
-            .child(top_row)
-            .children(panel)
+        div().flex().flex_row().w_full().bg(bg).child(top_row)
     }
 }
