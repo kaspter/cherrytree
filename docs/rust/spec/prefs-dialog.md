@@ -493,7 +493,7 @@ flock /tmp/ct-cargo.lock timeout 2400s cargo clippy -p ct-ui --all-targets -- -D
 
 ### 6.3 未决项（B 复核回填规格）
 
-- OBS-01：`enableMdFormatting` 条件编译在 Rust 侧的 feature 口径，待 T4.1/构建脚本定稿后回填。
-- OBS-02：`customCodexecType` 枚举完整取值集合，B 阶段对照 `ct_config.h`/上游枚举常量补全 `Enum::options`。
-- OBS-03：Theme 页 16 个用户样式循环键的编号顺序与上游 `style_user_*` 序列化口径，B 阶段按 `config-keys.md` §3.7 复核。
-- OBS-04：路径类控件 v1 是否接原生选择器（rfd），须 A0 批准；未批准前保持文本输入。
+- OBS-01：**已收口（B 实现）**。`enable_md_formatting` 为上游 `MD_AUTO_REPLACEMENT` 条件编译键；Rust 侧默认不读写该键，描述表不暴露该项（对齐 `config-keys.md` §3.3 备注与 §11 R-2）。feature 开关口径待 T4.1/构建脚本定稿后再回填。
+- OBS-02：**已收口（B 实现）**。`customCodexecType` 经 `ct_config.h:290-294` 复核为 `std::map<string,string>` 自由映射组 `codexec_type`（键=类型代码，值=动作模板），**不是闭合 enum**；描述表按 `PrefKind::StringMap` 落地，不补 `Enum::options`。
+- OBS-03：**已收口（B 实现）**。16 个用户样式循环键按 `config-keys.md` §3.7 复核：`style_1_*`/`style_2_*` 各 8 个，顺序 `text_fg/text_bg/sel_fg/sel_bg/cusor/curr_line_bg/linenum_fg/linenum_bg`；上游拼写 `cusor` 原样保留，键名不改。
+- OBS-04：**已收口（B 实现）**。路径类控件 v1 保持文本输入 + 占位提示，未接 `rfd`/原生选择器；待 A0 批准后由 T6.2 视图层接入。

@@ -26,6 +26,7 @@ pub mod import_export;
 pub mod keys;
 pub mod multi_node;
 pub mod navigation;
+pub mod prefs;
 pub mod readonly;
 pub mod shell_state;
 pub mod statusbar;
