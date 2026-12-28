@@ -41,6 +41,7 @@ pub mod state_machine;
 pub mod statusbar;
 pub mod terminal_panel;
 pub mod theme;
+pub mod title_bar;
 pub mod tree;
 
 pub use error::UiError;
