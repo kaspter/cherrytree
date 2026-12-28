@@ -2,7 +2,7 @@
 
 - 时间/触发：2026-12-28（UTC+8）；T6.1–T6.7 全部完成，单轮聚焦 C/AV 审查（全部 PASS with minors，无阻断项）与最终完整 AV 通过，已合入 `reimpl`。
 - 自动判定：`bash scripts/gate.sh M6` → `PASS M6: 7 个任务均 done 且检查通过` / `GATE M6: PASS`（exit 0；最终 clean worktree 复核）。
-- 放行状态：**待 AH/北仑人工确认（人工确认点：性能基线、打包清单）**；`status.json` `gates.M6.state = pending / approved_by = null`。M6 Gate 尚未放行，未合并 `RustCT`、未打 `m6` tag、未推送发布提交。
+- 放行状态：**已获 AH/北仑人工确认放行**；`status.json` `gates.M6 = passed / approved_by: AH`。发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`，在合并提交创建 annotated tag `m6`，推送 `reimpl`、`RustCT`、`m6` 并 `git ls-remote` 复核一致。
 
 ## 1. 逐任务验收矩阵
 
@@ -55,4 +55,11 @@
 ## 6. 自动 Gate 结果与结论
 
 - `bash scripts/gate.sh M6`（最终提交后 clean worktree）：**PASS**，7 个任务 state=done、无 blocker、报告文件存在、last_check.exit=0；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md` 存在；无跟踪 `out/`、无 >1MB 入库文件（fixtures/spikes 白名单除外）。
-- **结论：M6 Gate 自动判定通过；放行与发布需等待 AH/北仑人工确认性能基线与打包清单，并接受 §4.11 非阻断差异。**
+- **结论：M6 Gate 自动判定通过；已获 AH/北仑人工确认放行，发布动作见 §7。**
+
+## 7. AH/北仑人工确认与发布
+
+- AH/北仑确认：接受 `docs/rust/spec/known-diffs.md` §4.11 全部 M6 非阻断差异；接受性能基线按 N/A 如实记录、D2 ×1.20 阈值不放宽，待 GTK 栈/干净容器就绪后补测；接受当前 debug 未 strip 打包清单，后续安排真实 Debian/release 重打包复验；批准 M6 Gate 放行与发布存档。
+- `status.json`：`gates.M6 = passed / approved_by: AH`。
+- 发布动作：`reimpl` 以 `--no-ff` 合并入 `RustCT`；在合并提交创建 annotated tag `m6`；推送 `reimpl`、`RustCT`、`m6` 并 `git ls-remote` 复核一致；工作树干净、无遗留 `ct-ui`/`Xvfb`/cargo 进程。
+- 飞书在线计划文档同步最新 revision（链接见发布汇报）。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T17:10:00+08:00",
+  "updated_at": "2026-12-28T16:28:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -852,9 +852,9 @@
       "approved_by": "AH"
     },
     "M6": {
-      "state": "pending",
+      "state": "passed",
       "report": "docs/rust/reports/gate-M6.md",
-      "approved_by": null
+      "approved_by": "AH"
     },
     "M7": {
       "state": "pending",

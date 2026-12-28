@@ -240,3 +240,5 @@
 **M6 Gate 人工确认点（待北仑/AH）：1) 性能基线（见 KD-PERF-01：oracle 缺 GTK 运行栈，四场景 N/A）；2) 打包清单（见 KD-PKG-01：debug 降级、干净容器阻塞）。确认接受上述非阻断差异并批准 M6 Gate 放行后，方可合并 `RustCT` / 打 `m6` tag。**
 
 **A0 最终 AV 修复记录（2026-12-28）**：`ct-export` 可选 oracle 字节比对此前只检查可执行位，遇到 oracle 存在但缺 GTK 运行库（exit 127）会失败。最终 AV 以最小测试修复 `6b7796c6` 在 `oracle_binary()` 通过 `ldd` 预检共享库，缺库按不可用跳过（定向 `cargo test -p ct-export --lib` 69 passed；产品导出断言不放松）；重跑完整 `check.sh` 964 passed / 0 failed。此环境项与 KD-ENV-03/KD-PERF-01 同口径。
+
+**AH/北仑确认（2026-12-28）：接受 §4.11 M6 全部非阻断差异；接受性能基线按 N/A 如实记录、D2 ×1.20 阈值不放宽，待 GTK 栈/干净容器就绪后补测；接受当前 debug 未 strip 打包清单，后续安排真实 Debian/release 重打包复验；批准 M6 Gate 放行与发布存档。**
