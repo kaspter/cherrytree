@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T22:45:00+08:00",
+  "updated_at": "2026-12-28T23:05:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v3.0",
   "integration_branch": "reimpl",
@@ -981,6 +981,23 @@
       "handoff": "docs/rust/plan/handoff/T8.7.md",
       "report": "docs/rust/reports/T8.7.md",
       "last_check": null,
+      "blocker": null
+    },
+    "T7.3": {
+      "milestone": "M7",
+      "state": "done",
+      "owner": "A0",
+      "branch": "RustCT",
+      "au_planned": 2,
+      "au_spent": 2,
+      "attempts": 1,
+      "handoff": "docs/rust/plan/handoff/T7.3.md",
+      "report": "docs/rust/reports/github-actions-release.md",
+      "last_check": {
+        "cmd": "gh run watch 52320301989 --exit-status && sha256sum -c SHA256SUMS",
+        "exit": 0,
+        "report": "docs/rust/reports/ci-install-verify-m7-release.log"
+      },
       "blocker": null
     }
   },
