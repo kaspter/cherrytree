@@ -124,3 +124,16 @@ flock /tmp/ct-cargo.lock timeout 2400s cargo clippy -p ct-bench --all-targets --
 - OBS-03：release profile 下的耗时与 RSS 口径（当前 dev profile）；T6.7 打包复用 release 二进制后回填。
 - OBS-04：合成树规模/分支参数在 perf-report 头部冻结，避免后续改动污染横向对比。
 - D-T6.6-01：oracle 是否存在可 headless 运行的 CLI 打开/保存路径需在 B 阶段实测；不可得则该场景记 N/A。
+- D-T6.6-02：多文件/加密容器保存场景视后端落地进度标 N/A。
+
+### 8.1 B 阶段回填（2026-12-28，T6.6-B）
+
+- **D-T6.6-01 已实测**：本机原版二进制缺 13 个 GTK3/gtkmm 共享库（启动退出码 127），
+  且上游 `ct_main.cc:167-181` 仅 `-S`/`--secondary_session` 选项、`r_app->run` 进 GTK
+  主循环，无 headless 离线路径；四场景基线均 N/A，证据见 `docs/rust/reports/perf-report.md` §3。
+- **OBS-04 冻结值**：合成树 LCG 种子 `20 261 228`、分支因子 5；formal 10 000 节点、
+  smoke 200 节点；S1 fixtures 为 `test_документ.ctb` / `MULTI_NODE_TEST_FIXTURE.ctd`；
+  S3 命中 query `cherrytree`（默认 `SearchOptions`）。
+- **OBS-03**：当前 harness 口径为 `dev` profile（unoptimized + debuginfo）；release 耗时/RSS
+  待 T6.7 打包 release 二进制后复测。
+- **D-T6.6-02**：multifile/加密容器保存本批未度量，维持 N/A。
