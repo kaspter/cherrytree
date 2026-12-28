@@ -15,7 +15,7 @@
 
 | 任务 | 交付摘要 | 独立复核 | 关键提交 | 报告 |
 | --- | --- | --- | --- | --- |
-| T7.1 A 规格冻结（2 AU） | 冻结审计协议、四档判定、验收矩阵、许可证口径、发布说明与归档边界；`release-audit.md` v1.0（276 行）、任务卡/handoff | — | `198e835c`；merge `e0b74c4b` | `spec/release-audit.md`；`plan/tasks/T7.1.md`；`handoff/T7.1-A.md` |
+| T7.1 A 规格冻结（2 AU） | 冻结审计协议、四档判定、验收矩阵、许可证口径、发布说明与归档边界；`release-audit.md` v1.0（276 行）、任务卡/handoff | — | `198e835c`；merge `094d13fc` | `spec/release-audit.md`；`plan/tasks/T7.1.md`；`handoff/T7.1-A.md` |
 | T7.1 B 发布审计（2 AU） | 汇编 `release-audit.md`、`verify-T7.1.md`、`T7.1.md`、`handoff/T7.1.md`；实际执行验收命令与许可证审计；回填 OBS-01..04 | C1 PASS（0 BLOCKER / 0 MAJOR / 7 MINOR 全部闭环；残留 R1 基线引用、R2 deb 署名转 AH）；C2 PASS（0 BLOCKER；M-1 根 LICENSE 由 `9faf8683` 修复；m-1..m-5 闭环或转 AH） | `00c97d55`；merge `a7a75605`；修订 `87227a45`；merge `d2507efa`；A0 LICENSE `9faf8683` | `reports/release-audit.md`、`verify-T7.1.md`、`T7.1.md`、`review-T7.1-C1.md`、`review-T7.1-C2.md` |
 
 - C1 报告 `review-T7.1-C1.md`：核对判定证据无编造/放水、写域仅 docs、12 crate 无 `unsafe`/
