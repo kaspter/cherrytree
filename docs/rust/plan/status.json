@@ -967,16 +967,21 @@
     },
     "T8.5": {
       "milestone": "M8",
-      "state": "todo",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T8.5",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T8.5.md",
       "report": "docs/rust/reports/T8.5.md",
-      "last_check": null,
-      "blocker": null
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --lib && cargo test -p ct-ui --test theme_assets && cargo clippy -p ct-ui --all-targets -- -D warnings",
+        "exit": 0,
+        "report": "docs/rust/reports/T8.5.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T8.5.md"
     },
     "T8.6": {
       "milestone": "M8",
