@@ -76,3 +76,31 @@ Debian environment.
 - OBS-03: `fakeroot` is absent in this sandbox; package owner/ permissions are
   staged as the current user and must be rechecked in a real deb environment.
 - OBS-05: localization (po / 40 languages) is not bundled; follows T6.5 i18n.
+
+## GitHub Actions release workflow
+
+`.github/workflows/release-linux.yml` builds the Linux x86_64 release binary on
+`ubuntu-latest` and publishes release assets through the GitHub Release API
+using the repository-scoped `GITHUB_TOKEN` (`permissions: contents: write`).
+No PAT, no third-party release action and no tag creation/movement are involved.
+
+Triggers:
+- `push` of an annotated tag matching `m*` (e.g. `m7`): builds the tagged tree
+  and publishes assets on that tag.
+- `workflow_dispatch` with input `release_tag` (an existing `m*` tag, e.g. `m7`):
+  builds the selected ref and publishes/updates the GitHub Release for that
+  existing tag; optional `draft: true` creates a draft release. The workflow
+  validates that the tag exists and refuses to create or move tags.
+
+Artifacts (all attached to the GitHub Release):
+- `cherrytree_<version>_amd64.deb`: staged by `packaging/build-deb.sh` with
+  `CT_STRIP=1` (stripped release binary; `Depends` derived by ldd/readelf).
+- `cherrytree-<version>-linux-x86_64.tar.gz`: stripped `cherrytree` binary plus
+  `LICENSE` and `README.md`.
+- `SHA256SUMS`: SHA-256 checksums for the `.deb` and `.tar.gz`.
+
+Before packaging, the workflow runs a 15s Xvfb liveness smoke test on the release
+binary (exit 124 from `timeout` = process stayed alive). The build uses
+`cargo build --release --locked -p ct-ui` with the repository
+`rust-toolchain.toml` (Rust 1.101.0); the local `scripts/m4-env.sh` sandbox
+workaround is not used on GitHub runners.
