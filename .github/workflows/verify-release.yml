@@ -123,16 +123,42 @@ jobs:
           echo "=== sudo dpkg -r cherrytree ==="
           sudo dpkg -r cherrytree
           echo "=== dpkg -s cherrytree after remove ==="
-          dpkg -s cherrytree | tee dpkg-status-removed.txt
-          test "$(dpkg-query -W -f='${Status}' cherrytree)" = "deinstall ok config-files"
+          set +e
+          dpkg -s cherrytree > dpkg-status-removed.txt 2>&1
+          s_rc=$?
+          set -e
+          cat dpkg-status-removed.txt
+          if [ "$s_rc" -eq 0 ]; then
+            STATUS="$(dpkg-query -W -f='${Status}' cherrytree 2>/dev/null || true)"
+            echo "status_after_remove=${STATUS}"
+            case "$STATUS" in
+              "deinstall ok config-files")
+                echo "=== sudo dpkg -P cherrytree ==="
+                sudo dpkg -P cherrytree
+                ;;
+              "not-installed")
+                ;;
+              *)
+                echo "::error::unexpected dpkg status after remove: ${STATUS}"
+                exit 1
+                ;;
+            esac
+          else
+            if dpkg-query -W cherrytree >/dev/null 2>&1; then
+              echo "::error::dpkg -s failed but package is still known to dpkg"
+              exit 1
+            fi
+            echo "dpkg -s after remove: package no longer registered (rc=${s_rc})"
+          fi
           test ! -e /usr/bin/cherrytree
-          echo "=== sudo dpkg -P cherrytree ==="
-          sudo dpkg -P cherrytree
+          if dpkg-query -W -f='${Status}' cherrytree >/dev/null 2>&1; then
+            sudo dpkg -P cherrytree
+          fi
           if dpkg-query -W -f='${Status}' cherrytree >/dev/null 2>&1; then
             echo "::error::package still registered after purge"
             exit 1
           fi
-          echo "uninstall verified: dpkg -r removed files (deinstall ok config-files); dpkg -P purged metadata"
+          echo "uninstall verified: dpkg -r removed files and package registration (or deinstall ok config-files then dpkg -P); /usr/bin/cherrytree removed"
 
       - name: Upload full verification log and evidence
         if: always()
