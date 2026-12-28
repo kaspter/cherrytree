@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T15:30:00+08:00",
+  "updated_at": "2026-12-28T16:00:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -753,15 +753,19 @@
     },
     "T6.5": {
       "milestone": "M6",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T6.5-impl",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T6.5.md",
       "report": "docs/rust/reports/T6.5.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --test i18n --offline --locked; cargo test -p ct-ui --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "exit": 0,
+        "report": "docs/rust/reports/verify-T6.5.md"
+      },
       "blocker": null
     },
     "T6.6": {
