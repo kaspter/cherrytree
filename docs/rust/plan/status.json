@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T16:40:00+08:00",
+  "updated_at": "2026-12-28T17:10:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -698,9 +698,9 @@
       "handoff": "docs/rust/plan/handoff/T6.1.md",
       "report": "docs/rust/reports/T6.1.md",
       "last_check": {
-        "cmd": "cargo test -p ct-ui --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.1.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -715,9 +715,9 @@
       "handoff": "docs/rust/plan/handoff/T6.2.md",
       "report": "docs/rust/reports/T6.2.md",
       "last_check": {
-        "cmd": "cargo test -p ct-ui --test import_export --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.2.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -732,9 +732,9 @@
       "handoff": "docs/rust/plan/handoff/T6.3.md",
       "report": "docs/rust/reports/T6.3.md",
       "last_check": {
-        "cmd": "cargo test -p ct-ui --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.3.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -749,9 +749,9 @@
       "handoff": "docs/rust/plan/handoff/T6.4.md",
       "report": "docs/rust/reports/T6.4.md",
       "last_check": {
-        "cmd": "cargo test -p ct-ui --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.4.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -766,9 +766,9 @@
       "handoff": "docs/rust/plan/handoff/T6.5.md",
       "report": "docs/rust/reports/T6.5.md",
       "last_check": {
-        "cmd": "cargo test -p ct-ui --test i18n --offline --locked; cargo test -p ct-ui --offline --locked; cargo fmt --check -p ct-ui; cargo clippy -p ct-ui --all-targets --offline --locked -- -D warnings",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.5.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -783,9 +783,9 @@
       "handoff": "docs/rust/plan/handoff/T6.6.md",
       "report": "docs/rust/reports/T6.6.md",
       "last_check": {
-        "cmd": "cargo test -p ct-bench --offline --locked; cargo fmt --check -p ct-bench; cargo clippy -p ct-bench --all-targets --offline --locked -- -D warnings; cargo run -p ct-bench -- --smoke",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.6.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },
@@ -800,9 +800,9 @@
       "handoff": "docs/rust/plan/handoff/T6.7.md",
       "report": "docs/rust/reports/T6.7.md",
       "last_check": {
-        "cmd": "bash -n packaging/build-deb.sh packaging/deb/postinst; packaging/build-deb.sh --out /tmp/ct-t67-c-deb; dpkg-deb -I/-c verify",
+        "cmd": "bash scripts/check.sh",
         "exit": 0,
-        "report": "docs/rust/reports/verify-T6.7.md"
+        "report": "docs/rust/reports/gate-M6.md"
       },
       "blocker": null
     },

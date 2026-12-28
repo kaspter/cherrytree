@@ -238,3 +238,5 @@
 | KD-ENV-03 | M6 B/A0 | 共享 target 继续用 `scripts/m4-env.sh` + `flock /tmp/ct-cargo.lock` 串行；`/tmp` 清理后需重建 `/tmp/ct-ui-lib/libxkbcommon-x11.so` 与 `libxkbcommon.so` 链接；`bench/` 加入 root workspace members；`ct-ui` 新增首方 path 依赖 `ct-import`/`ct-export`（无新三方 crate） | 环境项；镜像安装 `libxkbcommon-x11-dev` 可消除链接 workaround |
 
 **M6 Gate 人工确认点（待北仑/AH）：1) 性能基线（见 KD-PERF-01：oracle 缺 GTK 运行栈，四场景 N/A）；2) 打包清单（见 KD-PKG-01：debug 降级、干净容器阻塞）。确认接受上述非阻断差异并批准 M6 Gate 放行后，方可合并 `RustCT` / 打 `m6` tag。**
+
+**A0 最终 AV 修复记录（2026-12-28）**：`ct-export` 可选 oracle 字节比对此前只检查可执行位，遇到 oracle 存在但缺 GTK 运行库（exit 127）会失败。最终 AV 以最小测试修复 `6b7796c6` 在 `oracle_binary()` 通过 `ldd` 预检共享库，缺库按不可用跳过（定向 `cargo test -p ct-export --lib` 69 passed；产品导出断言不放松）；重跑完整 `check.sh` 964 passed / 0 failed。此环境项与 KD-ENV-03/KD-PERF-01 同口径。
