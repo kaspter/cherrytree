@@ -2,13 +2,15 @@
 //!
 //! These tests pin the frozen default layout (`toolbars.md` §1): element
 //! count, group/separator order, tooltip text with normalized shortcut,
-//! embedded-icon resolution, sensitivity gating and the split-button marker.
-//! The GPUI view projection itself is verified by the Xvfb smoke run after
-//! T8.6 attaches the toolbar to the main window.
+//! embedded-icon resolution, sensitivity gating, localization fallback,
+//! availability predicates and the split-button marker. The GPUI view
+//! projection itself is verified by the Xvfb smoke run after T8.6 attaches
+//! the toolbar to the main window.
 
 #![forbid(unsafe_code)]
 
 use ct_ui::commands::CommandRegistry;
+use ct_ui::i18n::{I18n, StdEnv};
 use ct_ui::toolbar::{ToolbarModel, ToolbarSensitivity};
 
 /// Frozen button ids in toolbar order (37 buttons; separators skipped).
@@ -245,4 +247,82 @@ fn frozen_ids_all_exist_in_registry() {
     let model = ToolbarModel::from_registry(&registry, ToolbarSensitivity::default(), true)
         .expect("every frozen id resolves");
     assert_eq!(model.buttons().count(), EXPECTED_BUTTON_IDS.len());
+}
+
+#[test]
+fn localized_model_translates_description_and_falls_back_label() {
+    let zh = I18n::new(Some("zh_CN"), &StdEnv).expect("zh_CN catalog parses");
+    let model = ToolbarModel::from_registry_localized(
+        &registry(),
+        &zh,
+        ToolbarSensitivity {
+            document_open: true,
+            node_editable: true,
+        },
+        true,
+    )
+    .expect("localized layout resolves");
+
+    let add = model.button("tree_add_node").expect("tree_add_node");
+    assert!(
+        add.tooltip
+            .contains("添加一个与当前选中节点具有相同父节点的节点"),
+        "tooltip missing zh description: {}",
+        add.tooltip
+    );
+    assert!(add.tooltip.contains("(Ctrl+N)"));
+    // The label msgid has no zh entry; it falls back to the English msgid.
+    assert_eq!(add.label, "Add Node...");
+
+    let save = model.button("ct_save").expect("ct_save");
+    assert_eq!(save.tooltip, "保存文件 (Ctrl+S)");
+}
+
+#[test]
+fn localized_en_locale_keeps_english_msgid() {
+    let en = I18n::new(Some("en"), &StdEnv).expect("en locale builds");
+    let model = ToolbarModel::from_registry_localized(
+        &registry(),
+        &en,
+        ToolbarSensitivity {
+            document_open: true,
+            node_editable: true,
+        },
+        true,
+    )
+    .expect("layout resolves");
+
+    let save = model.button("ct_save").expect("ct_save");
+    assert_eq!(save.tooltip, "Save File (Ctrl+S)");
+}
+
+#[test]
+fn availability_predicate_restricts_enabled_buttons() {
+    let mut model = ToolbarModel::from_registry(
+        &registry(),
+        ToolbarSensitivity {
+            document_open: true,
+            node_editable: true,
+        },
+        true,
+    )
+    .expect("layout resolves");
+    assert!(model.button("ct_save").unwrap().enabled);
+
+    model.apply_availability(|id| id != "ct_save");
+    assert!(!model.button("ct_save").unwrap().enabled);
+    assert!(model.button("ct_open_file").unwrap().enabled);
+
+    // AND semantics: the predicate cannot re-enable a base-disabled button.
+    let mut closed = ToolbarModel::from_registry(
+        &registry(),
+        ToolbarSensitivity {
+            document_open: false,
+            node_editable: false,
+        },
+        true,
+    )
+    .expect("layout resolves");
+    closed.apply_availability(|_| true);
+    assert!(!closed.button("ct_save").unwrap().enabled);
 }

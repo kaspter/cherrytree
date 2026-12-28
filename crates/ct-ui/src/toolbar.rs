@@ -28,6 +28,7 @@ use gpui_kit::{
 };
 
 use crate::commands::{ActionContext, CommandDef, CommandRegistry};
+use crate::i18n::I18n;
 use crate::theme::ShellColors;
 use crate::tree::icon_bytes;
 
@@ -343,7 +344,8 @@ pub struct ToolbarModel {
 }
 
 impl ToolbarModel {
-    /// Resolve the frozen default layout against the command registry.
+    /// Resolve the frozen default layout against the command registry without
+    /// localization (labels/descriptions keep the English msgid).
     ///
     /// Every frozen entry must exist in the registry; an unknown id fails
     /// explicitly instead of rendering a placeholder or a fake processor.
@@ -351,6 +353,27 @@ impl ToolbarModel {
         registry: &CommandRegistry,
         sensitivity: ToolbarSensitivity,
         show_tooltips: bool,
+    ) -> Result<Self, ToolbarError> {
+        Self::build(registry, sensitivity, show_tooltips, None)
+    }
+
+    /// Resolve the frozen default layout with localized labels/descriptions.
+    ///
+    /// Missing translations fall back to the English msgid via [`I18n::tr`].
+    pub fn from_registry_localized(
+        registry: &CommandRegistry,
+        i18n: &I18n,
+        sensitivity: ToolbarSensitivity,
+        show_tooltips: bool,
+    ) -> Result<Self, ToolbarError> {
+        Self::build(registry, sensitivity, show_tooltips, Some(i18n))
+    }
+
+    fn build(
+        registry: &CommandRegistry,
+        sensitivity: ToolbarSensitivity,
+        show_tooltips: bool,
+        i18n: Option<&I18n>,
     ) -> Result<Self, ToolbarError> {
         let mut elements = Vec::with_capacity(LAYOUT.len());
         for entry in LAYOUT.iter() {
@@ -366,6 +389,7 @@ impl ToolbarModel {
                         entry.group,
                         sensitivity,
                         show_tooltips,
+                        i18n,
                     ))
                 }
             };
@@ -375,6 +399,20 @@ impl ToolbarModel {
             elements,
             show_tooltips,
         })
+    }
+
+    /// Re-evaluate `enabled` through a router/application availability predicate.
+    ///
+    /// The predicate combines with the base sensitivity (context / editable)
+    /// with AND semantics: a button stays enabled only when both the snapshot
+    /// and the predicate agree. The T8.6 adapter wires the `CommandRouter`
+    /// Ready state here; a `false` result also blocks the click callback.
+    pub fn apply_availability<F: Fn(&str) -> bool>(&mut self, predicate: F) {
+        for element in &mut self.elements {
+            if let ToolbarElement::Button(button) = element {
+                button.enabled = button.enabled && predicate(button.command_id);
+            }
+        }
     }
 
     /// All buttons in frozen order (separators skipped).
@@ -430,18 +468,23 @@ fn accelerator_label(binding: &crate::keys::KeyBinding) -> String {
     label
 }
 
-/// Compose tooltip text and shortcut label.
+/// Compose tooltip text and shortcut label from a (possibly translated)
+/// description.
 ///
 /// Upstream format: description followed by the accelerator in parentheses
 /// (`ct_menu_ui.cc:48-50`). When tooltips are disabled the tooltip is empty;
 /// the shortcut label is still kept so the adapter can render it elsewhere.
-fn resolve_tooltip(def: &CommandDef, show_tooltips: bool) -> (String, Option<String>) {
-    let shortcut_label = def.binding.as_ref().map(accelerator_label);
+fn resolve_tooltip(
+    description: &str,
+    binding: Option<&crate::keys::KeyBinding>,
+    show_tooltips: bool,
+) -> (String, Option<String>) {
+    let shortcut_label = binding.map(accelerator_label);
     let tooltip = match show_tooltips {
         false => String::new(),
         true => match &shortcut_label {
-            Some(label) => format!("{} ({label})", def.description),
-            None => def.description.to_string(),
+            Some(label) => format!("{description} ({label})"),
+            None => description.to_string(),
         },
     };
     (tooltip, shortcut_label)
@@ -453,14 +496,21 @@ fn resolve_button(
     group: u8,
     sensitivity: ToolbarSensitivity,
     show_tooltips: bool,
+    i18n: Option<&I18n>,
 ) -> ToolbarButton {
-    let (tooltip, shortcut_label) = resolve_tooltip(def, show_tooltips);
+    let label = i18n.map_or_else(|| def.label.to_string(), |i18n| i18n.tr(def.label));
+    let description = i18n.map_or_else(
+        || def.description.to_string(),
+        |i18n| i18n.tr(def.description),
+    );
+    let (tooltip, shortcut_label) =
+        resolve_tooltip(&description, def.binding.as_ref(), show_tooltips);
     let split_recent = kind == EntryKind::SplitButton;
     ToolbarButton {
         command_id: def.id,
         group,
         split_recent,
-        label: def.label.to_string(),
+        label,
         icon: def.icon,
         tooltip,
         shortcut_label,
@@ -479,11 +529,18 @@ fn resolve_button(
 /// action itself.
 pub type ActivateCallback = Arc<dyn Fn(&str, &mut Window, &mut App) + 'static>;
 
+/// Per-command availability predicate supplied by the shell/router.
+///
+/// Returns `false` to mark the command unavailable; the button renders dimmed
+/// and its click callback is not invoked.
+pub type AvailabilityPredicate = Arc<dyn Fn(&str) -> bool + 'static>;
+
 /// GPUI toolbar view.
 pub struct ToolbarView {
     model: ToolbarModel,
     colors: ShellColors,
     on_activate: Option<ActivateCallback>,
+    availability: Option<AvailabilityPredicate>,
 }
 
 impl ToolbarView {
@@ -493,6 +550,7 @@ impl ToolbarView {
             model,
             colors,
             on_activate: None,
+            availability: None,
         }
     }
 
@@ -501,9 +559,27 @@ impl ToolbarView {
         self.on_activate = Some(callback);
     }
 
+    /// Register a live availability predicate (router Ready state).
+    ///
+    /// Combined with the model's base sensitivity with AND semantics; a
+    /// `false` result blocks the button visually and its click callback.
+    pub fn set_availability(&mut self, predicate: AvailabilityPredicate) {
+        self.availability = Some(predicate);
+    }
+
     /// Access the resolved model (tests / shell inspection).
     pub fn model(&self) -> &ToolbarModel {
         &self.model
+    }
+
+    /// Resolve the effective enabled state for a button, including the live
+    /// availability predicate.
+    fn is_enabled(&self, button: &ToolbarButton) -> bool {
+        button.enabled
+            && self
+                .availability
+                .as_ref()
+                .is_none_or(|predicate| predicate(button.command_id))
     }
 
     /// Dispatch an activated command id to the adapter (T8.6 wiring).
@@ -533,7 +609,8 @@ impl Render for ToolbarView {
                     root = root.child(separator_element(colors));
                 }
                 ToolbarElement::Button(button) => {
-                    root = root.child(button_element(button, colors, entity.clone()));
+                    let enabled = self.is_enabled(button);
+                    root = root.child(button_element(button, enabled, colors, entity.clone()));
                 }
             }
         }
@@ -552,21 +629,38 @@ fn separator_element(colors: ShellColors) -> Div {
         .child(div().w(px(1.0)).h(px(18.0)).bg(fg))
 }
 
-/// One tool button: icon, label and optional split-button chevron.
-fn button_element(button: &ToolbarButton, colors: ShellColors, entity: Entity<ToolbarView>) -> Div {
-    let fg = rgba(colors.foreground, if button.enabled { 1.0 } else { 0.40 });
-    let icon: Option<Svg> =
-        icon_bytes(button.icon).map(|bytes| svg().data(bytes).w(px(ICON_PX)).h(px(ICON_PX)));
+/// One tool button: an icon-only tool button (upstream GTK toolbar).
+///
+/// The button renders the 16px SVG; the label stays in the tooltip only. When
+/// the embedded icon is missing the label text is kept as a defensive fallback
+/// (`toolbars.md` §3). The split button keeps its chevron indicator.
+fn button_element(
+    button: &ToolbarButton,
+    enabled: bool,
+    colors: ShellColors,
+    entity: Entity<ToolbarView>,
+) -> Div {
+    let fg = rgba(colors.foreground, if enabled { 1.0 } else { 0.40 });
+    let icon: Option<Svg> = icon_bytes(button.icon).map(|bytes| {
+        svg()
+            .data(bytes)
+            .w(px(ICON_PX))
+            .h(px(ICON_PX))
+            .flex_none()
+            .text_color(fg)
+    });
 
     let mut el = div()
         .flex()
         .items_center()
+        .justify_center()
         .gap(px(4.0))
+        .min_w(px(ICON_PX + 8.0))
         .px(px(4.0))
         .py(px(3.0))
         .text_color(fg);
 
-    if button.enabled {
+    if enabled {
         let command_id = button.command_id;
         let target = entity.clone();
         el.interactivity().on_click(move |_event, window, cx| {
@@ -584,12 +678,13 @@ fn button_element(button: &ToolbarButton, colors: ShellColors, entity: Entity<To
         });
     }
 
-    if let Some(icon) = icon {
-        el = el.child(icon);
+    match icon {
+        Some(icon) => el = el.child(icon),
+        // Defensive fallback: upstream shows the label when no icon resolves.
+        None => el = el.child(button.label.clone()),
     }
-    el = el.child(button.label.clone());
     if button.split_recent {
-        el = el.child(div().text_color(fg).child("▾"));
+        el = el.child(div().flex_none().text_color(fg).child("▾"));
     }
     el
 }
