@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T19:25:00+08:00",
+  "updated_at": "2026-12-28T22:45:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
-  "plan_version": "v2.0",
+  "plan_version": "v3.0",
   "integration_branch": "reimpl",
   "base_branch": "RustCT",
   "base_commit": "c1b2b230ace5130626cbe867b8b1cf81cca1142a",
@@ -839,6 +839,149 @@
         "report": "docs/rust/reports/github-actions-release.md"
       },
       "blocker": null
+    },
+    "P0.1": {
+      "milestone": "P0",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/P0.1",
+      "au_planned": 2,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/P0.1.md",
+      "report": "docs/rust/reports/P0.1.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "P0.2": {
+      "milestone": "P0",
+      "state": "todo",
+      "owner": "W2",
+      "branch": "agent/P0.2",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/P0.2.md",
+      "report": "docs/rust/reports/P0.2.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "P0.3": {
+      "milestone": "P0",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/P0.3",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/P0.3.md",
+      "report": "docs/rust/reports/P0.3.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "P0.4": {
+      "milestone": "P0",
+      "state": "todo",
+      "owner": "A0",
+      "branch": "agent/P0.4",
+      "au_planned": 2,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/P0.4.md",
+      "report": "docs/rust/reports/P0.4.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.1": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T8.1",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.1.md",
+      "report": "docs/rust/reports/T8.1.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.2": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W2",
+      "branch": "agent/T8.2",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.2.md",
+      "report": "docs/rust/reports/T8.2.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.3": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T8.3",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.3.md",
+      "report": "docs/rust/reports/T8.3.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.4": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W2",
+      "branch": "agent/T8.4",
+      "au_planned": 2,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.4.md",
+      "report": "docs/rust/reports/T8.4.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.5": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T8.5",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.5.md",
+      "report": "docs/rust/reports/T8.5.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.6": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W2",
+      "branch": "agent/T8.6",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.6.md",
+      "report": "docs/rust/reports/T8.6.md",
+      "last_check": null,
+      "blocker": null
+    },
+    "T8.7": {
+      "milestone": "M8",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T8.7",
+      "au_planned": 3,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T8.7.md",
+      "report": "docs/rust/reports/T8.7.md",
+      "last_check": null,
+      "blocker": null
     }
   },
   "gates": {
@@ -881,6 +1024,41 @@
       "state": "passed",
       "report": "docs/rust/reports/gate-M7.md",
       "approved_by": "AH"
+    },
+    "P0": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-P0.md",
+      "approved_by": null
+    },
+    "M8": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M8.md",
+      "approved_by": null
+    },
+    "M9": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M9.md",
+      "approved_by": null
+    },
+    "M10": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M10.md",
+      "approved_by": null
+    },
+    "M11": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M11.md",
+      "approved_by": null
+    },
+    "M12": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M12.md",
+      "approved_by": null
+    },
+    "M13": {
+      "state": "pending",
+      "report": "docs/rust/reports/gate-M13.md",
+      "approved_by": null
     }
   }
 }
