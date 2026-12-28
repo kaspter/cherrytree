@@ -1282,6 +1282,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ct-bench"
+version = "0.1.0"
+dependencies = [
+ "ct-core",
+ "ct-search",
+ "ct-storage",
+ "serde_json",
+]
+
+[[package]]
 name = "ct-cli"
 version = "0.1.0"
 dependencies = [
@@ -1406,7 +1416,9 @@ version = "0.1.0"
 dependencies = [
  "ct-core",
  "ct-editor",
+ "ct-export",
  "ct-format",
+ "ct-import",
  "ct-storage",
  "gpui-kit",
  "quick-xml 0.43.0",

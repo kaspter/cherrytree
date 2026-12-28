@@ -15,6 +15,8 @@ gpui-kit = { workspace = true }
 ct-core = { path = "../ct-core" }
 ct-editor = { path = "../ct-editor" }
 ct-format = { path = "../ct-format" }
+ct-export = { path = "../ct-export" }
+ct-import = { path = "../ct-import" }
 ct-storage = { path = "../ct-storage" }
 quick-xml = { workspace = true }
 thiserror = { workspace = true }
