@@ -1,14 +1,19 @@
 //! GPUI main-window shell view.
 //!
 //! The shell owns the [`ShellState`], the resolved theme colors, the built-in
-//! command registry and the theme registry. It renders the persistent layout
-//! regions: menu bar, toolbar, tree sidebar slot, editor slot and status bar.
+//! command registry and the theme registry. It assembles the persistent main
+//! window layout in the same order as the upstream `CtMainWin` vbox: menu bar
+//! slot, toolbar slot, body row (tree sidebar + editor), status bar slot.
 //!
-//! T4.4 integration attaches the real T4.2 [`TreeView`] and the T4.3
-//! [`ReadonlyPane`] behind the slots, keeps the selected node in sync between
-//! the two, composes the T4.4 status bar / header markers from the shared
-//! display-free models, and dispatches link events through the T4.4 navigation
-//! model. No editing action is wired in the M4 read-only wave.
+//! T8.1 replaces the T4.1 placeholder shell with real layout regions. The
+//! T4.2 [`TreeView`] and T4.3 [`ReadonlyPane`] attach behind the tree/editor
+//! slots once a document is loaded; the menu bar, toolbar and concrete status
+//! bar components are deferred to T8.2 / T8.3 / T8.4, so their slots keep an
+//! empty reserved region without rendering placeholder text or synthetic data.
+//! The active-document lifecycle (empty / opened / dirty / pending
+//! confirmation) lives in [`crate::lifecycle`]; this module wires the program
+//! new / open / save / close entry hooks. Menu, toolbar and shortcut triggers
+//! are attached by T8.6.
 //!
 //! This module is the only `ct-ui` layer that touches GPUI types; all registry,
 //! shortcut, theme, config, status-bar, bookmark, navigation and read-only
@@ -27,6 +32,7 @@ use gpui_kit::{
 
 use crate::bookmarks::is_bookmarked;
 use crate::commands::CommandRegistry;
+use crate::lifecycle::{CloseDecision, CloseOutcome, DocumentLifecycle};
 use crate::navigation::{
     LinkConfig, MessageKind, Opener, PathProbe, UiMessage, find_anchor, resolve,
     truncate_anchor_name,
@@ -97,7 +103,7 @@ pub struct ShellApp {
     commands: CommandRegistry,
     themes: ThemeRegistry,
 
-    /// Loaded document; `None` keeps the T4.1 empty-window behavior.
+    /// Loaded document; `None` keeps the empty-window behavior.
     doc: Option<Arc<Document>>,
     status_config: StatusbarConfig,
     link_config: LinkConfig,
@@ -117,7 +123,7 @@ impl ShellApp {
     ///
     /// When `doc` is present, the tree sidebar and read-only editor are
     /// attached and the first preorder node becomes the initial selection;
-    /// otherwise the T4.1 placeholder layout is preserved.
+    /// otherwise the empty layout regions are kept.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         state: ShellState,
@@ -125,50 +131,59 @@ impl ShellApp {
         commands: CommandRegistry,
         themes: ThemeRegistry,
         doc: Option<Arc<Document>>,
+        doc_path: Option<PathBuf>,
         status_config: StatusbarConfig,
         link_config: LinkConfig,
         base_dir: PathBuf,
         cx: &mut Context<Self>,
     ) -> Self {
-        let initial = doc
-            .as_ref()
-            .and_then(|doc| doc.tree.preorder().into_iter().next());
-
         let root = cx.entity().clone();
 
-        let tree = doc.as_ref().map(|doc| {
-            let entity =
-                cx.new(|_cx| TreeView::new(doc.clone(), TreeIconConfig::default(), colors));
-            let root = root.clone();
-            entity.update(cx, |view, _cx| {
+        let tree;
+        let pane;
+        let selected;
+        if let Some(document) = doc.as_ref() {
+            let tree_entity =
+                cx.new(|_cx| TreeView::new(document.clone(), TreeIconConfig::default(), colors));
+            let tree_root = root.clone();
+            tree_entity.update(cx, |view, _cx| {
                 view.set_on_select(Box::new(move |_window, app_cx, id| {
-                    root.update(app_cx, |app, cx| app.select_node(id, cx));
+                    tree_root.update(app_cx, |app, cx| app.select_node(id, cx));
                 }));
             });
-            entity
-        });
 
-        if let Some(tree) = &tree
-            && let Some(id) = initial
-        {
-            tree.update(cx, |view, cx| view.reveal_and_select(id, cx));
-        }
+            let initial = document.tree.preorder().into_iter().next();
+            if let Some(id) = initial {
+                tree_entity.update(cx, |view, cx| view.reveal_and_select(id, cx));
+            }
 
-        let pane = match (&doc, initial) {
-            (Some(doc), Some(id)) => Some(cx.new(|cx| {
-                ReadonlyPane::new(doc, id, cx).expect("initial node exists in document")
-            })),
-            _ => None,
-        };
-
-        if let Some(pane) = &pane {
-            let root = root.clone();
-            pane.update(cx, |pane, cx| {
-                pane.on_link_activated(cx, move |target, pane_cx| {
-                    root.update(pane_cx, |app, cx| app.handle_link(target, cx));
-                });
+            let pane_entity = initial.map(|id| {
+                cx.new(|cx| {
+                    ReadonlyPane::new(document, id, cx).expect("initial node exists in document")
+                })
             });
+            if let Some(pane_entity) = &pane_entity {
+                let pane_root = root.clone();
+                pane_entity.update(cx, |pane, cx| {
+                    pane.on_link_activated(cx, move |target, pane_cx| {
+                        pane_root.update(pane_cx, |app, cx| app.handle_link(target, cx));
+                    });
+                });
+            }
+
+            tree = Some(tree_entity);
+            pane = pane_entity;
+            selected = initial;
+        } else {
+            tree = None;
+            pane = None;
+            selected = None;
         }
+
+        let lifecycle = match doc.as_ref() {
+            Some(_) => DocumentLifecycle::opened(doc_path.unwrap_or_default()),
+            None => DocumentLifecycle::new_empty(),
+        };
 
         let mut app = Self {
             state,
@@ -181,11 +196,12 @@ impl ShellApp {
             base_dir,
             tree,
             pane,
-            selected: initial,
+            selected,
             messages: Vec::new(),
             opener: ShellOpener::default(),
             probe: ShellProbe,
         };
+        app.state.lifecycle = lifecycle;
         app.attach_slots();
         app
     }
@@ -223,6 +239,11 @@ impl ShellApp {
     /// Diagnostic messages accumulated since boot (latest last).
     pub fn messages(&self) -> &[UiMessage] {
         &self.messages
+    }
+
+    /// Active-document lifecycle state.
+    pub fn lifecycle(&self) -> &DocumentLifecycle {
+        &self.state.lifecycle
     }
 
     /// Whether the selected node is editable (read-only gate, spec §6.2).
@@ -267,8 +288,8 @@ impl ShellApp {
         }
     }
 
-    /// Mark slots attached once the real views exist; placeholders stay reserved
-    /// when no document is loaded.
+    /// Mark slots attached once the real views exist; menu/toolbar slots stay
+    /// reserved until T8.2 / T8.3 attach concrete components.
     fn attach_slots(&mut self) {
         let attached = self.doc.is_some();
         let slot = if attached {
@@ -279,6 +300,159 @@ impl ShellApp {
         self.state.slots.tree = slot;
         self.state.slots.editor = slot;
         self.state.slots.statusbar = slot;
+        // Menu bar / toolbar components are deferred to T8.2 / T8.3.
+        self.state.slots.menu_bar = Slot::Reserved;
+        self.state.slots.toolbar = Slot::Reserved;
+    }
+
+    /// Attach a freshly loaded document to the tree / editor views.
+    fn attach_document(&mut self, document: Arc<Document>, cx: &mut Context<Self>) {
+        let root = cx.entity().clone();
+        let initial = document.tree.preorder().into_iter().next();
+
+        let tree_entity =
+            cx.new(|_cx| TreeView::new(document.clone(), TreeIconConfig::default(), self.colors));
+        let tree_root = root.clone();
+        tree_entity.update(cx, |view, _cx| {
+            view.set_on_select(Box::new(move |_window, app_cx, id| {
+                tree_root.update(app_cx, |app, cx| app.select_node(id, cx));
+            }));
+        });
+        if let Some(id) = initial {
+            tree_entity.update(cx, |view, cx| view.reveal_and_select(id, cx));
+        }
+
+        let pane_entity = initial.map(|id| {
+            cx.new(|cx| {
+                ReadonlyPane::new(&document, id, cx).expect("initial node exists in document")
+            })
+        });
+        if let Some(pane_entity) = &pane_entity {
+            let pane_root = root.clone();
+            pane_entity.update(cx, |pane, cx| {
+                pane.on_link_activated(cx, move |target, pane_cx| {
+                    pane_root.update(pane_cx, |app, cx| app.handle_link(target, cx));
+                });
+            });
+        }
+
+        self.doc = Some(document);
+        self.tree = Some(tree_entity);
+        self.pane = pane_entity;
+        self.selected = initial;
+        self.attach_slots();
+    }
+
+    /// Release the current document and its tree / editor views.
+    fn release_document(&mut self) {
+        self.doc = None;
+        self.tree = None;
+        self.pane = None;
+        self.selected = None;
+        self.attach_slots();
+    }
+
+    /// Runtime entry: start a new, unsaved empty document.
+    ///
+    /// The menu/toolbar/shortcut trigger for this action is attached by T8.6;
+    /// this is the programmatic lifecycle hook it will call.
+    pub fn new_document(&mut self, cx: &mut Context<Self>) {
+        self.release_document();
+        self.base_dir = PathBuf::from(".");
+        self.state.lifecycle = DocumentLifecycle::new_document();
+        self.state.title = APP_NAME.to_string();
+        cx.notify();
+    }
+
+    /// Runtime entry: open an existing `.ctb` / `.ctd` file or multifile
+    /// directory through the existing `ct-storage` load path.
+    ///
+    /// Opening a dirty document requires the save-confirmation flow (M11);
+    /// that dialog is not implemented yet, so a dirty document blocks the open
+    /// instead of being silently discarded.
+    pub fn open_document(&mut self, path: &Path, cx: &mut Context<Self>) -> Result<(), String> {
+        if self.state.lifecycle.save_needed() {
+            self.messages.push(UiMessage::warning(
+                "Unsaved changes require confirmation before opening another document; \
+                 the save dialog is not available yet (M11)."
+                    .to_string(),
+            ));
+            cx.notify();
+            return Err("Unsaved changes require confirmation (M11)".to_string());
+        }
+
+        let document = load_document(path)?;
+        let base_dir = path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let title = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| APP_NAME.to_string());
+
+        self.release_document();
+        self.attach_document(Arc::new(document), cx);
+        self.base_dir = base_dir;
+        self.state.lifecycle = DocumentLifecycle::opened(path.to_path_buf());
+        self.state.title = title;
+        cx.notify();
+        Ok(())
+    }
+
+    /// Runtime entry: persist the active document to its existing path.
+    ///
+    /// Save As (choosing a new file / dialog) is M11. A document without a
+    /// persisted path cannot be saved here. The actual text-editing bridge that
+    /// produces dirty state lands in M9.
+    pub fn save_document(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
+        let Some(doc) = self.doc.as_ref() else {
+            return Err("No document is loaded".to_string());
+        };
+        let Some(path) = self.state.lifecycle.path().map(Path::to_path_buf) else {
+            return Err("No file path; Save As is not available yet (M11)".to_string());
+        };
+
+        persist_document(doc, &path)?;
+        let saved_display = path.display().to_string();
+        self.state.lifecycle.record_saved(Some(path));
+        self.messages
+            .push(UiMessage::info(format!("Saved: {saved_display}")));
+        cx.notify();
+        Ok(())
+    }
+
+    /// Runtime entry: request to close the active document.
+    ///
+    /// A clean document closes immediately. A dirty document enters the
+    /// pending-confirmation state; the Yes/No/Cancel dialog itself is M11.
+    pub fn request_close(&mut self, cx: &mut Context<Self>) -> CloseOutcome {
+        let outcome = self.state.lifecycle.request_close();
+        if outcome == CloseOutcome::NeedsConfirmation {
+            self.messages.push(UiMessage::warning(
+                "Save confirmation pending; the exit dialog is not available yet (M11)."
+                    .to_string(),
+            ));
+        }
+        cx.notify();
+        outcome
+    }
+
+    /// Resolve a pending close with the user's decision, then release the
+    /// document when closed.
+    pub fn resolve_close(
+        &mut self,
+        decision: CloseDecision,
+        cx: &mut Context<Self>,
+    ) -> CloseOutcome {
+        let outcome = self.state.lifecycle.resolve_close(decision);
+        if self.state.lifecycle.is_empty() {
+            self.release_document();
+            self.base_dir = PathBuf::from(".");
+            self.state.title = APP_NAME.to_string();
+        }
+        cx.notify();
+        outcome
     }
 
     /// Switch the active selection; a missing node keeps the previous snapshot
@@ -428,17 +602,6 @@ impl ShellApp {
         }
     }
 
-    fn placeholder(label: &str, fg: Rgba) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .px(px(12.0))
-            .py(px(6.0))
-            .text_color(fg)
-            .child(label.to_string())
-    }
-
     /// Compose the status bar marker prefix for the selected node.
     fn statusbar_markers(&self) -> String {
         let Some(markers) = self.header_markers() else {
@@ -471,39 +634,38 @@ impl Render for ShellApp {
         let background = Self::rgba(self.colors.background);
         let foreground = Self::rgba(self.colors.foreground);
 
+        // 1. Menu bar slot (T8.2 attaches the concrete menu bar; the empty
+        //    reserved region is kept when no component is attached).
         let menu_bar = self
             .state
             .visibility
             .menubar
-            .then(|| Self::placeholder("Menu bar (T4.1 shell placeholder)", foreground));
+            .then(|| div().flex().flex_row().w_full());
+
+        // 2. Toolbar slot (T8.3 attaches the concrete toolbar).
         let toolbar = self
             .state
             .visibility
             .toolbar
-            .then(|| Self::placeholder("Toolbar (T4.1 shell placeholder)", foreground));
+            .then(|| div().flex().flex_row().w_full());
 
+        // 3. Body row: tree sidebar + editor.
         let tree_slot = self.state.visibility.tree.then(|| {
             let mut column = div().flex().flex_col().w(px(180.0));
-            match &self.tree {
-                Some(entity) => column = column.child(entity.clone()),
-                None => {
-                    column =
-                        column.child(Self::placeholder("Tree sidebar (T4.2 slot)", foreground));
-                }
+            if let Some(entity) = &self.tree {
+                column = column.child(entity.clone());
             }
             column
         });
 
         let mut editor_column = div().flex().flex_col().flex_1().size_full();
         let editor_pane = self.pane.as_ref().map(|pane| pane.read(_cx).view().clone());
-        match editor_pane {
-            Some(entity) => editor_column = editor_column.child(entity),
-            None => {
-                editor_column =
-                    editor_column.child(Self::placeholder("Editor (T4.3 slot)", foreground));
-            }
+        if let Some(entity) = editor_pane {
+            editor_column = editor_column.child(entity);
         }
 
+        // 4. Status bar region (T8.4 attaches the concrete status bar; the
+        //    current T4.4 projection keeps the node info / markers / message).
         let statusbar = self.state.visibility.statusbar.then(|| {
             let markers = self.statusbar_markers();
             let info = self.statusbar_text();
@@ -553,8 +715,53 @@ impl Render for ShellApp {
     }
 }
 
+/// Load a `.ctb` / `.ctd` file or a multifile directory into a [`Document`].
+///
+/// Reuses the existing `ct-storage` load backends; this function does not
+/// touch the format layer.
+fn load_document(path: &Path) -> Result<Document, String> {
+    if !path.exists() {
+        return Err(format!("Document not found: {}", path.display()));
+    }
+    if path.is_dir() {
+        return Ok(ct_storage::multifile::load_multifile(path)
+            .map_err(|err| err.to_string())?
+            .document);
+    }
+    match path.extension().and_then(|value| value.to_str()) {
+        Some("ctb") => Ok(ct_storage::ctb::load_ctb(path)
+            .map_err(|err| err.to_string())?
+            .document),
+        Some("ctd") => Ok(ct_storage::ctd::load_ctd(path)
+            .map_err(|err| err.to_string())?
+            .document),
+        Some(other) => Err(format!(
+            "Unsupported document type '.{other}': {}",
+            path.display()
+        )),
+        None => Err(format!("Unrecognized document file: {}", path.display())),
+    }
+}
+
+/// Persist a [`Document`] to `path` through the matching existing storage
+/// backend.
+fn persist_document(doc: &Document, path: &Path) -> Result<(), String> {
+    if path.is_dir() {
+        return ct_storage::multifile::save_multifile(path, doc).map_err(|err| err.to_string());
+    }
+    match path.extension().and_then(|value| value.to_str()) {
+        Some("ctb") => ct_storage::ctb::save_ctb(path, doc).map_err(|err| err.to_string()),
+        Some("ctd") => ct_storage::ctd::save_ctd(path, doc).map_err(|err| err.to_string()),
+        Some(other) => Err(format!(
+            "Unsupported document type '.{other}': {}",
+            path.display()
+        )),
+        None => Err(format!("Unrecognized document file: {}", path.display())),
+    }
+}
+
 /// Construct the root entity for `open_window` without a loaded document
-/// (T4.1 compatible behavior).
+/// (empty shell).
 pub fn spawn_shell(
     state: ShellState,
     colors: ShellColors,
@@ -567,6 +774,7 @@ pub fn spawn_shell(
         colors,
         commands,
         themes,
+        None,
         None,
         StatusbarConfig::default(),
         LinkConfig::default(),
@@ -584,6 +792,7 @@ pub fn spawn_shell_with_document(
     commands: CommandRegistry,
     themes: ThemeRegistry,
     doc: Option<Arc<Document>>,
+    doc_path: Option<PathBuf>,
     status_config: StatusbarConfig,
     link_config: LinkConfig,
     base_dir: PathBuf,
@@ -596,6 +805,7 @@ pub fn spawn_shell_with_document(
             commands,
             themes,
             doc,
+            doc_path,
             status_config,
             link_config,
             base_dir,
