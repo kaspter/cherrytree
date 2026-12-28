@@ -1,6 +1,6 @@
 # GitHub Actions Linux Release Pipeline
 
-- 状态：**已完成（2026-12-28）**——工作流已入库，真实 GitHub Actions 构建成功并发布 GitHub Release 资产。
+- 状态：**已完成（2026-12-28，含干净 Ubuntu 22.04 安装复验）**——工作流已入库，真实 GitHub Actions 构建成功并发布 GitHub Release 资产；§6 记录 Release 重打包、Architecture 修复与干净 Ubuntu `dpkg -i`/`dpkg -s`/Xvfb 冒烟/卸载闭环。
 - 范围：Linux x86_64 release 自动构建与 GitHub Release 资产发布；不改业务代码、不移动既有 tag `m7`。
 - 工作流：`.github/workflows/release-linux.yml`
 - 相关文档：`packaging/README.md` GitHub Actions release workflow 章节。
@@ -42,7 +42,7 @@
 
 - URL：<https://github.com/kaspter/cherrytree/releases/tag/m7-release>
 - 名称：`CherryTree RustCT v0.1.0 (m7-release)`；Release id `500751589`；发布时间 `2026-12-28T11:18:45Z`。
-- 资产（Release API digest 与本地下载 `sha256sum -c SHA256SUMS` 一致）：
+- 资产（首次发布；后因 `Architecture: any` 被 §6 新构建替换，以下旧资产已不再对应当前 Release）：
 
 | 资产 | 大小（bytes） | SHA-256 | 校验/内容 |
 | --- | --- | --- | --- |
@@ -72,3 +72,40 @@
 - `m7-release` tag 命名与 Release 归属（当前挂在 `m7-release`，未移动 `m7`）由 AH/北仑确认；如后续改由 `m7` 或其他 tag 承载发布，需另行授权。
 - `workflow_dispatch` 需工作流位于默认分支后才被 GitHub 注册；在此之前使用 tag push 触发，或经批准后调整默认分支/新增 tag 规范。
 - Release 目前未包含 `.orig`/源码包与安装后自动启动验证；如需可另立任务。
+## 6. 干净 Ubuntu 22.04 安装复验与 Release 重打包（2026-12-28，KD-PKG-01/02 闭环）
+
+### 6.1 首次复验暴露的真实打包缺陷与修复
+
+- 首次 `verify-release.yml`（run [`52316510478`](https://github.com/kaspter/cherrytree/actions/runs/52316510478)）下载旧 `m7-release` 资产，在干净 `ubuntu-22.04` 执行 `sudo dpkg -i cherrytree_0.1.0_amd64.deb` 失败：
+  `dpkg: error processing archive ... package architecture (any) does not match system (amd64)`。
+- 根因：`packaging/deb/control.tmpl` 写死 `Architecture: any`，`packaging/build-deb.sh` 的 `ARCH=amd64` 未替换进 control。
+- 修复（提交 `0d974b6e`，`fix(packaging): emit Architecture amd64 in built .deb`）：模板改为 `Architecture: @ARCH@`，打包脚本渲染 `@ARCH@` 并新增 `dpkg-deb --field Architecture == $ARCH` 校验；`packaging/deb/copyright` 已补 `2026 kaspter <488555+kaspter@users.noreply.github.com> (Rust reimplementation)`（提交 `889b5138`）。
+- 同时修复 release notes 刷新（`44f6a1a8`）：重复发布到既有 Release 时同步 `gh release edit --notes-file`，记录当前 source commit / run / 安装复验说明；`verify-release.yml` 卸载判定按 `dpkg -r` 后 `dpkg -s` 可能直接无此包（rc=1）处理（`c48f4c2f`）。
+
+### 6.2 重建 Release 资产（tag 未移动）
+
+- 通过 `workflow_dispatch`（`RustCT`，`release_tag=m7-release`）触发 Linux release 重建：[`run 52317584045`](https://github.com/kaspter/cherrytree/actions/runs/52317584045)，构建/发布 job **success**（10m36s，source commit `8e9aaaddad75ba83dc9bd6a99b57e52b112010f9`），`verify-deb-install` job 的安装/`dpkg -s`/Xvfb 冒烟步骤已通过，仅首次卸载脚本断言不适配“`dpkg -r` 后包直接不再注册”而失败；已由 `c48f4c2f` 修复并通过独立复验。
+- `m7-release` tag 未移动：对象 `11a1192817658d885405dc6f63ba945cc875f80c` → 提交 `7ebc68f91a67bcc709992e3c024a5d7cce8e0f9e`；既有 `m7` 未移动（`bc3e417f4f4120feaad044a01e3223ff4d19b741` → `528ea4df35c13462a8d5151ab802c838a9bb3164`）。Release 资产由新构建覆盖上传，Release notes 已更新 source commit/run；Release id 仍为 `500751589`。
+
+当前 Release 资产（API digest 与本地下载 `sha256sum -c SHA256SUMS` 一致）：
+
+| 资产 | 大小（bytes） | SHA-256 | 说明 |
+| --- | --- | --- | --- |
+| `cherrytree_0.1.0_amd64.deb` | 12,244,544 | `4a371cb99c08e7ba0ec91b56f099e42cc44f7fc9d35a896470c5731b59e70827` | `Architecture: amd64`；`dpkg -i`/`dpkg -s`/Xvfb/卸载复验通过；含 Rust copyright 署名 |
+| `cherrytree-0.1.0-linux-x86_64.tar.gz` | 16,517,660 | `b906d0a42ba36d3843dfc76411ba276db895dd6cac0ad44de1c3308476ac2bba` | stripped 二进制 + LICENSE + README.md |
+| `SHA256SUMS` | 196 | `43ffbec0bc9e45dd11330e9d1ae2e8aca3a25870a57066ebb63a915fdaa04c1f` | 上述 deb/tar 两行校验和 |
+
+- deb/tar 内二进制 43,835,624 B，`file` 显示 `stripped`（BuildID `1ef51a7ee83ed1718ff4377f409f66d31dee5b99`）；动态符号最高 `GLIBC_2.35`；deb `Depends: libbsd0, libc6, libgcc-s1, libmd0, libxau6, libxcb-xkb1, libxcb1, libxdmcp6, libxkbcommon-x11-0, libxkbcommon0`。
+- 旧资产 `a1d2b798...` / `2142c92d...` 因 `Architecture: any` 被上述新构建替换，不再可用。
+
+### 6.3 干净 Ubuntu 22.04 安装复验（最终通过）
+
+- Workflow：[`Verify Linux release install`](https://github.com/kaspter/cherrytree/actions/workflows/verify-release.yml)，run [`52320301989`](https://github.com/kaspter/cherrytree/actions/runs/52320301989)，job `Install and smoke-test release .deb on clean Ubuntu 22.04`（ID `161813057270`），**success**（53s）。触发方式：默认分支 `master` 已同步工作流（仅新增/同步 `.github/workflows/` 文件，未改 C++ 代码、未移动任何 tag），`workflow_dispatch` 注册成功（此前 `gh workflow run` 报找不到是因为工作流未在默认分支注册；同步后通过 REST dispatch 成功）。
+- 步骤全部成功：下载 Release 资产（实际下载新 Release 的 `.deb`、`.tar.gz`、`SHA256SUMS` 并 `sha256sum -c`）→ 干净 runner 安装 Xvfb/Mesa 与包声明的 Depends → `sudo dpkg -i cherrytree_0.1.0_amd64.deb` → `dpkg -s cherrytree`（`Status: install ok installed`、`Version: 0.1.0`、`Architecture: amd64`、`dpkg -L` 校验）→ `timeout 15s xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/cherrytree` 退出码 `124`（存活 15s）→ `sudo dpkg -r cherrytree` 后 `dpkg -s` 无注册且 `/usr/bin/cherrytree` 已移除 → 上传完整日志 artifact `install-verify-m7-release-1`。
+- 完整日志归档：`docs/rust/reports/ci-install-verify-m7-release.log`（24,086 bytes，含环境、下载校验、apt 依赖、dpkg -i、dpkg -s、dpkg -L、Xvfb 冒烟、卸载全部输出）。
+- 结论：**KD-PKG-01/02 安装/卸载验收在干净 ubuntu-22.04 CI 闭环**；Release `.deb` 已实际可安装、可启动、可卸载，`packaging/deb/copyright` Rust 署名已随包发布。
+
+### 6.4 自动化接入
+
+- `release-linux.yml` 新增 `verify-deb-install` job（`needs: build-linux-release`），通过可复用工作流 `verify-release.yml` 在每次 tag/手动发布后自动执行干净 Ubuntu 安装复验；`verify-release.yml` 亦支持 `workflow_dispatch`（输入 `release_tag`）单独复验既有 Release。
+- 工作流文件已同步到默认分支 `master`（提交 `c9946ea9`、`3382ab41`，仅 `.github/workflows/` 变更），使 `workflow_dispatch` 可注册/派发；`RustCT`/`reimpl` 持续推进，`m7`/`m7-release` 未移动。

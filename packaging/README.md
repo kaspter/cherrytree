@@ -97,10 +97,29 @@ Triggers:
   on the repository's default branch (`master`); until then, trigger via an
   annotated `m*` tag push.
 
-Real run: <https://github.com/kaspter/cherrytree/actions/runs/52282232150>
-(success, 2026-12-28); Release:
-<https://github.com/kaspter/cherrytree/releases/tag/m7-release>. Details and
-asset checksums are recorded in `docs/rust/reports/github-actions-release.md`.
+The release workflow also runs a post-publish install verification job on a
+clean `ubuntu-22.04` runner via the reusable `.github/workflows/verify-release.yml`
+workflow: download the Release assets, verify `SHA256SUMS`, install declared
+runtime deps plus Xvfb/Mesa prerequisites, run `sudo dpkg -i`, check `dpkg -s`
+and `dpkg -L`, smoke-test `/usr/bin/cherrytree` for 15s under Xvfb, then
+`dpkg -r` (and `dpkg -P` when config files remain) and verify removal. The full
+log is uploaded as an Actions artifact. `verify-release.yml` can also be
+dispatched manually with an existing `release_tag` (e.g. `m7-release`).
+
+The built `.deb` declares a concrete `Architecture: amd64` (rendered from
+`packaging/deb/control.tmpl` via `@ARCH@`; `build-deb.sh` fails if the field
+does not match `ARCH`). `packaging/deb/copyright` includes the Rust
+reimplementation attribution line.
+
+Final rebuild/verification runs:
+- Release rebuild: <https://github.com/kaspter/cherrytree/actions/runs/52317584045>
+  (workflow_dispatch, `release_tag=m7-release`, successful build/publish)
+- Clean Ubuntu install verification: <https://github.com/kaspter/cherrytree/actions/runs/52320301989>
+  (success, 53s; full log `docs/rust/reports/ci-install-verify-m7-release.log`)
+
+Current Release: <https://github.com/kaspter/cherrytree/releases/tag/m7-release>.
+Details and asset checksums are recorded in
+`docs/rust/reports/github-actions-release.md` §6.
 
 Artifacts (all attached to the GitHub Release):
 - `cherrytree_<version>_amd64.deb`: staged by `packaging/build-deb.sh` with
