@@ -144,11 +144,19 @@ cp "$SCRIPT_DIR/deb/postinst" "$STAGE/DEBIAN/postinst"
 chmod 0755 "$STAGE/DEBIAN/postinst"
 
 # Render control from the template.
-sed -e "s/@VERSION@/$VERSION/" -e "s/@DEPENDS@/$DEPENDS/" \
+sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" -e "s/@DEPENDS@/$DEPENDS/" \
     "$SCRIPT_DIR/deb/control.tmpl" > "$STAGE/DEBIAN/control"
 
 mkdir -p "$(dirname "$OUT_DEB")"
 dpkg-deb --build --root-owner-group "$STAGE" "$OUT_DEB" >/dev/null
+
+# A binary .deb must declare a concrete architecture (e.g. amd64), not "any";
+# dpkg -i refuses packages whose architecture does not match the host.
+DEB_ARCH="$(dpkg-deb --field "$OUT_DEB" Architecture)"
+if [ "$DEB_ARCH" != "$ARCH" ]; then
+    echo "error: built package Architecture '$DEB_ARCH' does not match '$ARCH'" >&2
+    exit 1
+fi
 
 DEB_SIZE="$(stat -c '%s' "$OUT_DEB")"
 DEB_SHA="$(sha256sum "$OUT_DEB" | awk '{print $1}')"
