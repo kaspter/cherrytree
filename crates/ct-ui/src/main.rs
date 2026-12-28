@@ -78,7 +78,7 @@ fn main() -> Result<(), String> {
     let status_config = StatusbarConfig::from_file(&config_file);
     let link_config = LinkConfig::from_file(&config_file);
 
-    let (doc, base_dir, title) = match document_path() {
+    let (doc, doc_path, base_dir, title) = match document_path() {
         Some(ref path) => {
             let document = load_document(path)?;
             let base_dir = path
@@ -89,9 +89,9 @@ fn main() -> Result<(), String> {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| APP_NAME.to_string());
-            (Some(document), base_dir, title)
+            (Some(document), Some(path.clone()), base_dir, title)
         }
-        None => (None, PathBuf::from("."), APP_NAME.to_string()),
+        None => (None, None, PathBuf::from("."), APP_NAME.to_string()),
     };
 
     let colors = themes.shell_colors(&config.theme_id);
@@ -107,6 +107,7 @@ fn main() -> Result<(), String> {
                 commands,
                 themes,
                 doc.map(Arc::new),
+                doc_path,
                 status_config,
                 link_config,
                 base_dir,
