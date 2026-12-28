@@ -1,0 +1,100 @@
+# Gate M7 记录（发布审计与归档）— 自动判定 PASS（待 AH/北仑签字确认）
+
+- 时间/触发：2026-12-28 18:15（UTC+8）；T7.1 A 规格冻结（`198e835c`）、B 审计汇编（`00c97d55`）、
+  C1/C2 独立联合审计与第 1 轮修订（`87227a45`，合并 `d2507efa`）、A0 根 `LICENSE` 补齐
+  （`9faf8683`）与最终完整 AV 均完成。
+- 自动判定：`bash scripts/gate.sh M7` → `PASS M7: 1 个任务均 done 且检查通过` / `GATE M7: PASS`
+  （exit 0；最终 clean worktree 复核）。
+- 放行状态：**待 AH/北仑人工签字**；`status.json` `gates.M7 = pending / approved_by: null`。
+  未合并 `RustCT`、未创建 tag `m7`、未推送 `reimpl`/`RustCT`/tag；发布动作须等 AH 签字后进行。
+- 规格/证据：`docs/rust/spec/release-audit.md` v1.0、`docs/rust/plan/tasks/T7.1.md`、
+  `docs/rust/reports/release-audit.md`、`verify-T7.1.md`、`T7.1.md`、
+  `review-T7.1-C1.md`、`review-T7.1-C2.md`、`docs/rust/plan/handoff/T7.1.md`。
+
+## 1. 任务与提交
+
+| 任务 | 交付摘要 | 独立复核 | 关键提交 | 报告 |
+| --- | --- | --- | --- | --- |
+| T7.1 A 规格冻结（2 AU） | 冻结审计协议、四档判定、验收矩阵、许可证口径、发布说明与归档边界；`release-audit.md` v1.0（276 行）、任务卡/handoff | — | `198e835c`；merge `e0b74c4b` | `spec/release-audit.md`；`plan/tasks/T7.1.md`；`handoff/T7.1-A.md` |
+| T7.1 B 发布审计（2 AU） | 汇编 `release-audit.md`、`verify-T7.1.md`、`T7.1.md`、`handoff/T7.1.md`；实际执行验收命令与许可证审计；回填 OBS-01..04 | C1 PASS（0 BLOCKER / 0 MAJOR / 7 MINOR 全部闭环；残留 R1 基线引用、R2 deb 署名转 AH）；C2 PASS（0 BLOCKER；M-1 根 LICENSE 由 `9faf8683` 修复；m-1..m-5 闭环或转 AH） | `00c97d55`；merge `a7a75605`；修订 `87227a45`；merge `d2507efa`；A0 LICENSE `9faf8683` | `reports/release-audit.md`、`verify-T7.1.md`、`T7.1.md`、`review-T7.1-C1.md`、`review-T7.1-C2.md` |
+
+- C1 报告 `review-T7.1-C1.md`：核对判定证据无编造/放水、写域仅 docs、12 crate 无 `unsafe`/
+  `no_mangle`、门禁未绕过。7 MINOR（L2-d/L2-b 判级、bench 措辞、roundtrip 8+1、oracle 口径、
+  tracing-subscriber、metadata 闭包）已在 `verify-T7.1.md` §6 逐条闭环；终复核对第 1 轮修订 PASS。
+- C2 报告 `review-T7.1-C2.md`：独立干净检出 `/tmp/ct-T71-c2`（`a7a75605`）复跑 compare/roundtrip/
+  selftest/ct-import 49/ct-export 69/ct-bench 9/smoke 10s，与 B 报告一致。发现 M-1 根
+  `LICENSE`/`COPYING` 缺失（MAJOR，GA 前必须补救），A0 以 `9faf8683` 添加 GPL-3.0 全文
+  （674 行 / 35,147 B）；终复核确认 M-1 可关闭，PASS。m-2 `packaging/deb/copyright` 缺 Rust
+  作者署名行（minor）留 AH 打包迭代补登。
+
+## 2. 验收矩阵汇总（`acceptance.md` 逐行，详证见 `verify-T7.1.md`）
+
+| 层级 | 行 | 判定 | 证据摘要 |
+| --- | --- | --- | --- |
+| L0 | 完整 `check.sh` | **PASS (direct)** | A0 最终 AV exit 0，964 passed / 0 failed / 0 ignored（65 targets） |
+| L0 | unsafe/依赖守卫 | **PASS (direct)** | 守卫 OK；12 crate 零 `unsafe`/`no_mangle`，root `forbid(unsafe_code)` |
+| L1 | compare 10 fixtures | **PASS (direct)** | exit 0，全部 exact，0 diff |
+| L1 | roundtrip --all | **PASS (direct)** | exit 0，100 property cases 0 failed；8 exact + 1 excluded（SourCherry, KD-15） |
+| L1 | oracle 互读 | **NOT VERIFIED** | 无 `export_check.sh`/`export-diff`；主仓库 oracle 缺 13 个 GTK3/gtkmm 库 exit 127；干净检出无 `out/` |
+| L2 | export-diff 规范化 0 差异 | **NOT VERIFIED** | `ct-testkit` 无 `export-diff`；oracle 环境不可用 |
+| L2 | 12 导入器 | **PASS (equivalent coverage)** | ct-import 49 passed / 0 failed；上游语义等价未验证 |
+| L2 | CLI selftest | **PASS (direct)** | 8/8 checks passed |
+| L2 | TXT/HTML/PDF 导出 | **PASS (equivalent coverage)** | ct-export 69 passed / 0 failed；上游规范化 0-diff 未验证 |
+| L3 | replay --all | **NOT VERIFIED** | 无 replay 子命令/harness |
+| L4 | 头less 启动冒烟 | **PASS (direct)** | 存活 10s，零残留 ct-ui/Xvfb |
+| L4 | 只读渲染视觉走查 | **ACCEPTED DEV**（本会话视觉走查 NOT VERIFIED） | M4 截图/走查在案（AH 批准） |
+| L4 | 可编辑交互冒烟 | **NOT VERIFIED** | GPUI 交互装配走查未做（KD-ED-10） |
+| D2 | 性能基线 ×1.20 | **NOT VERIFIED（ratio）** | bench 自测 9 passed；smoke 7 场景 N/A；阈值未放宽 |
+| 稳定 | 30 分钟长跑 | **NOT VERIFIED** | smoke 钳制 1–60s；无长跑 harness |
+
+## 3. 最终完整 AV 实测（`reimpl @ d2507efa` + `9faf8683`，共享 target、统一 `scripts/m4-env.sh`）
+
+环境：`source scripts/m4-env.sh`（`CARGO_TARGET_DIR=spikes/gpui_linux/target`，
+`RUSTFLAGS="-L /tmp/ct-ui-lib"`，`CARGO_BUILD_JOBS=1`，`CARGO_NET_OFFLINE=true`）。
+
+| # | 命令 | exit | 实测结果 |
+| --- | --- | --- | --- |
+| 1 | `source scripts/m4-env.sh && bash scripts/check.sh`（最终独立 AV，一次完整必跑） | 0 | 依赖守卫 OK、unsafe 守卫 OK、`cargo fmt --check` 通过、`cargo clippy -D warnings` 通过、`cargo test --workspace` **964 passed / 0 failed / 0 ignored（65 test targets）**；日志 `/tmp/ct-m7-check.log` |
+| 2 | `bash scripts/gate.sh M7`（提交后 clean worktree） | 0 | `PASS M7: 1 个任务均 done 且检查通过`；`GATE M7: PASS` |
+
+> 说明：未 `source scripts/m4-env.sh` 的裸跑曾因缺 `-lxkbcommon`/`-lxkbcommon-x11` 链接参数失败
+> （KD-ENV-01 环境前置，非产品缺陷）；按统一 env 重跑全绿。首次测试编译/链接在共享 target 上
+> 较慢（ct-ui 大测试二进制串行链接），最终 65 targets 计数与 M6 基线一致。
+
+## 4. 许可证与合规结论
+
+- 依赖拓扑：767 包 = 12 首方 path 成员 + 755 registry；0 git 来源、0 补丁源、0 license 元数据缺口、
+  0 AGPL/SSPL；相对 M6 无新增三方依赖（仅首方 `ct-bench` 早于 M6 加入、`ct-ui` 内部 path 依赖）。
+- 直接三方依赖 16 个全部宽松许可（MIT/Apache/BSD/Boost 兼容 GPL-3.0-or-later）。
+- 传递闭包 7 个标记包按 Linux 实际链接路径判定：cbindgen（macOS/iOS 门控）、dwrote（Windows 门控）、
+  r-efi 5.3.0/7.2.0（UEFI 门控）不在 Linux 图；option-ext（MPL-2.0，文件级弱 copyleft，可组合）；
+  ryu 按 Boost-1.0/Apache-2.0 选项；self_cell 按 Apache-2.0 选项发货（GPL-2.0-only 选项不得选用）。
+- 根 `LICENSE` 已补 GPL-3.0 全文；`packaging/deb/copyright` 缺 Rust 作者署名行（minor）转 AH；
+  不阻断 GPL-3.0-or-later 兼容。
+
+## 5. 待 AH/北仑签字确认项（`release-audit.md` §7.2）
+
+1. **性能基线**：接受四场景 oracle 基线/比率 N/A 如实记录，D2 ×1.20 阈值不放宽；待 GTK 栈/干净
+   容器就绪后补测（KD-PERF-01/02）。
+2. **打包清单**：接受当前 debug 未 strip 降级 `.deb`（`out/cherrytree_0.1.0_amd64.deb`，108.28 MiB，
+   sha256 `4d4d75410ee9046d7120161abd98260b0ae532be9fe62dcd8adf95ba68957c73`）；安排真实
+   Debian/Ubuntu 环境 `dpkg -i` 安装与 release 重打包复验（KD-PKG-01/02）。
+3. **环境阻塞的 NOT VERIFIED 行**：oracle 互读/export-diff、replay、可编辑交互走查、30 分钟长跑、
+   D2 性能比率；接受现有 crate 测试/等价覆盖作为 v1 证据，或列入后续补测计划。
+4. **许可证标记包**：确认 7 个 MPL/LGPL/GPL/Boost 选项包按 C2 §2.3 Linux 发货路径结论链接
+   （宽松选项；不选 GPL-2.0-only/LGPL 选项）。
+5. **deb copyright 署名**：`packaging/deb/copyright` 补登 Rust 重实现作者署名行（minor，打包迭代）。
+6. **发布动作授权**：`reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m7`、推送
+   `RustCT`/`reimpl`/tag `m7` 并 `ls-remote` 复核（签字后由 A0 执行）。
+
+## 6. 自动 Gate 结果与结论
+
+- `bash scripts/gate.sh M7`（最终提交后 clean worktree）：**PASS**；T7.1 state=done、无 blocker、
+  报告文件存在、`last_check.exit=0`；`blockers.md` 无 open blocker；`known-diffs.md`/`acceptance.md`
+  存在；无跟踪 `out/`、无 >1MB 入库文件（fixtures/spikes 白名单除外）。
+- **结论：M7 Gate 自动判定通过；状态 `pending / approved_by=null`，待 AH/北仑签字确认 §5 后由
+  A0 更新 `gates.M7 = passed / approved_by: AH`、同步飞书并执行合并/tag 发布。**
+
+## 7. 放行与发布记录
+
+- 状态：待 AH/北仑签字（尚未执行发布动作）。

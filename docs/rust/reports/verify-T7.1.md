@@ -4,8 +4,8 @@
   AMD EPYC 9Y24 96-Core；rustc 1.101.0 (4fe83d837 2026-12-22)；cargo 1.101.0
   (6b5fa4792 2026-12-16)；`CARGO_NET_OFFLINE=true`、`CARGO_BUILD_JOBS=1`、
   共享 target `spikes/gpui_linux/target`、`RUSTFLAGS="-L /tmp/ct-ui-lib"`（`scripts/m4-env.sh`）。
-- 基线：B 汇编 `00c97d55`（已由 A0 合并 `a7a75605`）+ A0 根 LICENSE 提交 `9faf8683`；
-  当前 `reimpl @ 9faf8683`；分支 `agent/T7.1-impl`。
+- 基线：B 汇编 `00c97d55`（已由 A0 合并 `a7a75605`）+ A0 根 LICENSE 提交 `9faf8683` +
+  第 1 轮修订 `87227a45`（合并 `d2507efa`）；分支 `agent/T7.1-impl`。
 - 口径：spec `docs/rust/spec/release-audit.md` §2.2；退出码与计数均来自本次命令输出，
   未执行的命令记 NOT VERIFIED；最终完整 `bash scripts/check.sh` 由 A0 合并后统一跑一次，
   本批未复跑 workspace 全量。
@@ -36,8 +36,8 @@
 
 | Row | 判定 | 证据 | 说明 |
 | --- | --- | --- | --- |
-| L0-a 完整 `check.sh`（依赖/unsafe/fmt/clippy/workspace 测试） | **PASS (equivalent coverage)**，A0 final AV pending | M6 最终 AV：`check.sh` 964 passed / 0 failed / 0 ignored（65 targets），exit 0（`gate-M6.md` §3，日志 `/tmp/ct-m6-check.log` 本会话未保留）；本批未复跑全量 | 最终完整门禁由 A0 合并后统一执行一次，本批不冒充已复跑 |
-| L0-b 无 unsafe / `#[no_mangle]` / 全 crate root `forbid(unsafe_code)` | **PASS (equivalent coverage)** | `check.sh` unsafe 守卫；workspace `unsafe_code = "forbid"`；本批源码扫描无 `unsafe`/`no_mangle`（写域内无代码改动） | C1 独立复核守卫脚本与扫描结果 |
+| L0-a 完整 `check.sh`（依赖/unsafe/fmt/clippy/workspace 测试） | **PASS (direct)**（A0 最终 AV，§7） | A0 最终 AV：`source scripts/m4-env.sh && bash scripts/check.sh` exit 0，依赖/unsafe 守卫 OK、fmt clean、clippy `-D warnings` 通过、`cargo test --workspace` **964 passed / 0 failed / 0 ignored（65 targets）**（日志 `/tmp/ct-m7-check.log`，`gate-M7.md` §3） | B 阶段不冒充已复跑；最终完整门禁由 A0 合并后统一执行一次并完成 |
+| L0-b 无 unsafe / `#[no_mangle]` / 全 crate root `forbid(unsafe_code)` | **PASS (direct)** | A0 `check.sh` unsafe 守卫通过（§7）；workspace `unsafe_code = "forbid"`；C1 独立扫描无 `unsafe`/`no_mangle`（写域内无代码改动） | C1 独立复核守卫脚本与扫描结果 |
 | L1-a compare 读入 dump 与独立真值 | **PASS (direct)** | 命令 1，exit 0，10 fixtures 0 diff | — |
 | L1-b roundtrip 往返属性测试（≥100 例，0 失败） | **PASS (direct)** | 命令 2，exit 0，100 property cases 0 failed，fixture 0 failed | — |
 | L1-c 与原版互读（`scripts/oracle/export_check.sh` 打开/导出比对） | **NOT VERIFIED** | `scripts/oracle/` 仅 `build.sh`、`cherrytree.sh`，`export_check.sh` 缺失；`ct-testkit` 无 `export-diff` 子命令；主仓库 `out/oracle-src/build/cherrytree` 存在，`ldd` 缺 13 个 GTK3/gtkmm 共享库（`libatkmm-1.6.so.1`、`libcairomm-1.0.so.1`、`libfmt.so.8`、`libgdkmm-3.0.so.1`、`libgiomm-2.4.so.1`、`libglibmm-2.4.so.1`、`libgspell-1.so.2`、`libgtkmm-3.0.so.1`、`libgtksourceview-4.so.0`、`libpangomm-1.4.so.1`、`libsigc-2.0.so.0`、`libuchardet.so.0`、`libxml++-2.6.so.2`），启动 exit 127；上游无 headless CLI 路径。干净检出 `out/` 不存在，C2 未能独立 `ldd`（沿用 B/KD-PERF-01 记录，m-3） | 环境项 KD-ENV-03/KD-PERF-01；后续：GTK 栈/干净容器就绪后现场重跑 `ldd`+启动确认，补 oracle 互读与导出 diff（AH/A0） |
@@ -151,3 +151,10 @@
 | C2 m-3 | oracle 缺库 exit 127 未在 C2 干净检出独立复现 | MINOR | **已注明**：§2 L1-c 标注沿用 B/KD-PERF-01 记录；环境补齐后现场重跑 `ldd`+启动确认 |
 | C2 m-4 | roundtrip 非 exact 夹具备注 | MINOR | **已修正**：同 C1-4，§2/命令 2 注明 1 个已登记夹具不可往返 |
 | C2 m-5 | smoke 外层超时口径（冷链接 ~164s） | MINOR | **已修正**：§4/命令 8 注明外层 ≥240s，120s 超时属构建耗时非应用失败 |
+
+
+## 7. A0 final AV addendum（2026-12-28，合并后统一执行一次）
+
+- 命令：`source /home/user/Doubao/chats/38461984709403650/cherrytree/scripts/m4-env.sh && bash scripts/check.sh`；日志 `/tmp/ct-m7-check.log`。
+- 结果：**exit 0**；依赖守卫 OK、unsafe 守卫 OK、`cargo fmt --check` 通过、`cargo clippy -D warnings` 通过、`cargo test --workspace` **964 passed / 0 failed / 0 ignored（65 test targets）**。
+- 说明：未 `source scripts/m4-env.sh` 的裸跑因缺 `-lxkbcommon`/`-lxkbcommon-x11` 链接参数失败（环境前置，非产品缺陷，KD-ENV-01）；按统一 env 复跑全绿。C1/C2 终复核结论：C1 PASS（7 MINOR 闭环，残留 R1 基线引用与 R2 deb 署名转 AH）；C2 PASS（M-1 根 LICENSE 已修复，m-1..m-5 闭环或转 AH）。T7.1 状态 done，`gates.M7` 保持 pending/approved_by=null，待 AH 签字。

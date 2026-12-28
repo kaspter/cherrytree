@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T16:40:00+08:00",
+  "updated_at": "2026-12-28T18:15:33+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -808,15 +808,19 @@
     },
     "T7.1": {
       "milestone": "M7",
-      "state": "in_progress",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T7.1-impl",
       "au_planned": 2,
-      "au_spent": 0,
+      "au_spent": 2,
       "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T7.1.md",
       "report": "docs/rust/reports/T7.1.md",
-      "last_check": null,
+      "last_check": {
+        "cmd": "bash scripts/check.sh",
+        "exit": 0,
+        "report": "docs/rust/reports/gate-M7.md"
+      },
       "blocker": null
     }
   },

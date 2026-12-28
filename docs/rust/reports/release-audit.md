@@ -1,7 +1,7 @@
 # Release Audit Report — RustCT v0.1.0 Linux GA candidate (T7.1)
 
-- 审计日期：2026-12-28 (+08:00)；分支 `agent/T7.1-impl`；基线 B 汇编 `00c97d55`（A0 合并
-  `a7a75605`）+ A0 根 LICENSE 提交 `9faf8683`，当前 `reimpl @ 9faf8683`
+- 审计日期：2026-12-28 (+08:00)；分支 `agent/T7.1-impl`；审计基线 B 汇编 `00c97d55`（A0 合并
+  `a7a75605`）+ A0 根 LICENSE 提交 `9faf8683` + 第 1 轮修订 `87227a45`（合并 `d2507efa`）；最终 AV 见 `gate-M7.md`
 - 规格：`docs/rust/spec/release-audit.md` v1.0；验证记录：`docs/rust/reports/verify-T7.1.md`
 - 独立复核：C1 `docs/rust/reports/review-T7.1-C1.md`（PASS with 文档级修订，0 BLOCKER /
   0 MAJOR / 7 MINOR，全部闭环）；C2 `docs/rust/reports/review-T7.1-C2.md`（PASS with minors，
@@ -30,7 +30,7 @@
 | M4 | T4.1–T4.4 | GPUI 外壳/命令表/快捷键/主题、树侧栏只读投影、core→render model 只读渲染、状态栏/书签/导航与外壳接线 | `gate-M4.md`（AH 批准，只读走查截图在案） |
 | M5 | T5.1–T5.12 | 编辑器桥、事务撤销重做、文本输入/选区/IME 降级、字符/列表/代码框/表格/对象编辑、剪贴板占位、拼写开关占位、查找替换、多节点编辑 | `gate-M5.md`（AH 批准） |
 | M6 | T6.1–T6.7 | 首选项纯逻辑 controller、导入/导出对话框、命令面板/状态机、终端面板占位、纯 Rust `.po` i18n、bench（复用既有 `serde_json`，未新增三方 crate）、`.deb` 手工组包 | `gate-M6.md`（AH 批准） |
-| M7 | T7.1 | 发布审计、验收矩阵复核、许可证合规审计、发布说明与计划归档（本报告） | `gate-M7.md`（A0 产出，pending） |
+| M7 | T7.1 | 发布审计、验收矩阵复核、许可证合规审计、发布说明与计划归档（本报告） | `gate-M7.md`（自动判定 PASS，待 AH 签字） |
 
 ## 3. Acceptance matrix summary
 
@@ -38,8 +38,8 @@
 
 | 层级 | 行 | 判定 |
 | --- | --- | --- |
-| L0 | 完整 `check.sh` | PASS (equivalent coverage) — A0 final AV pending（M6 基线 964 passed / 0 failed） |
-| L0 | unsafe/守卫 | PASS (equivalent coverage) |
+| L0 | 完整 `check.sh` | **PASS (direct)** — A0 最终 AV exit 0：964 passed / 0 failed / 0 ignored（65 targets），fmt/clippy/守卫全绿（`gate-M7.md` §3） |
+| L0 | unsafe/守卫 | **PASS (direct)** — 依赖守卫与 unsafe 守卫通过，0 unsafe |
 | L1 | compare 10 fixtures | **PASS (direct)**，exit 0，0 diff |
 | L1 | roundtrip --all | **PASS (direct)**，exit 0，100 property cases；8 exact fixtures + 1 excluded（KD-15），0 failed |
 | L1 | oracle 互读 | **NOT VERIFIED**（缺 `export_check.sh`/`export-diff`；主仓库 oracle 二进制缺 13 库 exit 127；干净检出 out/ 不存在） |
@@ -112,6 +112,7 @@
   69 passed（crate 测试通道，等价覆盖）。
 - D2 harness 自测 9 passed；smoke 7 场景可运行（基线 N/A，无 ratio）。
 - L4-a 头less 冒烟存活 10s，零残留；卫生：无跟踪 `out/`、无 >1 MB 非白名单文件、0 git/补丁源。
+- L0-a 最终完整 AV（A0，`source scripts/m4-env.sh && bash scripts/check.sh`）：exit 0，fmt clean、clippy `-D warnings`、964 passed / 0 failed / 0 ignored（65 targets），见 `gate-M7.md` §3。
 - 直接三方依赖 16 个全部宽松许可；传递闭包 7 个标记包 Linux 发货路径判定见 C2 §2.3（归档于
   `review-T7.1-C2.md`）：cbindgen/dwrote/r-efi 不在 Linux 图；option-ext MPL-2.0 文件级义务；
   ryu 按 Boost-1.0/Apache 选项；self_cell 按 Apache-2.0 选项。
@@ -145,7 +146,7 @@
 | M4 | passed | AH | `docs/rust/reports/gate-M4.md` |
 | M5 | passed | AH | `docs/rust/reports/gate-M5.md` |
 | M6 | passed | AH | `docs/rust/reports/gate-M6.md` |
-| M7 | pending | — | `docs/rust/reports/gate-M7.md`（A0 产出） |
+| M7 | pending（自动 Gate PASS，待 AH 签字） | — | `docs/rust/reports/gate-M7.md` |
 
 ### 8.2 Artifact index（入库文档/资产）
 
