@@ -104,6 +104,28 @@ impl KeyBinding {
         hasher.finish()
     }
 
+    /// Build a binding from already-normalized components.
+    ///
+    /// The key name is lowercased to match [`Self::parse`]; the shell maps a
+    /// GPUI [`Keystroke`](gpui_kit::Keystroke) into this constructor.
+    pub fn from_parts(
+        control: bool,
+        shift: bool,
+        alt: bool,
+        meta: bool,
+        key: impl Into<String>,
+    ) -> Self {
+        Self {
+            modifiers: Modifiers {
+                control,
+                shift,
+                alt,
+                meta,
+            },
+            key: key.into().to_ascii_lowercase(),
+        }
+    }
+
     /// Portable display label, e.g. `Ctrl+Shift+O`, `F7`, `Alt+Left`.
     pub fn display(&self) -> String {
         let mut parts: Vec<String> = Vec::new();

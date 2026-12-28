@@ -50,6 +50,7 @@ pub mod theme;
 pub mod title_bar;
 pub mod toolbar;
 pub mod tree;
+pub mod wiring;
 
 pub use error::UiError;
 pub use i18n::{Catalog, EnvLookup, I18n, Locale, PoParseError, StdEnv, parse_po, resolve_locale};
