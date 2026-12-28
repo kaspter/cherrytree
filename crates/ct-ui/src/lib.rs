@@ -22,6 +22,7 @@ pub mod commands;
 pub mod config;
 pub mod error;
 pub mod find_dialog;
+pub mod import_export;
 pub mod keys;
 pub mod multi_node;
 pub mod navigation;
@@ -33,3 +34,8 @@ pub mod theme;
 pub mod tree;
 
 pub use error::UiError;
+pub use import_export::{
+    ExportCommand, ExportControllerError, ExportFormat, ExportOutcome, ExportRequest, ExportScope,
+    ImportCommand, ImportControllerError, ImportOutcome, ImportParent, ImportRequest,
+    map_export_command, map_import_command, run_export, run_import,
+};

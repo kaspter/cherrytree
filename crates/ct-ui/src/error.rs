@@ -33,4 +33,14 @@ pub enum UiError {
     /// Requested theme id is not present in the registry.
     #[error("unknown theme scheme id: {0}")]
     UnknownTheme(String),
+
+    /// Import controller failure (delegated to `ct-import` through the
+    /// controller's own error type; lower importer errors do not appear here).
+    #[error("import error: {0}")]
+    Import(#[from] crate::import_export::ImportControllerError),
+
+    /// Export controller failure (delegated to `ct-export` through the
+    /// controller's own error type).
+    #[error("export error: {0}")]
+    Export(#[from] crate::import_export::ExportControllerError),
 }
