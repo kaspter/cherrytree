@@ -1,7 +1,11 @@
 # Release Audit Report — RustCT v0.1.0 Linux GA candidate (T7.1)
 
-- 审计日期：2026-12-28 (+08:00)；分支 `agent/T7.1-impl`，基线 `reimpl @ 7b5540c3`
+- 审计日期：2026-12-28 (+08:00)；分支 `agent/T7.1-impl`；基线 B 汇编 `00c97d55`（A0 合并
+  `a7a75605`）+ A0 根 LICENSE 提交 `9faf8683`，当前 `reimpl @ 9faf8683`
 - 规格：`docs/rust/spec/release-audit.md` v1.0；验证记录：`docs/rust/reports/verify-T7.1.md`
+- 独立复核：C1 `docs/rust/reports/review-T7.1-C1.md`（PASS with 文档级修订，0 BLOCKER /
+  0 MAJOR / 7 MINOR，全部闭环）；C2 `docs/rust/reports/review-T7.1-C2.md`（PASS with minors，
+  0 BLOCKER；M-1 根 LICENSE 已由 `9faf8683` 修复；m-1..m-5 已闭环或转 AH）。
 - 状态：**审计汇编完成，自动证据已归集；不构成 M7 放行或 `m7` tag 已创建的声明。**
   最终合并/tag/推送为 A0/AH 动作，须待 AH 签字确认 §7 待办项。
 
@@ -12,7 +16,7 @@
 | 版本 | workspace `version = 0.1.0`（`Cargo.toml` `[workspace.package]`） |
 | GA 目标平台 | Linux x86_64（X11 首选；Wayland 结论见 `spikes/gpui-linux.md`，D2） |
 | 范围外 | Windows、macOS、Android 本期不交付（D3）；上游 GTK3 CherryTree 仅作规格/oracle 参照 |
-| 许可 | GPL-3.0-or-later（workspace package.license；deb copyright 登记上游版权人） |
+| 许可 | GPL-3.0-or-later（workspace package.license；根 `LICENSE` GPL-3.0 全文，A0 `9faf8683`；deb copyright 登记上游版权人，Rust 作者署名待 AH 补登） |
 | 构建形态 | dev/unoptimized 调试符号构建产物（release 复用待补，KD-PERF-02/KD-PKG-01） |
 
 ## 2. Delivered capabilities（按里程碑）
@@ -25,7 +29,7 @@
 | M3 | T3.1–T3.6 | 内容搜索、TXT/HTML/PDF 导出、12 个导入器、CLI 选项矩阵自检 | `gate-M3.md`（AH 批准） |
 | M4 | T4.1–T4.4 | GPUI 外壳/命令表/快捷键/主题、树侧栏只读投影、core→render model 只读渲染、状态栏/书签/导航与外壳接线 | `gate-M4.md`（AH 批准，只读走查截图在案） |
 | M5 | T5.1–T5.12 | 编辑器桥、事务撤销重做、文本输入/选区/IME 降级、字符/列表/代码框/表格/对象编辑、剪贴板占位、拼写开关占位、查找替换、多节点编辑 | `gate-M5.md`（AH 批准） |
-| M6 | T6.1–T6.7 | 首选项纯逻辑 controller、导入/导出对话框、命令面板/状态机、终端面板占位、纯 Rust `.po` i18n、零三方依赖 bench、`.deb` 手工组包 | `gate-M6.md`（AH 批准） |
+| M6 | T6.1–T6.7 | 首选项纯逻辑 controller、导入/导出对话框、命令面板/状态机、终端面板占位、纯 Rust `.po` i18n、bench（复用既有 `serde_json`，未新增三方 crate）、`.deb` 手工组包 | `gate-M6.md`（AH 批准） |
 | M7 | T7.1 | 发布审计、验收矩阵复核、许可证合规审计、发布说明与计划归档（本报告） | `gate-M7.md`（A0 产出，pending） |
 
 ## 3. Acceptance matrix summary
@@ -37,12 +41,12 @@
 | L0 | 完整 `check.sh` | PASS (equivalent coverage) — A0 final AV pending（M6 基线 964 passed / 0 failed） |
 | L0 | unsafe/守卫 | PASS (equivalent coverage) |
 | L1 | compare 10 fixtures | **PASS (direct)**，exit 0，0 diff |
-| L1 | roundtrip --all | **PASS (direct)**，exit 0，100 property cases / 9 fixtures 0 failed |
-| L1 | oracle 互读 | **NOT VERIFIED**（缺 `export_check.sh`/`export-diff`；oracle 13 库缺失 exit 127） |
+| L1 | roundtrip --all | **PASS (direct)**，exit 0，100 property cases；8 exact fixtures + 1 excluded（KD-15），0 failed |
+| L1 | oracle 互读 | **NOT VERIFIED**（缺 `export_check.sh`/`export-diff`；主仓库 oracle 二进制缺 13 库 exit 127；干净检出 out/ 不存在） |
 | L2 | export-diff 规范化 0 差异 | **NOT VERIFIED**（子命令/脚本缺失；oracle 环境不可用） |
-| L2 | 12 导入器 | **PASS (direct, crate-test)**，49 passed / 0 failed |
+| L2 | 12 导入器 | **PASS (equivalent coverage)**，crate 测试 49 passed / 0 failed；上游语义等价未验证 |
 | L2 | CLI selftest | **PASS (direct)**，8/8 passed |
-| L2 | 导出 TXT/HTML/PDF | **PASS (direct, crate-test)**，69 passed / 0 failed |
+| L2 | 导出 TXT/HTML/PDF | **PASS (equivalent coverage)**，crate 测试 69 passed / 0 failed；上游规范化 0-diff 未验证 |
 | L3 | replay --all | **NOT VERIFIED**（无 replay 子命令/harness） |
 | L4 | 头less 启动冒烟 | **PASS (direct)**，存活 10s，零残留 |
 | L4 | 只读渲染视觉走查 | **ACCEPTED DEV**（M4 截图在案）；本会话视觉走查 NOT VERIFIED |
@@ -69,7 +73,7 @@
 
 | 阻塞项 | 阻塞事实 | 后续 owner |
 | --- | --- | --- |
-| Oracle 互读 / export-diff | 无 `scripts/oracle/export_check.sh`；`ct-testkit` 无 `export-diff`；oracle 缺 13 个 GTK3/gtkmm 库、无 headless CLI | A0/AH：GTK 栈或干净容器就绪后补 oracle 通道 |
+| Oracle 互读 / export-diff | 无 `scripts/oracle/export_check.sh`；`ct-testkit` 无 `export-diff`；主仓库 `out/oracle-src/build/cherrytree` 存在但缺 13 个 GTK3/gtkmm 库 exit 127、无 headless CLI；干净检出 `out/` 不存在，C2 未能独立 `ldd`（沿用 B/KD-PERF-01 记录） | A0/AH：GTK 栈或干净容器就绪后现场重跑 `ldd`+启动确认，补 oracle 通道 |
 | Replay 回放 | 无 `replay` 子命令与操作回放 harness | A0：后续波次决定是否补通道 |
 | 可编辑交互走查 | GPUI 实体挂载/事件订阅/多选分页交互未做视觉走查（KD-ED-10） | AH 环境预发布走查 |
 | 性能基线比率 | oracle 基线不可得，无 S1–S4 比率 | GTK 栈/容器就绪后现场补测（KD-PERF-01） |
@@ -93,18 +97,24 @@
   113,535,426 B（108.28 MiB），SHA-256
   `4d4d75410ee9046d7120161abd98260b0ae532be9fe62dcd8adf95ba68957c73`（`delivery.md` §5）。
 - Depends 由 `ldd` 实测 soname 映射，包名映射待真实 Debian/Ubuntu 主机复核（KD-PKG-02）。
+- `packaging/deb/copyright` 仅登记上游 C++ 作者，缺 Rust 重实现作者署名行（C2 m-2，minor，
+  不阻断 GPL-3.0-or-later 兼容）；打包迭代补登，留 AH 确认。
 - 未提供 AppImage / snap / Flatpak；fakeroot 属主权限待真机环境复核。
 - release 二进制可用后需重新组包、记录 strip 后体积/启动耗时，替换 debug 降级产物（KD-PKG-01）。
 
 ## 7. Automatic evidence vs AH sign-off items
 
-### 7.1 自动证据已支持（本批实测 exit 0）
+### 7.1 自动证据已支持（本批实测 exit 0；C2 独立复跑一致）
 
-- L1-a compare：10 fixtures exact / 0 diff；L1-b roundtrip：100 property cases + 9 fixtures 0 failed。
-- L2-c CLI selftest 8/8；L2-b ct-import 49 passed；L2-d ct-export 69 passed。
-- D2 harness 自测 9 passed；smoke 7 场景可运行（基线 N/A）。
-- L4-a 头less 冒烟存活 10s，零残留；卫生：无跟踪 `out/`、无 >1 MB 非白名单文件、0 git 依赖。
-- 直接三方依赖 16 个全部宽松许可；传递闭包 7 个标记包已列待复核（§verify §3.2）。
+- L1-a compare：10 fixtures exact / 0 diff；L1-b roundtrip：100 property cases，8 exact
+  fixtures + 1 excluded（KD-15），0 failed。
+- L2-c CLI selftest 8/8；L2-b ct-import 49 passed（crate 测试通道，等价覆盖）；L2-d ct-export
+  69 passed（crate 测试通道，等价覆盖）。
+- D2 harness 自测 9 passed；smoke 7 场景可运行（基线 N/A，无 ratio）。
+- L4-a 头less 冒烟存活 10s，零残留；卫生：无跟踪 `out/`、无 >1 MB 非白名单文件、0 git/补丁源。
+- 直接三方依赖 16 个全部宽松许可；传递闭包 7 个标记包 Linux 发货路径判定见 C2 §2.3（归档于
+  `review-T7.1-C2.md`）：cbindgen/dwrote/r-efi 不在 Linux 图；option-ext MPL-2.0 文件级义务；
+  ryu 按 Boost-1.0/Apache 选项；self_cell 按 Apache-2.0 选项。
 
 ### 7.2 需 AH/北仑签字确认后才可放行的项
 
@@ -114,9 +124,10 @@
    release 重打包复验（KD-PKG-01/02）。
 3. **环境阻塞的验收行**：oracle 互读/export-diff、replay、可编辑交互走查、30 分钟长跑
    均为 NOT VERIFIED；接受以现有 crate 测试/等价覆盖作为 v1 放行证据，或列入后续补测计划。
-4. **许可证标记包**：确认 7 个 MPL/LGPL/GPL/BSL 选项许可包在实际 Linux 发货路径按宽松选项
-   链接（C2 复核结论随 M7 Gate 记录）。
-5. **根许可证文件**：补根目录 `LICENSE`/`COPYING` 并核对版权人登记（§verify §3.4，待 A0/AH 决策）。
+4. **许可证标记包**：确认 7 个标记包在实际 Linux 发货路径按 C2 §2.3 结论取宽松选项链接
+   （self_cell 不选 GPL-2.0-only；r-efi 不选 LGPL；ryu 两选项均宽松）。
+5. **deb copyright 署名**：补登 Rust 重实现作者行（C2 m-2，minor）；根 `LICENSE` 已由
+   A0 `9faf8683` 补齐，M-1 闭环。
 
 > 在上述项签字确认、A0 跑完最终完整 `check.sh` 且 `gate.sh M7` PASS 之前，本报告不声明
 > M7 已放行、不声明 tag `m7` 已创建。
@@ -142,7 +153,7 @@
   command-palette-state-machine、linux-packaging、performance-bench、release-audit 等）。
 - 计划/状态：`docs/rust/plan/`（`status.json`、`decisions.md`、`blockers.md`、任务卡、handoff）。
 - 任务报告：`docs/rust/reports/T*.md`、`verify-T*.md`、`gate-M*.md`、`perf-report.md`、
-  `delivery.md`、本 `release-audit.md`。
+  `delivery.md`、本 `release-audit.md`；独立复核存档：`review-T7.1-C1.md`、`review-T7.1-C2.md`。
 -  fixtures：`crates/ct-testkit/fixtures/`、`tests/data_*/**`（只读入库，D6）。
 - 打包资产：`packaging/`（`build-deb.sh`、`deb/control.tmpl`、`postinst`、`copyright`、
   `desktop/`、`icons/`、`README.md`）；deb 产物在 `out/` 不入库。
@@ -150,5 +161,7 @@
 
 ### 8.3 Archive statement
 
-本批完成 T7.1 审计汇编与归档索引；M0–M6 自动 Gate 与 AH 批准记录可追溯；M7 状态保持
-pending，待 A0 最终 AV、C1/C2 复核与 AH 签字后由 A0 产出 `gate-M7.md` 并执行合并/tag 发布动作。
+本批完成 T7.1 审计汇编、第 1 轮文档修订与归档索引；M0–M6 自动 Gate 与 AH 批准记录可追溯。
+C1 7 MINOR 全部闭环；C2 M-1 由 A0 `9faf8683` 修复，m-1/m-3/m-4/m-5 已在文档闭环，m-2 转
+AH 补登 deb copyright 署名。M7 状态保持 pending，待 A0 最终 AV、AH 签字后由 A0 产出
+`gate-M7.md` 并执行合并/tag 发布动作；本报告不声明 M7 已放行或 tag `m7` 已创建。
