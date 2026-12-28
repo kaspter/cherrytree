@@ -196,3 +196,24 @@
 | KD-NAV-03（接线 OBS-D/E/F） | T4.4 接线 | 树展开/折叠、拖拽、修饰键选择、tooltips 等交互仍为 T4.2 后续；实体级 headless GPUI 测试受离线缓存缺 `gpui-fast` 阻塞，当前以编译+单测+Xvfb 冒烟/截图验证；menu bar/toolbar 仍为 T4.1 占位 | 记录；不作为 M4 Gate 阻断 |
 | KD-ENV-01 | A0 环境 | 沙箱缺 `libxkbcommon-x11.so` 开发符号链接；所有 M4 构建统一 `source scripts/m4-env.sh`（`RUSTFLAGS="-L /tmp/ct-ui-lib"`、`CARGO_TARGET_DIR=spikes/gpui_linux/target`、`CARGO_BUILD_JOBS=1`、offline）；CI/镜像需安装 `libxkbcommon-x11-dev`。`smoke.sh` 已强制 `timeout`+独立进程组清理，避免孤儿 `ct-ui`/`Xvfb` | 环境项；镜像构建时安装 dev 包即可消除 workaround |
 
+
+### 4.10 M5 编辑器实现已知差异（按北仑提速规则登记，非阻断不返工）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-BR-01..10 | T5.1 C/AV | 编辑器桥不可逆项：48/16 位色与 alpha 丢高位（01）、Small 近似 11×0.83pt（02）、`invisible` 无字段（03）、CodeBox 宽高/单位/括号/行号回退默认（04）、Table 原始 XML/col_min/max 规范重建（05）、PNG alt/尺寸不携带（06）、块内中段偏移归块边界（07）、格内富文本纯文本（08）、部分对象 justification 丢失（09）、非 solid 下划线/其他字体族丢弃（10） | 接受；富文本/表格/代码框/对象后续增强任务处理 |
+| KD-TXN-01 | T5.2 C/AV | 撤销合并字符分类器缺口（上游 alnum 连续词口径未完全对齐）；程序槽边界未置 `coalescing_broken`（T5.3 输入接线时补） | 登记；非阻断，T5.3+ 输入层接线补 |
+| KD-CB-01..05 | T5.9 B/C | v1 不交换 RTF（01）；选区 HTML 片段渲染器未落地出栈 HTML 恒 None（02）；`arboard` 未批准，系统剪贴板后端为 `NullProvider` 占位（03）；私有 `CTD_*` 跨进程互通待 spike（04）；HTML 表格降级文本行（05） | 接受；真实系统剪贴板后端与 RTF/HTML 出栈留后续（需 A0 依赖准入） |
+| KD-ED-01 | T5.3 B/C | 文本手术纯逻辑重建受影响块为纯文本 span（影响区内联样式丢失）；前向 Delete 块尾未合并下一块；可编辑 GPUI pane/选区回写/鼠标选区/caret 跟随未接；真实 XIM 候选窗/preedit 高亮未验证（沙箱无 CJK IME，降级直入字符） | 接受；富文档样式保留与可编辑 pane 接线随视图波次，IME 结论见 `spikes/linux-ime-input.md` |
+| KD-ED-02 | T5.4 B/C | 双下划线/其他 UnderlineKind 未开放（RO-05）；标题字号随 gpui-rich 内置（RO-10）；latest-tag 复用与配置持久化未做；`invisible` 无编辑入口（RO-04）；段落级 h1..h6/对齐/缩进归 T5.5；变更检测按 span 快照可能对等价合并误报 true | 接受；视图/配置接线与规范化快照 diff 后续处理 |
+| KD-ED-03 | T5.5 B/C | 普通行缩进/反缩进把多 run 正文塌缩为单 span；`ListInfo.startoffs` 恒 0 待桥回填；普通段回车 auto_indent 继承、段首退格合并 deferred；待办 checkbox 独立控件未做；显式列表块类型未入 IR（OBS-04 待 A0 另立任务）；多语言自定义符号集未接；嵌套 bullet/todo 空项降级缺直接用例 | 接受；rich 样式保留与段落边界随输入/桥接线补齐 |
+| KD-ED-04 | T5.6 B/C | CodeBox 高亮 v1 纯等宽不引 syntect；行号/括号匹配字段保留但无 UI 开关；自动宽高/换行待 Xvfb 复核；Ctrl+Space/缩放/属性对话框/执行/存取文件 v1 未开；宽高/单位/括号/行号无 gpui-rich 可逆载体（KD-BR-04） | 接受；视图/首选项波次补 |
+| KD-ED-05 | T5.7 B/C | 行列排序/矩形列选是否纳入 M5 待 A0；列宽拖拽/ColumnSpec 映射/表格插入对话框归视图或首选项；heavy 格内富文本口径未定；`set_col_width` 空操作仍置脏（M-1）；方向键注释错位（M-2）；缺 `set_col_width_default` 包装（M-3） | 接受；非阻断 minor 登记，不返工 |
+| KD-ED-06 | T5.8 B/C | PNG 尺寸/alt 与块内偏移/部分 justification 不可逆（KD-BR-06/07/09）；图片旋转裁剪无像素变换；图片/嵌入文件另存与真实打开未开；LaTeX 无编译后端/占位；多文件外链/锚点折叠跳转/锚点正则严格校验未做；`InvalidLink` 不可达变体、`edit_image` 链接单改也校验尺寸、文件名仅剥 ASCII 控制字符、embfile time 未范围校验 | 接受；对象/导航/视图波次补 |
+| KD-ED-07 | T5.9 B/C | `ClipFormat` 占位未消费；paste 不消费 codebox/table 交接字段；rich markup 解析失败回退缺单测；服务命名偏离 spec 草案 `ClipboardEditor`；`FallbackHost` 目录/文件仅按扩展名；`percent_decode` lossy；图片锚点 justification/offset 归 T5.8；cut 选区不带 anchors | 接受；随系统剪贴板/视图接线补 |
+| KD-ED-08 | T5.10 A0 | 离线不可得 `zspell`/`hunspell-rs`：M5 v1 不接拼写引擎，仅保留 `enable_spell_check`/`spell_check_lang` 配置键与 UI 占位（行为等价关闭）；D-10-02/03 联网后另提 | A0 已接受 D-10-01 降级；验收走「记录降级结论」分支 |
+| KD-ED-09 | T5.11 B/C | 全量匹配高亮装饰/从光标起迭代/计数展示位置/禁用选项提示文案/查找替换共用面板 GPUI 装配未做；`NoActiveDocument`/`ReadOnly` 预留变体未构造；`SelectedNodeSubtree` 传 None 会退化全文档；替换末位定位不回绕；重算错误吞掉 | 接受；视图接线波次补 |
+| KD-ED-10 | T5.12 B/C | 多节点纯模型/缓存 headless 落地：GPUI 视图装配/实体挂载/事件订阅/Xvfb 多选分页走查未做；临时实例上限/24px 行高与 80 下限/光标滚动缓存 key/选择历史按钮/多文档多窗口/主题 token 未定；`toggle_targets` 返回 roots 而非完整选中集（祖先+后代只读态待核对）；`is_stale` 未在生产路径调用；分页钳制未对齐 25 边界；页高估算未复用 paging 口径；未绑定节点 `allows=false` 与 `is_readonly=false` 口径不一致；`ViewHandle` 占位待 T5.1 桥替换 | 接受；随视图/动作波次补 |
+| KD-ENV-02 | M5 B/C/AV | 共享 target 多 worktree 重复编译与 4 核 LTO 链接导致排队超时；约定 `flock /tmp/ct-cargo.lock timeout 2400s` 串行、统一 `source scripts/m4-env.sh`、禁私有 target；T5.4/T5.7 C 阶段锁饥饿改由最终 AV `scripts/check.sh` 统一复跑全绿 | 环境项；最终 AV 记录为准 |
+
+**AH/北仑确认（2026-12-28）：接受 §4.10 M5 编辑器全部非阻断差异与残余 MINOR/OBS，批准 M5 Gate 放行与发布存档。**

@@ -1311,6 +1311,7 @@ dependencies = [
  "base64 0.23.1",
  "ct-core",
  "ct-format",
+ "ct-search",
  "ct-storage",
  "gpui-rich",
  "png 0.18.1",
