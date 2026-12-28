@@ -18,6 +18,7 @@
 
 pub mod app;
 pub mod bookmarks;
+pub mod command_palette;
 pub mod commands;
 pub mod config;
 pub mod error;
@@ -30,6 +31,7 @@ pub mod navigation;
 pub mod prefs;
 pub mod readonly;
 pub mod shell_state;
+pub mod state_machine;
 pub mod statusbar;
 pub mod terminal_panel;
 pub mod theme;

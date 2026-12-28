@@ -389,7 +389,7 @@ flock /tmp/ct-cargo.lock timeout 2400s cargo clippy -p ct-ui --all-targets -- -D
 
 ### 5.3 未决项（B 复核回填）
 
-- OBS-01：`\w` 正则与 Rust `is_alphanumeric` 的边界（下划线、Unicode 字母数字）口径，B 阶段对照上游 GLib `Regex \\w` 实测回填。
-- OBS-02：注册表中「上游 category 为空」命令的标记方式；当前 `CommandDef.category` 为枚举，B 阶段确认是否需新增 `category_hidden` 标记（改动仅限 `commands.rs` 既有字段？须 A0 批准；否则面板全量展示并登记 KD）。
-- OBS-03：状态机快照的 `buffer_xml` 序列化格式与 T5.1 bridge 的 `render/parse_node_markup` 对齐口径；B 阶段核对后回填。
-- OBS-04：`limitUndoableSteps` 来自配置 `limitUndoableSteps`（T6.1/`config-keys.md` §3.3），构造注入，不在本模块读配置。
+- OBS-01：**已收口（B 实现）**。上游 GLib `Regex \\w` 把下划线计为词字符；Rust `char::is_alphanumeric` 不匹配下划线。本模块按规格口径采用 `is_alphanumeric`（任一字符命中即字母数字过渡），下划线按非字母数字过渡处理；差异登记 KD-SM-01，待 A0 复核是否需要显式 `_` 判定。
+- OBS-02：**已收口（B 实现）**。`CommandDef.category` 为 `MenuCategory` 枚举，无空类别标记字段；按写域约束未改 `commands.rs`、未新增 `category_hidden` 字段。面板从注册表全量派生条目，上游空类别命令的排除口径登记 KD-PAL-01，待 A0 批准后再在注册表加标记。
+- OBS-03：**已收口（B 实现）**。状态机只持有适配器提供的 `buffer_xml` 字符串并按字符串相等做去重；序列化/反序列化口径对齐 T5.1 `render/parse_node_markup`，由桥层适配器保证，本模块不做 XML 解析。
+- OBS-04：**已收口（B 实现）**。`limitUndoableSteps` 经 `StateMachine::new(limit_undoable)` 构造注入；模块内不读取配置文件。
