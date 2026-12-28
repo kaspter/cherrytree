@@ -264,6 +264,24 @@ fn sevenzr_node_content_is_exported() {
     assert!(text.contains("NodeContent"));
 }
 
+/// Check whether a dynamically linked oracle can resolve all shared libraries.
+/// Falls back to `true` when `ldd` is unavailable so platforms without it keep
+/// the previous behavior.
+#[cfg(unix)]
+fn oracle_runtime_libs_available(bin: &Path) -> bool {
+    match std::process::Command::new("ldd").arg(bin).output() {
+        Ok(output) => {
+            if !output.status.success() {
+                return false;
+            }
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            !stdout.contains("not found") && !stderr.contains("not found")
+        }
+        Err(_) => true,
+    }
+}
+
 /// Locate the upstream oracle binary: `CT_ORACLE_BIN` first, then the in-repo
 /// build path, then the known review-worktree absolute path.
 fn oracle_binary() -> Option<PathBuf> {
@@ -283,7 +301,18 @@ fn oracle_binary() -> Option<PathBuf> {
             {
                 use std::os::unix::fs::PermissionsExt;
                 if metadata.permissions().mode() & 0o111 != 0 {
-                    return Some(bin);
+                    // A binary that cannot load its runtime libraries (for example
+                    // the GTK oracle in a headless CI image without gtkmm) is not
+                    // a usable oracle; treat it like a missing binary so the
+                    // optional byte-comparison gate is skipped instead of failing.
+                    if oracle_runtime_libs_available(&bin) {
+                        return Some(bin);
+                    }
+                    eprintln!(
+                        "oracle binary {} is missing shared libraries; skipping oracle byte comparison",
+                        bin.display()
+                    );
+                    return None;
                 }
             }
             #[cfg(not(unix))]
