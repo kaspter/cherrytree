@@ -80,17 +80,27 @@ Debian environment.
 ## GitHub Actions release workflow
 
 `.github/workflows/release-linux.yml` builds the Linux x86_64 release binary on
-`ubuntu-latest` and publishes release assets through the GitHub Release API
-using the repository-scoped `GITHUB_TOKEN` (`permissions: contents: write`).
-No PAT, no third-party release action and no tag creation/movement are involved.
+`ubuntu-22.04` (glibc 2.35 baseline, compatible with Debian 12+ / Ubuntu 22.04+)
+and publishes release assets through the GitHub Release API using the
+repository-scoped `GITHUB_TOKEN` (`permissions: contents: write`). The checkout
+action is pinned to a commit SHA with `persist-credentials: false`; no PAT, no
+third-party release action and no tag creation/movement are involved.
 
 Triggers:
-- `push` of an annotated tag matching `m*` (e.g. `m7`): builds the tagged tree
-  and publishes assets on that tag.
-- `workflow_dispatch` with input `release_tag` (an existing `m*` tag, e.g. `m7`):
+- `push` of an annotated tag matching `m*` (e.g. `m7-release`): builds the tagged
+  tree and publishes assets on that tag.
+- `workflow_dispatch` with input `release_tag` (an existing `m*` tag):
   builds the selected ref and publishes/updates the GitHub Release for that
   existing tag; optional `draft: true` creates a draft release. The workflow
   validates that the tag exists and refuses to create or move tags.
+  Note: GitHub only registers `workflow_dispatch` once the workflow file exists
+  on the repository's default branch (`master`); until then, trigger via an
+  annotated `m*` tag push.
+
+Real run: <https://github.com/kaspter/cherrytree/actions/runs/52282232150>
+(success, 2026-12-28); Release:
+<https://github.com/kaspter/cherrytree/releases/tag/m7-release>. Details and
+asset checksums are recorded in `docs/rust/reports/github-actions-release.md`.
 
 Artifacts (all attached to the GitHub Release):
 - `cherrytree_<version>_amd64.deb`: staged by `packaging/build-deb.sh` with

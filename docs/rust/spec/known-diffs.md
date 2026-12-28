@@ -251,3 +251,5 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 
 - 根目录 `LICENSE` 已由 A0 `9faf8683` 补齐 GPL-3.0 全文（674 行），C2 M-1 关闭；`packaging/deb/copyright` 署名行按第 5 项随打包迭代补登。
 - 审计报告与证据：`docs/rust/reports/release-audit.md`、`gate-M7.md`、`verify-T7.1.md`、`review-T7.1-C1.md`、`review-T7.1-C2.md`。
+
+**GitHub Actions release 自动化进展（2026-12-28）**：新增 `.github/workflows/release-linux.yml`，run `52282232150` success，产出 stripped release `.deb`（12,244,232 B）、`.tar.gz`（16,517,626 B）与 `SHA256SUMS` 并发布 GitHub Release `m7-release`；不改业务代码与 `packaging/build-deb.sh`，既有 tag `m7` 未移动。KD-PKG-01 中“release 重打包复验”已由 Actions 自动构建完成（二进制 43,835,624 B stripped，最高 GLIBC_2.35）；真实 Debian/Ubuntu 干净环境 `dpkg -i` 安装、KD-PKG-02 与 `packaging/deb/copyright` 作者署名行仍待后续。

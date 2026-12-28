@@ -168,3 +168,10 @@
 2026-12-28 获 AH/北仑签字放行；M0–M7 自动 Gate 与 AH 批准记录可追溯。C1 7 MINOR 全部闭环；
 C2 M-1 由 A0 `9faf8683` 修复，m-1/m-3/m-4/m-5 已在文档闭环，m-2 按 AH 确认随打包迭代补登
 deb copyright 署名。M7 Gate 状态 `passed / approved_by: AH`；发布动作按 §7.3 授权由 A0 执行。
+
+## 9. Post-M7 GitHub Actions Linux release 自动化（2026-12-28）
+
+- 新增 `.github/workflows/release-linux.yml`（annotated `m*` tag push + `workflow_dispatch`；`ubuntu-22.04`/glibc 2.35；release build + Xvfb 冒烟 + `packaging/build-deb.sh` `CT_STRIP=1` + stripped `.tar.gz` + `SHA256SUMS` + GitHub Release 上传）；仅用 `github.token`（`contents: write`），checkout 固定 SHA 且 `persist-credentials: false`，不创建/移动 tag、不泄露凭据；不改业务代码与打包脚本。
+- 真实运行：[run `52282232150`](https://github.com/kaspter/cherrytree/actions/runs/52282232150) **success**（10m21s，head `7ebc68f9`）；Release：<https://github.com/kaspter/cherrytree/releases/tag/m7-release>。资产：`cherrytree_0.1.0_amd64.deb` 12,244,232 B / `a1d2b798378a4d80ef3852bfd06e8f5d1df02e386c090ced11ecfe6a264a8d76`；`cherrytree-0.1.0-linux-x86_64.tar.gz` 16,517,626 B / `2142c92d7d06035972a91ae65b8196924bf342b07cbba4ecfb28a7db5410da25`；`SHA256SUMS` 196 B / `fa7bc5a49a58c79f1531439472c594c53e4e06778bfbd011ed1b80b5c37e0e2e`；本地下载校验 OK，二进制 stripped、最高 GLIBC_2.35。
+- 透明度与约束：首次 `ubuntu-latest` 试跑 `52280262092` 因产物依赖 GLIBC_2.43 被固定 `ubuntu-22.04` 的构建替换；删除旧 Release 并重建 annotated tag `m7-release` 指向 `7ebc68f9`；既有 tag `m7`（`bc3e417f` → `528ea4df`）未移动。`workflow_dispatch` 因工作流不在默认分支 `master` 未注册，本轮用 tag push 触发；tag 命名/Release 归属与后续默认分支处理待 AH/北仑确认。
+- 归档：`status.json` T7.2 done（report `docs/rust/reports/github-actions-release.md`，handoff `docs/rust/plan/handoff/T7.2.md`）；`gate-M7.md` §8、`known-diffs.md` §4.12、`packaging/README.md` 同步。后续：真实 Debian/Ubuntu 干净环境 `dpkg -i` 复验（KD-PKG-01/02）与 `packaging/deb/copyright` 作者署名行。

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-28T18:40:57+08:00",
+  "updated_at": "2026-12-28T19:25:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v2.0",
   "integration_branch": "reimpl",
@@ -820,6 +820,23 @@
         "cmd": "bash scripts/check.sh",
         "exit": 0,
         "report": "docs/rust/reports/gate-M7.md"
+      },
+      "blocker": null
+    },
+    "T7.2": {
+      "milestone": "M7",
+      "state": "done",
+      "owner": "A0",
+      "branch": "RustCT",
+      "au_planned": 1,
+      "au_spent": 1,
+      "attempts": 1,
+      "handoff": "docs/rust/plan/handoff/T7.2.md",
+      "report": "docs/rust/reports/github-actions-release.md",
+      "last_check": {
+        "cmd": "gh run watch 52282232150 --exit-status && sha256sum -c SHA256SUMS",
+        "exit": 0,
+        "report": "docs/rust/reports/github-actions-release.md"
       },
       "blocker": null
     }
