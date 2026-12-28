@@ -4,8 +4,12 @@ name: Linux release
 # publish the .deb, .tar.gz and SHA256SUMS as GitHub Release assets.
 #
 # Triggers:
-#   * push of an annotated tag matching m* (e.g. m7)
-#   * manual workflow_dispatch against an existing tag (e.g. m7)
+#   * push of an annotated tag matching m* (e.g. m7-release)
+#   * manual workflow_dispatch against an existing tag (e.g. m7-release)
+#
+# After publishing, the verify-deb-install job downloads the Release .deb on a
+# clean ubuntu-22.04 runner and runs dpkg -i, dpkg -s, a 15s Xvfb smoke test and
+# dpkg -r/dpkg -P via the reusable verify-release.yml workflow.
 #
 # The workflow never creates or moves tags; it only attaches assets to an
 # existing tag. Uses the repository-scoped GITHUB_TOKEN with contents: write;
@@ -155,7 +159,7 @@ jobs:
               echo "- Tag: \`${RELEASE_TAG}\`"
               echo "- Source commit: \`${GITHUB_SHA}\`"
               echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-              echo "- Built with: Rust $(rustc --version | awk '{print $2}'), ubuntu-latest"
+              echo "- Built with: Rust $(rustc --version | awk '{print $2}'), ubuntu-22.04"
               echo "- Assets: \`${DEB}\` (Debian package, stripped release binary), \`${TAR}\` (stripped binary + LICENSE + README), \`SHA256SUMS\`"
               echo
               echo "License: GPL-3.0-or-later (see LICENSE in the repository and in the tarball)."
@@ -168,3 +172,9 @@ jobs:
             gh release create "${args[@]}"
           fi
           gh release view "$RELEASE_TAG" --json url,name,isDraft,assets
+  verify-deb-install:
+    name: Verify .deb install on clean Ubuntu 22.04
+    needs: build-linux-release
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}

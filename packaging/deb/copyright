@@ -5,6 +5,7 @@ Source: https://www.giuspen.net/cherrytree/
 Files: *
 Copyright: 2009-2025 Giuseppe Penone <giuspen@gmail.com>
                      Evgenii Gurianov <https://github.com/txe>
+                     2026 kaspter <488555+kaspter@users.noreply.github.com> (Rust reimplementation)
 License: GPL-3.0-or-later
 
 License: GPL-3.0-or-later
