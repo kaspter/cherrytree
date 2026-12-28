@@ -1,0 +1,16 @@
+Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: cherrytree
+Source: https://www.giuspen.net/cherrytree/
+
+Files: *
+Copyright: 2009-2025 Giuseppe Penone <giuspen@gmail.com>
+                     Evgenii Gurianov <https://github.com/txe>
+License: GPL-3.0-or-later
+
+License: GPL-3.0-or-later
+ This package is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 3 of the License, or (at your option) any later
+ version.
+
+ The full text of the GPL is available at https://www.gnu.org/licenses/gpl-3.0.txt
