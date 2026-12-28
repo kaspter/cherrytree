@@ -26,22 +26,30 @@ use ct_core::{Document, NodeId};
 use ct_editor::ReadonlyPane;
 use ct_format::LinkTarget;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Entity, IntoElement, ParentElement, Render, Rgba, Styled,
-    Window, WindowBounds, WindowOptions, div, px, size,
+    App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent,
+    ParentElement, Render, Rgba, Styled, Window, WindowBounds, WindowOptions, div, px, size,
 };
 
 use crate::bookmarks::is_bookmarked;
 use crate::commands::CommandRegistry;
+use crate::i18n::{I18n, StdEnv};
+use crate::keys::KeyBinding;
 use crate::lifecycle::{CloseDecision, CloseOutcome, DocumentLifecycle};
+use crate::menu_bar::{MenuBarView, MenuModel, MenuSink};
 use crate::navigation::{
     LinkConfig, MessageKind, Opener, PathProbe, UiMessage, find_anchor, resolve,
     truncate_anchor_name,
 };
 use crate::readonly::HeaderMarkers;
 use crate::shell_state::{ShellState, Slot, ViewSlots};
-use crate::statusbar::{StatusbarConfig, header_title, node_info_text};
+use crate::statusbar::{
+    StatusBarViewModel, StatusbarConfig, header_title, node_info_text_localized,
+};
 use crate::theme::{Color, ShellColors, ThemeRegistry};
+use crate::title_bar::{MenubarHint, TitleBrand, TitleConfig, window_title_localized};
+use crate::toolbar::{ToolbarModel, ToolbarSensitivity, ToolbarView};
 use crate::tree::{TreeIconConfig, TreeView};
+use crate::wiring::{CommandRouter, DispatchOutcome, RuntimeSensitivity};
 
 /// Name shown when no document is loaded.
 pub const APP_NAME: &str = "CherryTree RustCT";
@@ -96,12 +104,44 @@ impl Opener for ShellOpener {
     }
 }
 
+/// Menu activation sink backed by a shared pending queue.
+///
+/// [`MenuSink::dispatch`] receives no GPUI context, so the sink only records
+/// the command id; the shell drains the queue on the next render with a live
+/// context and dispatches through the same [`CommandRouter`] as the toolbar
+/// and shortcut entries.
+#[derive(Clone)]
+struct ShellMenuSink {
+    pending: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl MenuSink for ShellMenuSink {
+    fn dispatch(&self, action_id: &str) {
+        if let Ok(mut queue) = self.pending.lock() {
+            queue.push(action_id.to_string());
+        }
+    }
+}
+
 /// Root view of the application shell.
 pub struct ShellApp {
     state: ShellState,
     colors: ShellColors,
     commands: CommandRegistry,
     themes: ThemeRegistry,
+
+    /// i18n context resolved from the process environment at boot.
+    i18n: I18n,
+    /// Single dispatch router shared by menu, toolbar and shortcut entries.
+    router: CommandRouter,
+    /// Menu bar entity attached behind the reserved slot.
+    menu_bar: Option<Entity<MenuBarView>>,
+    /// Toolbar entity attached behind the reserved slot.
+    toolbar: Option<Entity<ToolbarView>>,
+    /// Title derivation snapshot (`misc.win_title_doc_dir`).
+    title_config: TitleConfig,
+    /// Pending menu activations (see [`ShellMenuSink`]).
+    pending: Arc<std::sync::Mutex<Vec<String>>>,
 
     /// Loaded document; `None` keeps the empty-window behavior.
     doc: Option<Arc<Document>>,
@@ -185,11 +225,61 @@ impl ShellApp {
             None => DocumentLifecycle::new_empty(),
         };
 
+        let editable = doc
+            .as_ref()
+            .zip(selected)
+            .and_then(|(d, id)| d.node(id))
+            .map(|entry| crate::readonly::is_editable(&entry.data))
+            .unwrap_or(false);
+        let sensitivity = RuntimeSensitivity {
+            document_open: doc.is_some(),
+            node_editable: editable,
+        };
+        let router = CommandRouter::new(commands.clone(), sensitivity);
+
+        let i18n = I18n::new(None, &StdEnv).unwrap_or_else(|_| {
+            I18n::new(Some("en"), &StdEnv).expect("identity English catalog is infallible")
+        });
+
+        let pending: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+
+        let menu_model = MenuModel::build(router.registry(), &i18n);
+        let sink = Arc::new(ShellMenuSink {
+            pending: pending.clone(),
+        });
+        let menu_bar = Some(cx.new(|_cx| MenuBarView::new(menu_model, colors, Some(sink))));
+
+        let toolbar_model = ToolbarModel::from_registry(
+            router.registry(),
+            ToolbarSensitivity {
+                document_open: doc.is_some(),
+                node_editable: editable,
+            },
+            true,
+        )
+        .expect("frozen toolbar layout resolves against the registry");
+        let toolbar = Some(cx.new(|_cx| ToolbarView::new(toolbar_model, colors)));
+
+        let toolbar_root = cx.entity().clone();
+        if let Some(toolbar_entity) = &toolbar {
+            toolbar_entity.update(cx, |view, _cx| {
+                view.set_on_activate(Arc::new(move |command_id, _window, cx: &mut App| {
+                    toolbar_root.update(cx, |app, cx| app.dispatch(command_id, cx));
+                }));
+            });
+        }
+
         let mut app = Self {
             state,
             colors,
             commands,
             themes,
+            i18n,
+            router,
+            menu_bar,
+            toolbar,
+            title_config: TitleConfig::default(),
+            pending,
             doc,
             status_config,
             link_config,
@@ -203,6 +293,8 @@ impl ShellApp {
         };
         app.state.lifecycle = lifecycle;
         app.attach_slots();
+        app.state.slots.menu_bar = Slot::Attached;
+        app.state.slots.toolbar = Slot::Attached;
         app
     }
 
@@ -246,6 +338,120 @@ impl ShellApp {
         &self.state.lifecycle
     }
 
+    /// i18n context resolved at boot.
+    pub fn i18n(&self) -> &I18n {
+        &self.i18n
+    }
+
+    /// Shared command router (menu / toolbar / shortcut dispatch).
+    pub fn router(&self) -> &CommandRouter {
+        &self.router
+    }
+
+    /// Recompute the document-open / editable sensitivity snapshot from the
+    /// current shell state.
+    fn refresh_sensitivity(&mut self) {
+        self.router.set_sensitivity(RuntimeSensitivity {
+            document_open: self.doc.is_some(),
+            node_editable: self.editable(),
+        });
+    }
+
+    /// Drain activations recorded by the menu sink and dispatch them with a
+    /// live context.
+    fn drain_pending(&mut self, cx: &mut Context<Self>) {
+        let drained: Vec<String> = match self.pending.lock() {
+            Ok(mut queue) => std::mem::take(&mut *queue),
+            Err(_) => Vec::new(),
+        };
+        for id in drained {
+            self.dispatch(&id, cx);
+        }
+    }
+
+    /// Single dispatch entry shared by the menu sink, toolbar callback and
+    /// shortcut routing. The router classifies the command; only Ready-enabled
+    /// ids reach a backend hook.
+    pub fn dispatch(&mut self, id: &str, cx: &mut Context<Self>) {
+        match self.router.classify(id) {
+            DispatchOutcome::Executed(_) => self.dispatch_ready(id, cx),
+            DispatchOutcome::SkippedPending(_) => {
+                self.messages.push(UiMessage::warning(format!(
+                    "Action '{id}' is not implemented yet (deferred to a later wave)."
+                )));
+                cx.notify();
+            }
+            DispatchOutcome::SkippedUnavailable(_) => {
+                self.messages.push(UiMessage::warning(format!(
+                    "Action '{id}' is currently unavailable."
+                )));
+                cx.notify();
+            }
+            DispatchOutcome::SkippedUnknown(_) => {
+                self.messages
+                    .push(UiMessage::error(format!("Unknown action '{id}'.")));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Run the backend hook for a command the router classified as Ready.
+    fn dispatch_ready(&mut self, id: &str, cx: &mut Context<Self>) {
+        match id {
+            "toggle_show_tree" => {
+                self.state.toggle_tree();
+                cx.notify();
+            }
+            "toggle_show_menubar" => {
+                self.state.toggle_menu_bar();
+                cx.notify();
+            }
+            "toggle_show_toolbar" => {
+                self.state.toggle_toolbar();
+                cx.notify();
+            }
+            "toggle_show_statusbar" => {
+                self.state.toggle_statusbar();
+                cx.notify();
+            }
+            "ct_save" => {
+                if let Err(err) = self.save_document(cx) {
+                    self.messages.push(UiMessage::warning(err));
+                }
+            }
+            other => {
+                self.messages.push(UiMessage::warning(format!(
+                    "Action '{other}' has no handler in this wave."
+                )));
+                cx.notify();
+            }
+        }
+        self.refresh_sensitivity();
+    }
+
+    /// Resolved accelerator for the menubar toggle, used by the title hint.
+    fn menubar_shortcut(&self) -> Option<String> {
+        self.router
+            .by_id("toggle_show_menubar")
+            .and_then(|def| def.binding.as_ref())
+            .map(|binding| binding.display())
+    }
+
+    /// Compose the window title from the lifecycle, visibility and i18n.
+    fn compose_title(&self) -> String {
+        let menubar = MenubarHint {
+            visible: self.state.visibility.menubar,
+            shortcut: self.menubar_shortcut(),
+        };
+        window_title_localized(
+            self.state.lifecycle(),
+            &self.title_config,
+            &TitleBrand::default(),
+            &menubar,
+            &self.i18n,
+        )
+    }
+
     /// Whether the selected node is editable (read-only gate, spec §6.2).
     pub fn editable(&self) -> bool {
         self.doc
@@ -262,14 +468,6 @@ impl ShellApp {
         let id = self.selected?;
         let entry = doc.node(id)?;
         Some(HeaderMarkers::new(&entry.data, is_bookmarked(doc, id)))
-    }
-
-    /// Composed status bar text for the current selection.
-    pub fn statusbar_text(&self) -> String {
-        let Some(doc) = self.doc.as_ref() else {
-            return "No document loaded".to_string();
-        };
-        node_info_text(doc, self.selected, &self.status_config)
     }
 
     /// Window header title for the selected node (hierarchical when configured).
@@ -630,24 +828,32 @@ impl ShellApp {
 }
 
 impl Render for ShellApp {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Drain activations recorded by the menu sink before composing the
+        // frame, so the three entries share one dispatch path.
+        self.drain_pending(cx);
+
+        // Keep the window title in sync with the lifecycle / visibility.
+        let title = self.compose_title();
+        if title != self.state.title {
+            self.state.title = title.clone();
+            window.set_window_title(&title);
+        }
+
         let background = Self::rgba(self.colors.background);
         let foreground = Self::rgba(self.colors.foreground);
 
-        // 1. Menu bar slot (T8.2 attaches the concrete menu bar; the empty
-        //    reserved region is kept when no component is attached).
-        let menu_bar = self
-            .state
-            .visibility
-            .menubar
-            .then(|| div().flex().flex_row().w_full());
+        // 1. Menu bar slot: concrete T8.2 menu bar view.
+        let menu_bar = self.state.visibility.menubar.then(|| {
+            let entity = self.menu_bar.clone();
+            div().flex().flex_row().w_full().children(entity)
+        });
 
-        // 2. Toolbar slot (T8.3 attaches the concrete toolbar).
-        let toolbar = self
-            .state
-            .visibility
-            .toolbar
-            .then(|| div().flex().flex_row().w_full());
+        // 2. Toolbar slot: concrete T8.3 toolbar view.
+        let toolbar = self.state.visibility.toolbar.then(|| {
+            let entity = self.toolbar.clone();
+            div().flex().flex_row().w_full().children(entity)
+        });
 
         // 3. Body row: tree sidebar + editor.
         let tree_slot = self.state.visibility.tree.then(|| {
@@ -659,16 +865,23 @@ impl Render for ShellApp {
         });
 
         let mut editor_column = div().flex().flex_col().flex_1().size_full();
-        let editor_pane = self.pane.as_ref().map(|pane| pane.read(_cx).view().clone());
+        let editor_pane = self.pane.as_ref().map(|pane| pane.read(cx).view().clone());
         if let Some(entity) = editor_pane {
             editor_column = editor_column.child(entity);
         }
 
-        // 4. Status bar region (T8.4 attaches the concrete status bar; the
-        //    current T4.4 projection keeps the node info / markers / message).
+        // 4. Status bar region: T8.4 status-bar view model (node info, i18n
+        //    localized); the marker prefix and latest message stay with the
+        //    existing app projection.
         let statusbar = self.state.visibility.statusbar.then(|| {
             let markers = self.statusbar_markers();
-            let info = self.statusbar_text();
+            let info = match self.doc.as_ref() {
+                Some(doc) => {
+                    node_info_text_localized(doc, self.selected, &self.status_config, &self.i18n)
+                }
+                None => "No document loaded".to_string(),
+            };
+            let vm = StatusBarViewModel::from_parts(&self.status_config, String::new(), info);
             let message = self
                 .latest_message()
                 .map(|msg| {
@@ -680,7 +893,7 @@ impl Render for ShellApp {
                     format!("{}{}", prefix, msg.text)
                 })
                 .unwrap_or_default();
-            let line = [markers, info, message]
+            let line = [markers, vm.node_info, message]
                 .into_iter()
                 .filter(|part| !part.is_empty())
                 .collect::<Vec<_>>()
@@ -694,13 +907,35 @@ impl Render for ShellApp {
                 .child(line)
         });
 
-        div()
+        // Root key-down listener: normalize the keystroke, resolve it through
+        // the registry and dispatch through the same router as the menu and
+        // toolbar entries.
+        let app_root = cx.entity().clone();
+        let root = div()
             .flex()
             .flex_col()
             .size_full()
             .bg(background)
             .text_color(foreground)
-            .children(menu_bar)
+            .on_key_down(move |event: &KeyDownEvent, _window, cx: &mut App| {
+                let binding = KeyBinding::from_parts(
+                    event.keystroke.modifiers.control,
+                    event.keystroke.modifiers.shift,
+                    event.keystroke.modifiers.alt,
+                    event.keystroke.modifiers.platform,
+                    event.keystroke.key.as_str(),
+                );
+                let target = app_root
+                    .read(cx)
+                    .router
+                    .lookup_binding(&binding)
+                    .map(|def| def.id);
+                if let Some(id) = target {
+                    app_root.update(cx, |app, cx| app.dispatch(id, cx));
+                }
+            });
+
+        root.children(menu_bar)
             .children(toolbar)
             .child(
                 div()
