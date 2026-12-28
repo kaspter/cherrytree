@@ -1,7 +1,7 @@
 # CherryTree Rust 重实现开发计划（AI Agent 执行版）
 
 > 计划对象：`kaspter/cherrytree` 分支 `RustCT`（空树起点 `60227de2`），上游基线 `giuspen/cherrytree` `master` @ `1d4923ea`（2026-12-24，最近 tag `v1.7.4`）
-> 版本：**v2.0（2026-12-26）**，替代 v1.0、v1.1；编排体系参考 `kaspter/bmlvoi` 仓库 `usound` 分支的 AI Agent 执行版计划（角色分工、AU 计量、任务卡与 handoff、status.json 单一进度源、Gate 自动判定、决策默认值）
+> 版本：**v3.0（2026-12-28）**，替代 v2.0；v3.0 按 AH/北仑 2026-12-28 指令重基线，保留 M0–M7 归档记录，新增 **P0 差异基线与设计资产冻结 + M8 主窗口真实外壳 + M9 树侧栏与编辑交互闭环 + M10 富内容编辑界面 + M11 对话框与附属功能 + M12 视觉与行为全量复刻 + M13 发布与安装验收**（详见 §17、`decisions.md` D8）；编排体系参考 `kaspter/bmlvoi` 仓库 `usound` 分支的 AI Agent 执行版计划（角色分工、AU 计量、任务卡与 handoff、status.json 单一进度源、Gate 自动判定、决策默认值）
 > 技术栈：Rust + GPUI（经 gpui-kit 0.10.0，内含 gpui-pre 0.3.12）+ gpui-rich 0.1.0-pre.3 + rusqlite 0.44.0；依赖版本见 §3.1，unsafe 禁令见 §3.2
 > 修订：2026-12-26 T0.3 spike 后将 §3.1 GPUI 依赖基线由 `gpui 0.3.0 + gpui-kit 1.1.0` 修正为 `gpui-kit 0.10.0（gpui-pre 0.3.12）+ gpui-rich 0.1.0-pre.3`（不直接依赖 gpui），证据见 `docs/rust/spikes/gpui-linux.md`
 > 执行主体：AI Agent（A0 编排、W1/W2 Worker、AV 独立验证）与人工审批者 AH
@@ -374,7 +374,14 @@ canonical dump 规则：节点按 `node_id` 排序，字段固定顺序输出 JS
 | **M4** | T4.1–T4.4 | GPUI 外壳与只读浏览 | 13 | `bash scripts/gate.sh M4` | 只读渲染走查结论 |
 | **M5** | T5.1–T5.12 | 编辑器 | 31 | `bash scripts/gate.sh M5` | 编辑器交互差异确认 |
 | **M6** | T6.1–T6.7 | 全量功能对齐与打包 | 16 | `bash scripts/gate.sh M6` | 性能基线与打包清单确认 |
-| **M7** | T7.1 | 发布审计 | 2 | `bash scripts/gate.sh M7` | 最终审计签字、推送 `RustCT` 与打 tag `m7` |
+| **M7** | T7.1 | 发布审计（已归档） | 2 | `bash scripts/gate.sh M7` | 最终审计签字、推送 `RustCT` 与打 tag `m7` |
+| **P0** | P0.1–P0.4 | 差异基线与设计资产冻结（v3.0） | 10 | 待接入（`P0` Gate） | 基准截图/设计资产/parity matrix/依赖审批；冻结 M8 细节 |
+| **M8** | T8.1–T8.7 | 主窗口真实外壳（v3.0） | 20 | 待接入（`M8` Gate） | 真实菜单/工具栏/生命周期/状态栏/主题/CSS/命令接线/命令面板/i18n；固定尺寸截图对照 |
+| **M9** | T9.x（待拆分） | 树侧栏与编辑交互闭环（v3.0） | 待估 | 待接入（`M9` Gate） | 真实树操作与编辑/搜索交互闭环；禁止 placeholder |
+| **M10** | T10.x（待拆分） | 富内容编辑界面（v3.0） | 待估 | 待接入（`M10` Gate） | 表格/代码框/图片/锚点/列表/嵌入文件/LaTeX 真实交互 |
+| **M11** | T11.x（待拆分） | 对话框与附属功能（v3.0） | 待估 | 待接入（`M11` Gate） | 首选项/查找替换/导入导出/打印/节点属性/备份/终端/文件选择器（依赖审批） |
+| **M12** | T12.x（待拆分） | 视觉与行为全量复刻（v3.0） | 待估 | 待接入（`M12` Gate） | 菜单/快捷键/主题/图标/i18n/布局/固定尺寸截图差异收敛 |
+| **M13** | T13.x（待拆分） | 发布与安装验收（v3.0） | 待估 | 待接入（`M13` Gate） | release CI、干净 Ubuntu `dpkg -i`/Xvfb/卸载、真实安装复验与性能/长跑补测 |
 
 > Gate 失败：A0 生成整改项、写 `blockers.md`；可先继续不依赖该 Gate 的其他并行任务，但不得开始依赖它的收尾任务。里程碑顺序在 DAG 允许时可乱序（如 M4 可在 M3 完成前先过 Gate），以依赖为准。
 
@@ -571,6 +578,8 @@ T0.1(2) → T0.3(3) → T4.1(3) → T4.3(4) → T5.1(2) → T5.7(4) → T5.12(3)
 | D4 | gpui-rich 版本锁定与升级策略 | **锁定 0.1.0-pre.3（或 T0.3 spike 指定的 patch）；升级单独立任务，只改 ct-editor 与转换测试** | 放宽到跟踪上游最新版 | T0.3 报告后 |
 | D5 | 许可证与上游代码来源 | **仓库沿用 GPL-3.0；上游 C++ 只作规格与 oracle，不逐行翻译；引用片段注明文件与行号；新增依赖逐个登记许可证** | 更换许可证或引入新来源 | T0.1 前 |
 | D6 | 入库与测试数据政策 | **`tests/data_данные` fixtures 只读入库（约 400 KB）；`out/`、`target/`、截图、导出物、>1 MB 文件不入库；`manifest.sha256` 记录生成物哈希** | 允许入库其他大文件或禁止 fixtures | T0.5 前 |
+| D7 | PDF 导出后端选型 | **P2 printpdf 0.14.0（纯 Rust，禁用默认 html 特性）** | 改用其他后端 | T3.4 前（已批准） |
+| D8 | v3.0 重基线：UI 真实复刻优先 | **自 2026-12-28 起计划升级 v3.0；M0–M7 归档保留；新增 P0 + M8–M13；六条完成标准为 Gate 硬条件；禁止 placeholder 进 Gate** | 调整波次/范围或依赖审批 | 每阶段 Gate 前（2026-12-28 已批准） |
 
 ## 15. 交付物清单
 
@@ -586,6 +595,9 @@ T0.1(2) → T0.3(3) → T4.1(3) → T4.3(4) → T5.1(2) → T5.7(4) → T5.12(3)
 | 验收报告与 Gate 记录 | M0–M7 | `docs/rust/reports/Tx.y.md`、`gate-Mx.md`、`verify-Tx.y.md`、`release-audit.md` | 命令退出码与指标 |
 | 过程记录 | 全程 | `docs/rust/plan/{status.json,blockers.md,decisions.md,tasks/,handoff/}` | 进度、决策、交接可追溯 |
 | 在线镜像 | 全程 | 飞书在线文档 | 每次提交后同步，正文给链接 |
+| UI 差异基线、设计资产冻结与 parity matrix | P0 | `docs/rust/spec/ui-parity-matrix.md`、`docs/rust/spec/ui-assets/`（索引/清单）、`docs/rust/reports/gate-P0.md` | 原版基准截图（`out/`，不入库）、菜单/工具栏/快捷键/对话框/CSS/主题/图标/i18n 资产与逐项状态 |
+| 真实主窗、树侧栏、富内容编辑、对话框与全量视觉复刻 | M8–M12 | `crates/ct-ui`、`crates/ct-editor`、`docs/rust/reports/gate-M8..M12.md` | 真实界面与端到端交互；固定尺寸原版/RustCT 截图对照；C/AV 复核 |
+| 发布与安装验收 | M13 | `.github/workflows/`、`packaging/`、`docs/rust/reports/gate-M13.md` | release 自动构建、干净 Ubuntu `dpkg -i`/Xvfb/卸载复验与发布归档 |
 
 ## 16. 变更控制与同步机制
 
@@ -593,9 +605,73 @@ T0.1(2) → T0.3(3) → T4.1(3) → T4.3(4) → T5.1(2) → T5.7(4) → T5.12(3)
 - **会话级同步**：Worker 每次会话结束向 A0 返回固定格式：任务 ID、分支与 commit、改动文件、验收命令退出码、AU 消耗、阻塞项、下一条命令（即 handoff 摘要）。A0 汇总后向 AH 汇报。
 - **Gate 记录**：每个 Gate 生成 `docs/rust/reports/gate-Mx.md`：任务清单与状态、每条验收命令退出码、未决风险、遗留差异、AH 签字（如需）。Gate 未过时 A0 生成整改项并回写 `blockers.md`。
 - **变更阈值**：任务 AU 消耗超计划 150%、验收命令或阈值变化、写域外改动、新依赖或新许可证、范围新增，须由 A0 提交变更说明（原因、影响、追加 AU、是否转后续版本）并经 AH 确认。批量小修（同一任务内 ≤ 0.5 AU）可由 A0 记录后执行。
-- **分支同步**：每次合并前 A0 将 `reimpl` 最新提交合入任务分支（或要求 Worker rebase），禁止任务分支长期落后；Gate 通过后 A0 合并 `reimpl → RustCT` 并打 tag `m0`–`m7`，仅此路径推送 `RustCT`。
+- **分支同步**：每次合并前 A0 将 `reimpl` 最新提交合入任务分支（或要求 Worker rebase），禁止任务分支长期落后；Gate 通过后 A0 合并 `reimpl → RustCT` 并打 tag `m0`–`m7`（v3.0 阶段 P0/M8–M13 的 tag 命名与发布节奏由 AH 逐阶段确认，不得移动既有 `m7`/`m7-release`），仅此路径推送 `RustCT`。
 - **文档与在线镜像**：本计划与配套文档每次提交后同步更新飞书在线文档（当前镜像地址见正文链接），移动端以在线链接查看；内容冲突时以仓库文件为准。
 - **历史记录**：`decisions.md` 按时间追加，不改写旧记录；`blockers.md` 关闭后保留解决摘要；`known-diffs.md` 每次 Gate 必须复核。
+
+
+## 17. v3.0 重基线与执行计划（P0 + M8–M13，2026-12-28 AH/北仑批准）
+
+> **重基线背景**：M0–M7 已完成数据层、headless 功能、GPUI 只读外壳（M4）、编辑器逻辑（M5）、打包与发布审计（M7）并已归档；但真实用户界面（菜单栏、工具栏、树侧栏、富文本编辑交互、对话框、主题/CSS/图标/i18n 等）尚未达到与原版 CherryTree v1.7.4 视觉与行为等价的交付标准。v3.0 在不改写 M0–M7 归档与既有门禁的前提下，将工作重心切换为真实 UI 复刻，新增 P0 与 M8–M13。决策记录见 `docs/rust/plan/decisions.md` D8。
+
+### 17.1 六条完成标准（Gate 硬条件，禁止 placeholder 进 Gate）
+
+1. **真实界面可见**：应用启动后必须在真实 GPUI 窗口中呈现对应的真实界面（真实菜单栏、工具栏、树侧栏、编辑区、状态栏、对话框等），不得以文本占位、空壳或仅 `logic-only` 通过 Gate；每阶段附真实运行截图/走查记录（截图放 `out/`，记录路径、尺寸、哈希与复现命令，不入库）。
+2. **端到端可操作**：从启动、新建/打开/保存文档、树节点操作、富文本编辑、菜单/工具栏/快捷键/对话框操作到目标结果必须形成可实际操作的闭环；每个波次提供可重跑的交互/自动化验证脚本或固定操作脚本，并附退出码与结果。
+3. **菜单/工具栏/对话框/快捷键/主题/图标/i18n 与原版一致**：逐项对照上游 CherryTree v1.7.4 的菜单结构、工具栏项、对话框字段与布局、快捷键绑定、主题/CSS 变量、图标资产与 i18n 文案；`docs/rust/spec/ui-parity-matrix.md` 逐项标注 `implemented` / `logic-only` / `missing` / `blocked` 与目标波次，任何差异须登记 `docs/rust/spec/known-diffs.md` 并经 AH 批准，不得静默降级。
+4. **固定尺寸截图对照**：统一固定窗口尺寸（基准 `1280x800`）、Xvfb 环境、字体、缩放、主题、语言与样例文档，在原版 CherryTree 与 RustCT 同一场景下生成基准截图与对照截图；关键界面逐项视觉走查并留档，阻塞项/差异项在 Gate 报告中列明；截图文件与 manifest 放 `out/` 不入库。
+5. **门禁不降级**：保留并继续执行 `scripts/check.sh`（依赖守卫、unsafe 守卫、fmt、clippy `-D warnings`、workspace tests）、独立 C/AV 复核、`scripts/gate.sh` 与 clean worktree 要求；禁止放宽阈值、删除断言或跳过失败测试；测试数量与覆盖不得回退；未通过的项如实标 `NOT VERIFIED` / `blocked`，禁止伪造 PASS。
+6. **禁止 placeholder 进 Gate**：任何 P0/M8–M13 Gate 不得把占位面板、占位菜单、空对话框、未接线命令、假数据或文档里的 `implemented` 标记当作完成证据；未实现项必须标 `missing` 或 `blocked` 并列出后续任务/审批项，只有真实界面、真实交互、真实资产与可复跑证据齐全才可进入 Gate 判定。
+
+### 17.2 可行性结论（2026-12-28 评估，写入计划基线）
+
+- **可行**：当前 GPUI/gpui-kit/gpui-rich 构建环境可用（M4/M5 已产出可编译运行的 `ct-ui` 与截图；共享 target 与 `scripts/m4-env.sh` 可用）；`out/oracle-src` 原版源码与可执行二进制在位；宿主机具备 `sudo apt` 权限，可安装本机缺失的 GTK3/gtkmm 等 13 个原版运行/构建库（gtk3、gtkmm、gtksourceview、gspell、xml++、uchardet、fmt 等），满足启动原版生成基准截图与提取资产的条件。
+- **主要风险（需 P0 验证并决定 M8 细节冻结）**：
+  1. GPUI/gpui-kit/gpui-rich 的组件覆盖度（树、菜单栏、工具栏、对话框、富文本布局与交互、输入法/选区/滚动等）与上游 GTK 行为差异，必要时需补充自研组件或审批新增依赖。
+  2. 终端面板（VTE）、原生文件选择器等三方依赖需走依赖门与 AH 审批（D3/§3.1），未获批前以可验证的替代方案或 `blocked` 记录，禁止占位冒充实现。
+  3. 上游 GTK 默认外观（主题/CSS/图标/字体/窗口装饰/控件度量）需资产级复刻；GTK 与 GPUI 渲染差异需通过固定尺寸截图对照与样式映射逐项收敛。
+  4. 全量 UI 复刻规模大、交互面广；通过 P0 资产冻结、M8 先冻结主窗真实外壳、随后分阶段 M9–M12 收敛，M13 收口发布与安装验收；每阶段 Gate 前需 AH 确认差异与未决项。
+- **结论**：v3.0 路线可行；P0 完成前不锁定 M8 细粒度任务卡与验收截图基线；P0 发现重大阻塞时在 `blockers.md` 登记并提请 AH 决策，不得跳过 P0 Gate。
+
+### 17.3 P0 — 差异基线与设计资产冻结（10 AU）
+
+| 任务 | 主题 | 依赖 | 写域/产物 | 验收要点 |
+| --- | --- | --- | --- | --- |
+| P0.1 | 原版运行环境与原版 CherryTree 基准截图采集 | 无 | `docs/rust/spec/ui-parity-matrix.md` 初稿、`out/ui-baseline/`（截图/manifest 不入库）、`docs/rust/reports/P0.1.md` | 安装缺失 GTK3/gtkmm/gtksourceview/gspell/xml++/uchardet/fmt 等依赖；启动原版 CherryTree；以固定 `1280x800`、固定主题/语言/样例文档采集主窗/菜单/工具栏/树/编辑区/对话框基准截图；记录命令、版本、截图路径/尺寸/SHA-256 |
+| P0.2 | 上游设计资产冻结 | P0.1 | `docs/rust/spec/ui-assets/`（菜单树、工具栏、快捷键表、对话框清单、CSS/主题 token、图标清单、i18n po 索引）、`docs/rust/reports/P0.2.md` | 从 `out/oracle-src` 提取完整菜单/工具栏/快捷键/对话框/CSS/主题/图标/i18n 资产；ASCII/结构化清单入库（大资产只入库索引/manifest）；逐项标注上游证据文件与行号 |
+| P0.3 | UI parity matrix 与依赖/风险审计 | P0.1, P0.2 | `docs/rust/spec/ui-parity-matrix.md`、`docs/rust/reports/P0.3.md` | 逐项标注 `implemented`/`logic-only`/`missing`/`blocked` 与目标波次（M8–M13）；列出 GPUI/gpui-rich 覆盖缺口、终端/文件选择器等三方依赖审批项、GTK 外观资产级复刻清单与风险；不把 placeholder 记为 implemented |
+| P0.4 | P0 Gate 与 M8 细节冻结 | P0.1–P0.3 | `docs/rust/reports/gate-P0.md`、`docs/rust/plan/tasks/T8.1–T8.7.md`、`docs/rust/plan/handoff/P0.4.md`、`status.json` | P0 Gate 全绿（真实原版截图、资产清单、parity matrix、风险/审批清单）；冻结 M8 七个任务卡与验收截图场景；clean worktree 重跑门禁不回归 |
+
+### 17.4 M8 — 主窗口真实外壳（20 AU，P0 通过后细化任务卡）
+
+目标：用真实 GPUI 主窗口替代占位外壳，形成可见、可操作、与上游主窗结构一致的主界面。任务初始化（status.json 同步登记，P0.4 冻结细节）：
+
+| 任务 | 主题 | 依赖 | 写域 | 验收要点（概要） |
+| --- | --- | --- | --- | --- |
+| T8.1 | 真实主窗口布局与窗口/文档生命周期 | P0.4 | `crates/ct-ui/**` | 真实主窗（标题栏/菜单栏/工具栏/树侧栏/编辑区/状态栏占位由真实组件布局）；新建/打开/保存/关闭文档生命周期；固定尺寸截图对照 |
+| T8.2 | 真实菜单栏与菜单项 | T8.1, P0.2 | `crates/ct-ui/**` | 按上游菜单树渲染真实可点击菜单（文件/编辑/视图/插入/格式/搜索/工具/帮助等），菜单项状态/快捷键/子菜单正确；非占位 |
+| T8.3 | 真实工具栏 | T8.1, P0.2 | `crates/ct-ui/**` | 上游工具栏按钮、图标、分组、tooltip、禁用/可用状态；可点击触发命令 |
+| T8.4 | 状态栏与窗口标题 | T8.1 | `crates/ct-ui/**` | 真实状态栏（行列/修改状态/文件信息/缩放等上游字段）；窗口标题随文档/修改状态更新 |
+| T8.5 | 主题/CSS/字体/图标资产接入 | T8.1, P0.2 | `crates/ct-ui/**`, `assets` 索引 | 接入上游主题/CSS 变量/图标/字体映射；默认主题与固定尺寸截图对照；资产不入库时在 `out/` + manifest 记录 |
+| T8.6 | 命令注册表与菜单/工具栏/快捷键接线 | T8.2, T8.3 | `crates/ct-ui/**` | 命令集中注册、菜单项/工具栏/快捷键绑定同一命令；状态与可用性联动；快捷键表与上游一致或登记差异 |
+| T8.7 | 命令面板与 i18n 接入主窗 | T8.2, T8.3, T8.5 | `crates/ct-ui/**` | 命令面板真实可搜索/执行；i18n 文案接入菜单/工具栏/状态栏/面板；语言切换/回退符合上游或登记差异 |
+
+> M8 任务卡在 P0.4 冻结后由 A0 派发；每个任务保持独立写域与 C/AV 复核，禁止以占位控件、静态图片或 `logic-only` 冒充真实界面。
+
+### 17.5 M9–M13 里程碑规划（逐阶段细化任务卡与 AU）
+
+- **M9 树侧栏与编辑交互闭环**：真实树侧栏（节点增删改/拖拽或移动/排序/书签/过滤/搜索定位）、节点属性入口、富文本编辑视图真实交互（选区、字符格式、撤销/重做、查找替换 UI 接线、剪贴板基础）与端到端编辑闭环；固定尺寸截图对照与真实交互验证。
+- **M10 富内容编辑界面**：重/轻表格、代码框、图片/锚点/嵌入文件、列表/待办、LaTeX 锚点、链接等富内容控件的真实渲染与编辑交互；输入/粘贴/保存往返兼容既有 L1 数据层；逐项 parity matrix 与截图对照。
+- **M11 对话框与附属功能**：首选项、查找替换、导入/导出、打印、节点属性、书签、备份/配置、关于/关于帮助等真实对话框；终端面板与原生文件选择器等三方依赖按 D3/依赖门审批后接入，未获批项登记 `blocked` 并说明替代/后续计划，禁止 placeholder 进 Gate。
+- **M12 视觉与行为全量复刻**：菜单/工具栏/对话框/快捷键/主题/CSS/图标/字体/i18n/布局全量收敛；固定尺寸截图逐项对照与视觉走查；行为交互全量回归与 known-diffs 审计；未决差异需 AH 签字。
+- **M13 发布与安装验收**：release 自动构建（tag `m*` 与手动 dispatch）、stripped `.deb`/`.tar.gz`/`SHA256SUMS`、干净 Ubuntu 22.04 `dpkg -i`/`dpkg -s`/Xvfb 启动存活/卸载复验、真实 Debian/Ubuntu 安装复验、性能基线与长跑等历史 NOT VERIFIED 项补测、最终发布审计/归档与 tag 流程经 AH 确认。
+
+### 17.6 v3.0 Gate 与执行波次
+
+- **P0 Gate**：P0.1–P0.4 全 `done`；原版基准截图 manifest、设计资产清单、`ui-parity-matrix.md`（无 placeholder 误标）、风险/依赖审批清单与 `gate-P0.md` 齐备；clean worktree；`gate.sh` 扩展 P0 支持后 PASS。
+- **M8–M12 Gate**：各里程碑任务全 `done`；六条完成标准逐条证据（真实界面可见/端到端可操作/资产与文案一致/固定尺寸截图对照/门禁不降级/无 placeholder）；C1/C2 独立复核 PASS；`known-diffs.md` 同步；AH 确认差异与放行。
+- **M13 Gate**：发布构建与安装复验闭环；所有遗留差异/补测项有结论或 AH 接受记录；clean worktree、无残留 `ct-ui`/`Xvfb`/cargo 进程；Gate 文档、status、飞书同步。
+- **执行顺序**：P0（并行 P0.1/P0.2 → P0.3 → P0.4）→ M8（T8.1 先行，T8.2/T8.3/T8.4/T8.5 并行，T8.6/T8.7 收口）→ M9 → M10 → M11 → M12 → M13。每阶段必须通过 Gate 后才进入下一阶段或合并 `RustCT`；未获 AH 确认不得移动既有 `m7`/`m7-release`。
 
 ## 附录 A：证据来源、复现命令与关键事实
 
@@ -759,4 +835,4 @@ Refs: <相关 tasks/handoff/规格路径>
 
 ---
 
-> 本文为 v2.0 计划基线（2026-12-26）。任何对范围、阈值、D1–D6 默认值、任务增删的修改，均须记录于 `docs/rust/plan/decisions.md` 或 `docs/rust/reports/gate-Mx.md`，并在本文件留存修订记录，不得静默变更。
+> 本文为 v3.0 计划基线（2026-12-28；v2.0 基线 2026-12-26，M0–M7 归档记录保留于 §9–§10 及历史报告）。任何对范围、阈值、D1–D8 默认值、任务增删的修改，均须记录于 `docs/rust/plan/decisions.md` 或 `docs/rust/reports/gate-Mx.md`，并在本文件留存修订记录，不得静默变更。
