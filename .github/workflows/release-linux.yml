@@ -37,13 +37,15 @@ concurrency:
 jobs:
   build-linux-release:
     name: Build and publish Linux x86_64 release
-    runs-on: ubuntu-latest
+    # Ubuntu 22.04 (glibc 2.35) keeps the release compatible with Debian 12+ /
+    # Ubuntu 22.04+; ubuntu-latest (26.04) would require GLIBC_2.43.
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
       CARGO_BUILD_JOBS: 2
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -139,8 +141,9 @@ jobs:
             echo "::error::tag '${RELEASE_TAG}' does not exist; this workflow only attaches assets to existing annotated m* tags"
             exit 1
           fi
-          if [ "$(git cat-file -t "refs/tags/${RELEASE_TAG}")" != "tag" ]; then
-            echo "::warning::tag ${RELEASE_TAG} is lightweight; annotated m* tags are preferred"
+          REMOTE_TAGS="$(git ls-remote --tags origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}" || true)"
+          if ! printf '%s\n' "$REMOTE_TAGS" | grep -q "refs/tags/${RELEASE_TAG}\^{}"; then
+            echo "::warning::remote tag ${RELEASE_TAG} is lightweight or missing; annotated m* tags are preferred"
           fi
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "out/${DEB}" "out/${TAR}" out/SHA256SUMS --clobber
