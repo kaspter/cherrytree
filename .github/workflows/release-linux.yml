@@ -1,0 +1,180 @@
+name: Linux release
+
+# Build a stripped Linux x86_64 release binary with GitHub-hosted runners and
+# publish the .deb, .tar.gz and SHA256SUMS as GitHub Release assets.
+#
+# Triggers:
+#   * push of an annotated tag matching m* (e.g. m7-release)
+#   * manual workflow_dispatch against an existing tag (e.g. m7-release)
+#
+# After publishing, the verify-deb-install job downloads the Release .deb on a
+# clean ubuntu-22.04 runner and runs dpkg -i, dpkg -s, a 15s Xvfb smoke test and
+# dpkg -r/dpkg -P via the reusable verify-release.yml workflow.
+#
+# The workflow never creates or moves tags; it only attaches assets to an
+# existing tag. Uses the repository-scoped GITHUB_TOKEN with contents: write;
+# no personal access token or third-party action is required.
+
+on:
+  push:
+    tags:
+      - 'm*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing annotated tag to attach the GitHub Release to (required; e.g. m7)'
+        required: true
+        type: string
+      draft:
+        description: 'Create the GitHub Release as a draft'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-release-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-linux-release:
+    name: Build and publish Linux x86_64 release
+    # Ubuntu 22.04 (glibc 2.35) keeps the release compatible with Debian 12+ /
+    # Ubuntu 22.04+; ubuntu-latest (26.04) would require GLIBC_2.43.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Linux build and packaging dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential binutils dpkg-dev file pkg-config \
+            libxkbcommon-x11-dev libxkbcommon-dev libxcb1-dev libxcb-xkb-dev \
+            libx11-dev libwayland-dev libfontconfig1-dev \
+            xvfb xauth libgl1 libgl1-mesa-dri libegl1 libglx-mesa0 fonts-wqy-zenhei
+
+      - name: Install Rust toolchain from rust-toolchain.toml
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.101.0 --profile minimal --no-self-update
+          rustup show
+          cargo --version
+          rustc --version
+
+      - name: Build release ct-ui binary
+        id: build
+        run: |
+          set -euo pipefail
+          VERSION="$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::could not parse workspace version from Cargo.toml"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cargo build --release --locked -p ct-ui
+
+      - name: Smoke test release binary under Xvfb
+        run: |
+          set -euo pipefail
+          set +e
+          timeout --kill-after=3s 15s xvfb-run -a ./target/release/ct-ui > /tmp/ct-ui-release-smoke.log 2>&1
+          rc=$?
+          set -e
+          if [ "$rc" -ne 124 ]; then
+            echo "::error::ct-ui exited early with code $rc"
+            cat /tmp/ct-ui-release-smoke.log || true
+            exit 1
+          fi
+          echo "ct-ui stayed alive for 15s under Xvfb"
+
+      - name: Build .deb, tar.gz and SHA256SUMS
+        id: package
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.build.outputs.version }}"
+          DEB="cherrytree_${VERSION}_amd64.deb"
+          TAR_DIR="cherrytree-${VERSION}-linux-x86_64"
+          TAR="${TAR_DIR}.tar.gz"
+          mkdir -p out
+          CT_BIN="$PWD/target/release/ct-ui" CT_VERSION="$VERSION" CT_STRIP=1 \
+            packaging/build-deb.sh --out "$PWD/out/${DEB}"
+          rm -rf "out/${TAR_DIR}"
+          mkdir -p "out/${TAR_DIR}"
+          cp target/release/ct-ui "out/${TAR_DIR}/cherrytree"
+          chmod 0755 "out/${TAR_DIR}/cherrytree"
+          strip --strip-unneeded "out/${TAR_DIR}/cherrytree"
+          cp LICENSE README.md "out/${TAR_DIR}/"
+          tar -C out -czf "out/${TAR}" "${TAR_DIR}"
+          rm -rf "out/${TAR_DIR}"
+          (cd out && sha256sum "${DEB}" "${TAR}" > SHA256SUMS)
+          dpkg-deb -I "out/${DEB}" > /dev/null
+          dpkg-deb -c "out/${DEB}" > /dev/null
+          tar -tzf "out/${TAR}" > /dev/null
+          echo "deb=$DEB" >> "$GITHUB_OUTPUT"
+          echo "tar=$TAR" >> "$GITHUB_OUTPUT"
+          echo "--- release artifacts ---"
+          ls -lh out
+          cat out/SHA256SUMS
+
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+          DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.build.outputs.version }}"
+          DEB="${{ steps.package.outputs.deb }}"
+          TAR="${{ steps.package.outputs.tar }}"
+          case "$RELEASE_TAG" in
+            m*) ;;
+            *) echo "::error::release tag must match m* (got '$RELEASE_TAG')"; exit 1 ;;
+          esac
+          if ! git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "::error::tag '${RELEASE_TAG}' does not exist; this workflow only attaches assets to existing annotated m* tags"
+            exit 1
+          fi
+          REMOTE_TAGS="$(git ls-remote --tags origin "refs/tags/${RELEASE_TAG}" "refs/tags/${RELEASE_TAG}^{}" || true)"
+          if ! printf '%s\n' "$REMOTE_TAGS" | grep -q "refs/tags/${RELEASE_TAG}\^{}"; then
+            echo "::warning::remote tag ${RELEASE_TAG} is lightweight or missing; annotated m* tags are preferred"
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "out/${DEB}" "out/${TAR}" out/SHA256SUMS --clobber
+          else
+            NOTES="/tmp/release-notes.md"
+            {
+              echo "CherryTree RustCT v${VERSION} — Linux x86_64 release"
+              echo
+              echo "- Tag: \`${RELEASE_TAG}\`"
+              echo "- Source commit: \`${GITHUB_SHA}\`"
+              echo "- Workflow run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+              echo "- Built with: Rust $(rustc --version | awk '{print $2}'), ubuntu-22.04"
+              echo "- Assets: \`${DEB}\` (Debian package, stripped release binary), \`${TAR}\` (stripped binary + LICENSE + README), \`SHA256SUMS\`"
+              echo
+              echo "License: GPL-3.0-or-later (see LICENSE in the repository and in the tarball)."
+            } > "$NOTES"
+            args=( "$RELEASE_TAG" "out/${DEB}" "out/${TAR}" out/SHA256SUMS \
+              --title "CherryTree RustCT v${VERSION} (${RELEASE_TAG})" --notes-file "$NOTES" )
+            if [ "$DRAFT" = "true" ]; then
+              args+=(--draft)
+            fi
+            gh release create "${args[@]}"
+          fi
+          gh release view "$RELEASE_TAG" --json url,name,isDraft,assets
+  verify-deb-install:
+    name: Verify .deb install on clean Ubuntu 22.04
+    needs: build-linux-release
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      release_tag: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
