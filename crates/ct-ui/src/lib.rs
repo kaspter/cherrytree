@@ -32,6 +32,7 @@ pub mod i18n;
 pub mod import_export;
 pub mod keys;
 pub mod lifecycle;
+pub mod menu_bar;
 pub mod multi_node;
 pub mod navigation;
 pub mod prefs;
