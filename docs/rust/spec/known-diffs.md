@@ -217,3 +217,24 @@
 | KD-ENV-02 | M5 B/C/AV | 共享 target 多 worktree 重复编译与 4 核 LTO 链接导致排队超时；约定 `flock /tmp/ct-cargo.lock timeout 2400s` 串行、统一 `source scripts/m4-env.sh`、禁私有 target；T5.4/T5.7 C 阶段锁饥饿改由最终 AV `scripts/check.sh` 统一复跑全绿 | 环境项；最终 AV 记录为准 |
 
 **AH/北仑确认（2026-12-28）：接受 §4.10 M5 编辑器全部非阻断差异与残余 MINOR/OBS，批准 M5 Gate 放行与发布存档。**
+
+### 4.11 M6 全量功能对齐与打包已知差异（按北仑提速规则登记，非阻断不返工；待 AH 确认）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-PREF-01..05 | T6.1 B/C | 首选项 v1 为纯逻辑 controller + 12 页/89 描述符：路径控件仅文本输入（无 rfd 原生选择器）；`KeyBinding` 解析/序列化归 adapter；方案目录校验/热加载归 adapter；`commit` 交整份 `ConfigFile` clone、无逐键 on-disk diff；不做跨键/路径/字体存在性校验，映射组仅校验键值非空，动作模板 shell 转义/白名单留 adapter | 接受；GPUI 控件装配与文件选择器随视图/依赖准入补 |
+| KD-PREF-06 | T6.1 C | C 轮 MINOR：`RestartFlags` 代码 u32（承载 bit16）而 spec 曾写 u16；`StringMap::reset_item` 仅删固定 key；`ScalableTag` 强制 6 字段；颜色写回归一化 hex；`codexec_ext` 未挂依赖门；`monospace_bg` 默认值与持久化空串口径差；P-02 缺少正向键集断言；spec 两处 bool 标注/`update_user_style` 源键描述偏差；自由映射组合成 item id；`verify-T6.1.md` 集成数 60 为 59 笔误 | 记录不返工；后续 spec 勘误/adapter 接线统一 |
+| KD-IMPEXP-01 | T6.2 B/C | TXT 导出下层 `TxtExportOptions` 无 roots/include_subnodes，控制器对 CurrentNode/NodeAndSubnodes 的 TXT 请求在选中校验后实际导出整树（静默作用域回退）；属 ct-export 下层能力缺口 | 非阻断登记；后续下层补 roots 或控制器显式拒绝前不得视为已支持 TXT 节点裁剪 |
+| KD-IMPEXP-02 | T6.2 B/C | D-1 `ExportRequest.selected` 为规格表遗漏的必要字段；D-2 控制器错误手工实现 `Error` 不保留下层 source；D-4 测试临时目录用 `temp_dir()` 自造（ct-ui 无 tempfile dev-dep），best-effort 清理；D-5 Markdown 节点名取文件茎；E-10 依赖 `/proc`；目录型格式 `is_dir` 仅元数据校验；编码选择/覆盖确认/进度/自动打开目录/ct 另存为推迟 OBS-03/06 | 接受；测试基础设施/下层能力后续补 |
+| KD-SM-01..02 | T6.3 B/C | `\w` 词字符：上游 GLib 计下划线，Rust `is_alphanumeric` 不计；撤销前隐式落状态复用 adapter 缓存 `last_snapshot`，适配器须保证撤销前喂最新快照；`\r` 与 `\n` 同按换行落状态待 T6.4 核对；快照 XML 对齐 T5.1 bridge；撤销步数上限构造注入 | 记录；adapter 接线时按清单覆盖 |
+| KD-PAL-01 | T6.3 B/C | `CommandDef` 无空 category 隐藏标记；按写域未改 `commands.rs`，面板全量派生；空类命令未排除；预留错误枚举/from_registry 恒 Ok 为 adapter 预留；P-03 对 level 2..5 缺显式评分断言 | 接受；后续如需隐藏空类命令须 A0 批准注册表字段 |
+| KD-TERM-01 | T6.4 B/C | 终端面板按 D3 降级为纯逻辑占位：不接 PTY、不 spawn shell（`exec_command` 恒 NotSupported）、无终端 widget；占位默认壳 `bash` 与上游 `/bin/bash` 口径差异；`vte_visible` 未在 `from_file` 读取（由调用方传入初值）；GPUI 装配/复制粘贴/滚动/字体/与 T6.3 对接均推迟 OBS-01..04 | 接受降级；联网后评估 `vt100`/`portable-pty` 或官方终端组件并另立任务 |
+| KD-I18N-01..02 | T6.5 B/C | 否决离线不可得的 gettext-rs，改纯 Rust `.po` 解析器 + `include_str!` 内嵌 `zh_CN.po`；不支持 plural/msgctxt/索引占位符/.mo/热重载；上游快照 33 个 po，v1 仅内置简体中文，其余语言/其它 locale 回退英文；命令注册表标签批量翻译与语言选择 UI 推迟 OBS-03/04 | 接受；后续 catalog 扩展与 UI 接线补 |
+| KD-I18N-03 | T6.5 C | C 轮 latent MAJOR：`parse_po` 的 `pending_fuzzy` 在 fuzzy 条目后未随新条目复位，紧随 fuzzy 的普通条目会被误丢；内嵌 `zh_CN.po` 当前 0 fuzzy，发布行为不受影响；另有 `StdEnv` 键名大小写敏感、头条目字面量静默容忍、`contains("fuzzy")` 未限 `#,` 行、转义引号边界、`zh*` 全量归并等 MINOR | 登记不返工；po 刷新/多 catalog（D-T6.5-01）前必须修复并补 fuzzy→普通条目回归测试 |
+| KD-PERF-01 | T6.6 B/C | criterion 0.8.2 离线不可得，v1 用零三方依赖 harness（`bench/`）；仓库无 M0 历史性能基线，按 spec 同机现场测 oracle；本机 oracle `out/oracle-src/build/cherrytree` 缺 13 个 GTK3/gtkmm 共享库（启动 exit 127）且上游无 headless 打开/保存/搜索路径，故四场景基线/比率全部如实 N/A，未给 PASS/FAIL，未伪造数值；D2 1.20 阈值未放宽 | 非阻断登记并作为 M6 Gate 人工确认点（性能基线）；GTK 栈/干净容器就绪后现场补测基线与 PASS/FAIL，criterion 联网后升级 |
+| KD-PERF-02 | T6.6 B/C | v1 为 dev profile；RSS 为进程级 VmHWM 高水位；S3 仅跑合成树、缺 fixture 侧搜索；S4 每样本覆写同一临时文件；RSS 解析自测为空壳；万节点构建 dev 约 1.97 s，release 口径待 T6.7 后复测 | 记录不返工；后续 release 复测与单测补强 |
+| KD-PKG-01 | T6.7 B/C | 打包脚本用系统 dpkg-deb 手工组包（无 cargo-deb/联网）；因并行构建占用 release 编译窗口，交付的 deb 由既有 debug 二进制（未 strip，108.28 MiB）打入并在 `delivery.md` 如实标注；沙箱无 docker/podman，`unshare -U -m chroot` EPERM，无法完成干净容器启动验收，按 spec §5.2 记录阻塞；真实 Debian `dpkg -i`/release 重打包含待 AH 干净环境复验 | 非阻断登记并作为 M6 Gate 人工确认点（打包清单）；不伪造容器内 PASS |
+| KD-PKG-02 | T6.7 B/C | `usr/share/doc/cherrytree` 缺 changelog；`ldd not found` 仅告警不阻断组包；soname→包名手工映射表待真机复核；入包 README 为打包口径文档；desktop `Exec --new_window` 待 CLI 对齐；AppImage/snap/Flatpak、fakeroot 属主权限、外挂主题/图标/i18n 资源范围推迟 OBS | 记录不返工；后续打包迭代与真机验证处理 |
+| KD-ENV-03 | M6 B/A0 | 共享 target 继续用 `scripts/m4-env.sh` + `flock /tmp/ct-cargo.lock` 串行；`/tmp` 清理后需重建 `/tmp/ct-ui-lib/libxkbcommon-x11.so` 与 `libxkbcommon.so` 链接；`bench/` 加入 root workspace members；`ct-ui` 新增首方 path 依赖 `ct-import`/`ct-export`（无新三方 crate） | 环境项；镜像安装 `libxkbcommon-x11-dev` 可消除链接 workaround |
+
+**M6 Gate 人工确认点（待北仑/AH）：1) 性能基线（见 KD-PERF-01：oracle 缺 GTK 运行栈，四场景 N/A）；2) 打包清单（见 KD-PKG-01：debug 降级、干净容器阻塞）。确认接受上述非阻断差异并批准 M6 Gate 放行后，方可合并 `RustCT` / 打 `m6` tag。**
