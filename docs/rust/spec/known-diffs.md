@@ -255,3 +255,13 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 **GitHub Actions release 自动化进展（2026-12-28）**：新增 `.github/workflows/release-linux.yml`，run `52282232150` success，产出 stripped release `.deb`（12,244,232 B）、`.tar.gz`（16,517,626 B）与 `SHA256SUMS` 并发布 GitHub Release `m7-release`；不改业务代码与 `packaging/build-deb.sh`，既有 tag `m7` 未移动。KD-PKG-01 中“release 重打包复验”已由 Actions 自动构建完成（二进制 43,835,624 B stripped，最高 GLIBC_2.35）；真实 Debian/Ubuntu 干净环境 `dpkg -i` 安装、KD-PKG-02 与 `packaging/deb/copyright` 作者署名行仍待后续。
 
 **KD-PKG-01/02 闭环（2026-12-28，干净 Ubuntu 22.04 CI）**：首次 CI `dpkg -i` 暴露 `Architecture: any` 缺陷，已修复为 `Architecture: amd64`（`0d974b6e`）并补登 `packaging/deb/copyright` Rust 署名（`889b5138`）；Release `m7-release` 已重打包（tag 未移动）为 stripped release `.deb`（12,244,544 B，sha256 `4a371cb9…e70827`，Architecture amd64，GLIBC 2.35），run `52320301989` 在干净 ubuntu-22.04 完成 `dpkg -i`、`dpkg -s`、15s Xvfb 启动存活与 `dpkg -r` 卸载全部通过，完整日志 `docs/rust/reports/ci-install-verify-m7-release.log`。KD-PKG-01 原“debug 未 strip / 干净容器阻塞”项已由 release 重打包与 CI 干净 Ubuntu 安装复验闭环；KD-PKG-02 的 soname→包名映射已在真实 `dpkg -i` 安装中验证，`changelog`/desktop `Exec --new_window`/AppImage/snap 等扩展项仍按原记录留待后续打包迭代（非阻断）。`m7`/`m7-release` tag 均未移动。
+
+
+## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
+
+- 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。
+- 动作：上游 234 条真实动作，Rust 注册表 153 条，覆盖 65.38%，缺 81 条（Edit/Insert 24、Format 2、Tools 1、Tree 8、Find/Replace 2、View 9、Import 3、其他上下文菜单 32）——由 M8 命令接线与 M9–M12 分波补齐。
+- 资产：顶层 SVG 372/372、主题 XML 12/12、zh_CN 1037 条已内嵌；缺失 476 图标（165×48px + 155 Light + 155 Dark + 1 .ico）、8 个 `.lang`、32 个语言目录、2 个 GTK CSS——目标波次见矩阵（M8 仅接入主窗所需主题/CSS/图标/字体，余留 M12）。
+- blocked（审批项，未批不得改 Cargo）：终端/PTY（vt100+portable-pty）、系统剪贴板（arboard）、拼写（zspell/hunspell-rs）、代码框高亮（syntect+two-face）、原生文件选择器（rfd）、LaTeX 后端（typst 已排除）；已否决 `gettext-rs 0.9.0`（FFI/unsafe 冲突 + 离线不可得）。
+- NOT VERIFIED：真实 IME 预编辑（XIM 后端/沙箱无 XIM）、Wayland 合成器渲染（无 weston/sway）、可编辑 GPUI 视图（gpui-rich editable 策略 spike 未做，M9 关键路径）。
+- P0.4 冻结：M8 仅主窗口真实外壳（五区域/菜单/工具栏/状态栏/主题 CSS/命令接线/命令面板 i18n），不含可编辑视图/富内容/对话框/终端/文件选择器；禁止 placeholder/静态图/logic-only 进 Gate。依赖/风险详见 `docs/rust/reports/P0.3.md`、`gate-P0.md`。
