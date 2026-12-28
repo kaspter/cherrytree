@@ -1,0 +1,168 @@
+name: Verify Linux release install
+
+# Download the published GitHub Release assets for a tag, verify SHA-256,
+# install the .deb on a clean ubuntu-22.04 runner with dpkg -i, check dpkg -s,
+# smoke-test the installed /usr/bin/cherrytree under Xvfb for 15s, then remove
+# and purge the package. Works as a reusable workflow called by Linux release
+# after publishing, and as a manual workflow_dispatch for an existing Release.
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: 'Existing Release tag to verify (e.g. m7-release)'
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Existing Release tag to verify (e.g. m7-release)'
+        required: true
+        default: 'm7-release'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-deb-install:
+    name: Install and smoke-test release .deb on clean Ubuntu 22.04
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Download release assets from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/verify"
+          LOG="$GITHUB_WORKSPACE/verify/install-verify.log"
+          exec > >(tee -a "$LOG") 2>&1
+          echo "=== GitHub Release install verification ==="
+          echo "release_tag=${RELEASE_TAG}"
+          echo "repository=${GITHUB_REPOSITORY}"
+          echo "run_id=${GITHUB_RUN_ID}"
+          echo "runner_image=${ImageOS:-unknown} ${ImageVersion:-unknown}"
+          . /etc/os-release
+          echo "runner_os=${PRETTY_NAME}"
+          uname -a
+          cd "$GITHUB_WORKSPACE/verify"
+          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
+            --json tagName,name,isDraft,url,publishedAt,assets > release.json
+          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" -D .
+          echo "=== downloaded Release assets ==="
+          ls -l
+          echo "=== SHA256SUMS ==="
+          cat SHA256SUMS
+          echo "=== sha256sum -c SHA256SUMS ==="
+          sha256sum -c SHA256SUMS
+
+      - name: Install clean-runner Xvfb prerequisites and declared Depends
+        run: |
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/verify/install-verify.log"
+          exec > >(tee -a "$LOG") 2>&1
+          cd "$GITHUB_WORKSPACE/verify"
+          DEB="$(ls cherrytree_*_amd64.deb)"
+          DEPS="$(dpkg-deb -f "$DEB" Depends | tr ',' '\n' | sed -E 's/^[[:space:]]+//; s/ .*$//' | grep -v '^$' | tr '\n' ' ')"
+          echo "=== package Depends from control field ==="
+          echo "$DEPS"
+          echo "=== apt-get update & install test-harness prerequisites ==="
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth libgl1 libgl1-mesa-dri libegl1 libglx-mesa0 fonts-wqy-zenhei $DEPS
+
+      - name: Install .deb with dpkg -i and verify with dpkg -s
+        run: |
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/verify/install-verify.log"
+          exec > >(tee -a "$LOG") 2>&1
+          cd "$GITHUB_WORKSPACE/verify"
+          DEB="$(ls cherrytree_*_amd64.deb)"
+          echo "=== dpkg-deb -I ${DEB} ==="
+          dpkg-deb -I "$DEB"
+          echo "=== sudo dpkg -i ${DEB} ==="
+          sudo dpkg -i "$DEB"
+          echo "=== dpkg -s cherrytree ==="
+          dpkg -s cherrytree | tee dpkg-status-installed.txt
+          test "$(dpkg-query -W -f='${Status}' cherrytree)" = "install ok installed"
+          test "$(dpkg-query -W -f='${Version}' cherrytree)" = "0.1.0"
+          echo "=== dpkg -L cherrytree ==="
+          dpkg -L cherrytree
+          test -x /usr/bin/cherrytree
+          echo "dpkg -i / dpkg -s verification passed"
+
+      - name: Xvfb startup liveness smoke of installed /usr/bin/cherrytree (15s)
+        run: |
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/verify/install-verify.log"
+          exec > >(tee -a "$LOG") 2>&1
+          cd "$GITHUB_WORKSPACE/verify"
+          set +e
+          timeout --kill-after=3s 15s xvfb-run -a -s "-screen 0 1280x800x24" \
+            /usr/bin/cherrytree > cherrytree-smoke.log 2>&1
+          rc=$?
+          set -e
+          echo "=== installed /usr/bin/cherrytree under xvfb-run exit=${rc} ==="
+          cat cherrytree-smoke.log || true
+          if [ "$rc" -ne 124 ]; then
+            echo "::error::installed cherrytree exited early with code $rc"
+            exit 1
+          fi
+          echo "installed /usr/bin/cherrytree stayed alive for 15s under Xvfb"
+          pgrep -af 'Xvfb|/usr/bin/cherrytree' || true
+
+      - name: Uninstall with dpkg -r and purge with dpkg -P
+        run: |
+          set -euo pipefail
+          LOG="$GITHUB_WORKSPACE/verify/install-verify.log"
+          exec > >(tee -a "$LOG") 2>&1
+          cd "$GITHUB_WORKSPACE/verify"
+          echo "=== sudo dpkg -r cherrytree ==="
+          sudo dpkg -r cherrytree
+          echo "=== dpkg -s cherrytree after remove ==="
+          dpkg -s cherrytree | tee dpkg-status-removed.txt
+          test "$(dpkg-query -W -f='${Status}' cherrytree)" = "deinstall ok config-files"
+          test ! -e /usr/bin/cherrytree
+          echo "=== sudo dpkg -P cherrytree ==="
+          sudo dpkg -P cherrytree
+          if dpkg-query -W -f='${Status}' cherrytree >/dev/null 2>&1; then
+            echo "::error::package still registered after purge"
+            exit 1
+          fi
+          echo "uninstall verified: dpkg -r removed files (deinstall ok config-files); dpkg -P purged metadata"
+
+      - name: Upload full verification log and evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: install-verify-${{ inputs.release_tag }}-${{ github.run_attempt }}
+          path: |
+            verify/install-verify.log
+            verify/dpkg-status-installed.txt
+            verify/dpkg-status-removed.txt
+            verify/cherrytree-smoke.log
+            verify/release.json
+            verify/SHA256SUMS
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Write install verification summary
+        if: always()
+        run: |
+          {
+            echo "## Linux .deb install verification (\`${RELEASE_TAG}\`)"
+            echo
+            echo "- Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            echo "- Artifact: \`install-verify-${RELEASE_TAG}-${GITHUB_RUN_ATTEMPT}\`"
+            echo
+            echo '```text'
+            if [ -f verify/install-verify.log ]; then
+              tail -n 120 verify/install-verify.log
+            else
+              echo 'verification log not found'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
