@@ -75,3 +75,12 @@
 - OBS-02：真实 PTY 生命周期（spawn/回收/退出码/信号）与沙箱进程组清理口径，随终端落地任务冻结。
 - OBS-03：终端字体/字号/滚动历史/词字符等渲染偏好，随 gpui-rich 渲染能力核对。
 - OBS-04：代码执行投递（`codexec_vte` / `custom_codexec_term`）与 T6.3 状态机对接点。
+
+## 5. B 阶段复核（2026-12-28，`agent/T6.4-impl`）
+
+- 离线结论不变：registry 仍无 `vt100*`/`portable-pty`/`criterion`，`Cargo.lock` 无条目；
+  未引入任何终端/PTY 依赖。
+- 占位模块已落地：`crates/ct-ui/src/terminal_panel.rs`（状态/配置快照/标题/提示/
+  `TerminalDispatch::NotSupported`），5 条 headless 用例通过；详见
+  `docs/rust/reports/T6.4.md`、`docs/rust/plan/handoff/T6.4.md`。
+- 降级验收：无 shell/PTY 冒烟；真机面板与 PTY 生命周期仍按 OBS-01/02 留后续任务。
