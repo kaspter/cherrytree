@@ -31,6 +31,13 @@ pub struct StatusbarConfig {
     pub spell_check_lang: String,
 }
 
+impl StatusbarConfig {
+    /// Whether the status bar region is shown (`statusbar_visible`).
+    pub fn is_visible(&self) -> bool {
+        self.statusbar_visible
+    }
+}
+
 impl Default for StatusbarConfig {
     fn default() -> Self {
         Self {
@@ -79,6 +86,18 @@ mod labels {
     pub const PLAIN_TEXT: &str = "Plain Text";
 }
 
+/// One label/value pair rendered in the center node-information area.
+///
+/// The no-selection message is a bare text segment: its [`label`](Self::label)
+/// is empty and the translated message lives in [`value`](Self::value).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusBarSection {
+    /// Section label (translated); empty for the bare no-selection message.
+    pub label: String,
+    /// Section value.
+    pub value: String,
+}
+
 /// Editor cursor position (`row`, `col`), 0-based as reported by the view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CursorPos {
@@ -112,6 +131,49 @@ impl StatusbarModel {
         let changed = self.last_cursor != pos;
         self.last_cursor = pos;
         (cursor_label(pos), changed)
+    }
+}
+
+/// Assembled status-bar snapshot consumed by the shell reserved slot.
+///
+/// Bundles visibility, the left fixed cursor label and the center elastic
+/// node-information text. The deferred right-side segments (upstream progress
+/// bar / stop button, `ct_main_win.cc:936-959`) are not rendered this wave;
+/// they are registered as missing in the T8.4 report and attach with the
+/// background-task chain later.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct StatusBarViewModel {
+    /// Whether the whole status bar region is visible (`statusbar_visible`).
+    pub visible: bool,
+    /// Left cursor label, e.g. ` (3,7)`; empty when the editor has no focus.
+    pub cursor_label: String,
+    /// Center node-information text (joined [`StatusBarSection`]s).
+    pub node_info: String,
+}
+
+impl StatusBarViewModel {
+    /// Assemble the snapshot from the status-bar config and already-resolved
+    /// center text; the cursor label is reported by the editor view.
+    pub fn from_parts(config: &StatusbarConfig, cursor_label: String, node_info: String) -> Self {
+        Self {
+            visible: config.is_visible(),
+            cursor_label,
+            node_info,
+        }
+    }
+
+    /// Assemble the snapshot from already-resolved parts.
+    pub fn new(visible: bool, cursor_label: String, node_info: String) -> Self {
+        Self {
+            visible,
+            cursor_label,
+            node_info,
+        }
+    }
+
+    /// Whether the status bar region should be rendered.
+    pub fn is_visible(&self) -> bool {
+        self.visible
     }
 }
 
@@ -276,9 +338,14 @@ pub fn format_timestamp(epoch: i64, format: &str) -> String {
     out
 }
 
-/// Compose one status-bar section as `Label: value`.
-fn section(label: &str, value: &str) -> String {
-    format!("{label}: {value}")
+/// Render one [`StatusBarSection`] as `Label: value`; the bare no-selection
+/// segment renders its message alone.
+fn section_text(section: &StatusBarSection) -> String {
+    if section.label.is_empty() {
+        section.value.clone()
+    } else {
+        format!("{}: {}", section.label, section.value)
+    }
 }
 
 /// Resolve a centralized status-bar label through the i18n catalog; missing
@@ -287,68 +354,73 @@ pub fn translate_label(i18n: &I18n, msgid: &str) -> String {
     i18n.tr(msgid)
 }
 
-/// Compose the middle node-information text with a label resolver injected.
+/// Compose the center node-information [`StatusBarSection`]s with a label
+/// resolver injected.
 ///
 /// Sections appear in the fixed order Node Type → Tags → Spell Check → Word
 /// Count → Date Created → Date Modified → Subnodes; missing/conditional
-/// sections are skipped. Sections are joined by `  -  `.
-fn compose_node_info(
+/// sections are skipped. The no-selection case yields a single bare message
+/// segment.
+fn compose_sections(
     doc: &Document,
     node_id: Option<NodeId>,
     config: &StatusbarConfig,
     resolve: &dyn Fn(&str) -> String,
-) -> String {
+) -> Vec<StatusBarSection> {
     let Some(id) = node_id else {
-        return resolve(labels::NO_NODE_SELECTED);
+        return vec![StatusBarSection {
+            label: String::new(),
+            value: resolve(labels::NO_NODE_SELECTED),
+        }];
     };
     let Some(entry) = doc.node(id) else {
-        return resolve(labels::NO_NODE_SELECTED);
+        return vec![StatusBarSection {
+            label: String::new(),
+            value: resolve(labels::NO_NODE_SELECTED),
+        }];
     };
     let data = &entry.data;
 
-    let mut sections: Vec<String> = Vec::new();
+    let mut sections: Vec<StatusBarSection> = Vec::new();
+    let mut push = |label: &str, value: String| {
+        sections.push(StatusBarSection {
+            label: resolve(label),
+            value,
+        });
+    };
 
     // 1. Node Type
-    sections.push(section(
-        &resolve(labels::NODE_TYPE),
-        &type_label(data, resolve),
-    ));
+    push(labels::NODE_TYPE, type_label(data, resolve));
 
     // 2. Tags (non-empty only)
     if !data.tags.is_empty() {
-        sections.push(section(&resolve(labels::TAGS), &data.tags));
+        push(labels::TAGS, data.tags.clone());
     }
 
     // 3. Spell Check (config on && text node)
     if config.spell_check_on && is_text_node(data) {
-        sections.push(section(
-            &resolve(labels::SPELL_CHECK),
-            &config.spell_check_lang,
-        ));
+        push(labels::SPELL_CHECK, config.spell_check_lang.clone());
     }
 
     // 4. Word Count
     if config.word_count_on {
-        sections.push(section(
-            &resolve(labels::WORD_COUNT),
-            &node_word_count(doc, id).to_string(),
-        ));
+        push(labels::WORD_COUNT, node_word_count(doc, id).to_string());
     }
 
     // 5. Date Created
     if data.ts_creation > 0 {
-        sections.push(section(
-            &resolve(labels::DATE_CREATED),
-            &format_timestamp(data.ts_creation, &config.timestamp_format),
-        ));
+        push(
+            labels::DATE_CREATED,
+            format_timestamp(data.ts_creation, &config.timestamp_format),
+        );
     }
 
     // 6. Date Modified
     if data.ts_last_save > 0 {
-        sections.push(section(
-            &resolve(labels::DATE_MODIFIED),
-            &format_timestamp(data.ts_last_save, &config.timestamp_format),
-        ));
+        push(
+            labels::DATE_MODIFIED,
+            format_timestamp(data.ts_last_save, &config.timestamp_format),
+        );
     }
 
     // 7. Subnodes (direct count; /total when descendants differ)
@@ -359,15 +431,47 @@ fn compose_node_info(
     } else {
         direct.to_string()
     };
-    sections.push(section(&resolve(labels::SUBNODES), &subnodes));
+    push(labels::SUBNODES, subnodes);
 
-    sections.join(labels::SEPARATOR)
+    sections
+}
+
+/// Join [`StatusBarSection`]s into the center status-bar text, separated by
+/// `  -  `.
+fn join_sections(sections: &[StatusBarSection]) -> String {
+    sections
+        .iter()
+        .map(section_text)
+        .collect::<Vec<_>>()
+        .join(labels::SEPARATOR)
+}
+
+/// Compose the center node-information sections with English msgid labels
+/// (the identity fallback path used before an i18n instance is injected).
+pub fn node_info_sections(
+    doc: &Document,
+    node_id: Option<NodeId>,
+    config: &StatusbarConfig,
+) -> Vec<StatusBarSection> {
+    compose_sections(doc, node_id, config, &|msgid| msgid.to_owned())
+}
+
+/// Compose the center node-information sections with labels resolved through
+/// the given i18n context; missing translations fall back to the English
+/// msgid.
+pub fn node_info_sections_localized(
+    doc: &Document,
+    node_id: Option<NodeId>,
+    config: &StatusbarConfig,
+    i18n: &I18n,
+) -> Vec<StatusBarSection> {
+    compose_sections(doc, node_id, config, &|msgid| i18n.tr(msgid))
 }
 
 /// Compose the middle node-information text with English msgid labels (the
 /// identity fallback path used before an i18n instance is injected).
 pub fn node_info_text(doc: &Document, node_id: Option<NodeId>, config: &StatusbarConfig) -> String {
-    compose_node_info(doc, node_id, config, &|msgid| msgid.to_owned())
+    join_sections(&node_info_sections(doc, node_id, config))
 }
 
 /// Compose the middle node-information text with labels resolved through the
@@ -378,7 +482,7 @@ pub fn node_info_text_localized(
     config: &StatusbarConfig,
     i18n: &I18n,
 ) -> String {
-    compose_node_info(doc, node_id, config, &|msgid| i18n.tr(msgid))
+    join_sections(&node_info_sections_localized(doc, node_id, config, i18n))
 }
 
 /// Project the window header title (spec §3).
