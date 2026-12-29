@@ -27,11 +27,13 @@ use ct_core::{Document, NodeId};
 use ct_editor::ReadonlyPane;
 use ct_format::LinkTarget;
 use gpui_kit::{
-    App, AppContext, Bounds, Context, Entity, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Render, Rgba, Styled, Window, WindowBounds, WindowOptions, div, px, size,
+    App, AppContext, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement,
+    IntoElement, KeyDownEvent, ParentElement, Render, Rgba, Styled, Window, WindowBounds,
+    WindowOptions, deferred, div, px, size,
 };
 
 use crate::bookmarks::is_bookmarked;
+use crate::command_palette::{PaletteModel, PaletteRowState};
 use crate::commands::CommandRegistry;
 use crate::i18n::{I18n, StdEnv};
 use crate::keys::KeyBinding;
@@ -41,6 +43,7 @@ use crate::navigation::{
     LinkConfig, MessageKind, Opener, PathProbe, UiMessage, find_anchor, resolve,
     truncate_anchor_name,
 };
+use crate::palette_view::PaletteView;
 use crate::readonly::HeaderMarkers;
 use crate::shell_state::{ShellState, Slot, ViewSlots};
 use crate::statusbar::{
@@ -52,7 +55,7 @@ use crate::title_bar::{
 };
 use crate::toolbar::{ToolbarModel, ToolbarSensitivity, ToolbarView};
 use crate::tree::{TreeIconConfig, TreeView};
-use crate::wiring::{CommandRouter, DispatchOutcome, RuntimeSensitivity};
+use crate::wiring::{Availability, CommandRouter, DispatchOutcome, RuntimeSensitivity};
 
 /// Name shown when no document is loaded.
 pub const APP_NAME: &str = "CherryTree RustCT";
@@ -141,6 +144,14 @@ pub struct ShellApp {
     menu_bar: Option<Entity<MenuBarView>>,
     /// Toolbar entity attached behind the reserved slot.
     toolbar: Option<Entity<ToolbarView>>,
+    /// T8.7 command palette overlay entity; hidden unless [`Self::palette_open`].
+    palette: Option<Entity<PaletteView>>,
+    /// Whether the command palette overlay is currently shown.
+    palette_open: bool,
+    /// Keyboard focus handle for the root shell element. GPUI dispatches key
+    /// events along the focused element's ancestor chain; without a tracked
+    /// focus the root key-down listener registered below would be skipped.
+    focus_handle: FocusHandle,
     /// Title derivation snapshot (`misc.win_title_doc_dir`).
     title_config: TitleConfig,
     /// Pending menu activations (see [`ShellMenuSink`]).
@@ -181,6 +192,7 @@ impl ShellApp {
         cx: &mut Context<Self>,
     ) -> Self {
         let root = cx.entity().clone();
+        let focus_handle = cx.focus_handle();
 
         let tree;
         let pane;
@@ -287,6 +299,37 @@ impl ShellApp {
             });
         }
 
+        // T8.7 command palette: model derived solely from the registry; the
+        // shell injects the router availability projection and routes
+        // activations back through the shared dispatch entry. The router clone
+        // carries the construction-time sensitivity snapshot, matching the
+        // toolbar model snapshot precedent; the gate is re-checked at dispatch.
+        let palette_model = PaletteModel::from_registry(router.registry())
+            .expect("palette model builds from the built-in registry");
+        let palette = Some(cx.new(|_cx| PaletteView::new(palette_model, colors, i18n.clone())));
+        if let Some(palette_entity) = &palette {
+            let palette_router = router.clone();
+            let palette_root = cx.entity().clone();
+            palette_entity.update(cx, |view, _cx| {
+                view.set_availability(Arc::new(move |id: &str| {
+                    match palette_router.availability(id) {
+                        Availability::Enabled => PaletteRowState::Enabled,
+                        Availability::Disabled => PaletteRowState::Disabled,
+                        Availability::Pending => PaletteRowState::Pending,
+                        Availability::Unknown => PaletteRowState::Unknown,
+                    }
+                }));
+                let activate_root = palette_root.clone();
+                view.set_on_activate(Arc::new(move |id, _window, cx: &mut App| {
+                    activate_root.update(cx, |app, cx| app.dispatch(id, cx));
+                }));
+                let close_root = palette_root.clone();
+                view.set_on_close(Arc::new(move |_window, cx: &mut App| {
+                    close_root.update(cx, |app, _cx| app.palette_open = false);
+                }));
+            });
+        }
+
         let mut app = Self {
             state,
             colors,
@@ -296,6 +339,9 @@ impl ShellApp {
             router,
             menu_bar,
             toolbar,
+            palette,
+            palette_open: false,
+            focus_handle,
             title_config: TitleConfig::default(),
             pending,
             doc,
@@ -436,6 +482,13 @@ impl ShellApp {
                 if let Err(err) = self.save_document(cx) {
                     self.messages.push(UiMessage::warning(err));
                 }
+            }
+            "command_palette" => {
+                self.palette_open = true;
+                if let Some(palette) = &self.palette {
+                    palette.update(cx, |view, cx| view.reset(cx));
+                }
+                cx.notify();
             }
             other => {
                 self.messages.push(UiMessage::warning(format!(
@@ -853,6 +906,12 @@ impl ShellApp {
     }
 }
 
+impl Focusable for ShellApp {
+    fn focus_handle(&self, _cx: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
 impl Render for ShellApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Drain activations recorded by the menu sink before composing the
@@ -943,7 +1002,19 @@ impl Render for ShellApp {
             .size_full()
             .bg(background)
             .text_color(foreground)
-            .on_key_down(move |event: &KeyDownEvent, _window, cx: &mut App| {
+            .track_focus(&self.focus_handle)
+            .on_key_down(move |event: &KeyDownEvent, window, cx: &mut App| {
+                // While the palette overlay is open, forward every keystroke to
+                // the palette view (GPUI does not dispatch keys to an unfocused
+                // child). The palette routes printable chars, Up/Down, Enter,
+                // Escape; control/alt/function chords are left to the shell.
+                let palette = app_root.read(cx).palette.clone();
+                if app_root.read(cx).palette_open
+                    && let Some(palette) = palette
+                {
+                    palette.update(cx, |view, cx| view.handle_key(event, window, cx));
+                    return;
+                }
                 let binding = KeyBinding::from_parts(
                     event.keystroke.modifiers.control,
                     event.keystroke.modifiers.shift,
@@ -961,6 +1032,15 @@ impl Render for ShellApp {
                 }
             });
 
+        // Palette overlay: deferred draw at priority 2 so it floats above the
+        // menu dropdown (priority 1) and the ordinary content without pushing
+        // the main layout down.
+        let palette_overlay = self
+            .palette_open
+            .then(|| self.palette.clone())
+            .flatten()
+            .map(|palette| deferred(palette).with_priority(2));
+
         root.children(menu_bar)
             .children(toolbar)
             .child(
@@ -973,6 +1053,7 @@ impl Render for ShellApp {
                     .child(editor_column),
             )
             .children(statusbar)
+            .children(palette_overlay)
     }
 }
 

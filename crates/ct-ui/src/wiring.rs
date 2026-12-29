@@ -100,12 +100,15 @@ pub enum DispatchOutcome {
 /// - `ct_save`: persisted-path save backed by the existing
 ///   `ShellApp::save_document` hook and the existing `ct-storage` write backend.
 ///   The overwrite-confirmation dialog and Save As chooser remain M11.
+/// - `command_palette`: opens the T8.7 command palette overlay; the overlay
+///   entity and its key forwarding are owned by the shell (`app.rs`).
 pub const READY_IDS: &[&str] = &[
     "toggle_show_tree",
     "toggle_show_menubar",
     "toggle_show_toolbar",
     "toggle_show_statusbar",
     "ct_save",
+    "command_palette",
 ];
 
 /// Build the ready-id set.
