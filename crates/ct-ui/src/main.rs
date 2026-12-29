@@ -28,7 +28,7 @@ use ct_ui::navigation::LinkConfig;
 use ct_ui::shell_state::ShellState;
 use ct_ui::statusbar::StatusbarConfig;
 use ct_ui::theme::ThemeRegistry;
-use gpui_kit::{App, Focusable, open_window};
+use gpui_kit::{App, open_window};
 
 /// Resolve the document path from `CT_UI_DOCUMENT` or the first positional arg.
 fn document_path() -> Option<PathBuf> {
@@ -100,8 +100,8 @@ fn main() -> Result<(), String> {
     gpui_kit::application().run(move |cx: &mut App| {
         gpui_kit::init(cx);
         let options = ShellApp::window_options(&state, cx);
-        let _window = open_window(options, cx, |window, cx| {
-            let shell = spawn_shell_with_document(
+        let _window = open_window(options, cx, |_window, cx| {
+            spawn_shell_with_document(
                 state,
                 colors,
                 commands,
@@ -112,13 +112,7 @@ fn main() -> Result<(), String> {
                 link_config,
                 base_dir,
                 cx,
-            );
-            // Track focus on the root shell element so GPUI routes the root
-            // key-down listener (and later the palette forwarding) on the
-            // focused-element ancestor chain; without this the window has no
-            // focused element and keystrokes never reach the shell handlers.
-            window.focus(&shell.focus_handle(cx), cx);
-            shell
+            )
         });
     });
 
