@@ -152,6 +152,9 @@ pub struct ShellApp {
     /// events along the focused element's ancestor chain; without a tracked
     /// focus the root key-down listener registered below would be skipped.
     focus_handle: FocusHandle,
+    /// Whether the one-time initial focus has been applied during the first
+    /// frame; the root view must not steal focus on every subsequent render.
+    initial_focus_applied: bool,
     /// Title derivation snapshot (`misc.win_title_doc_dir`).
     title_config: TitleConfig,
     /// Pending menu activations (see [`ShellMenuSink`]).
@@ -342,6 +345,7 @@ impl ShellApp {
             palette,
             palette_open: false,
             focus_handle,
+            initial_focus_applied: false,
             title_config: TitleConfig::default(),
             pending,
             doc,
@@ -917,6 +921,15 @@ impl Render for ShellApp {
         // Drain activations recorded by the menu sink before composing the
         // frame, so the three entries share one dispatch path.
         self.drain_pending(cx);
+
+        // One-time initial focus on the root shell element. GPUI dispatches
+        // keys along the focused element's ancestor chain; without this the
+        // root key-down listener is skipped. The flag keeps later frames from
+        // stealing focus back to the shell.
+        if !self.initial_focus_applied {
+            self.initial_focus_applied = true;
+            window.focus(&self.focus_handle, cx);
+        }
 
         // Keep the window title in sync with the lifecycle / visibility.
         let title = self.compose_title();
