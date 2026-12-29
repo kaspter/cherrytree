@@ -142,10 +142,21 @@ impl PaletteView {
         cx.notify();
     }
 
-    /// Key entry routing: printable characters update the filter; `Up`/`Down`
-    /// move the selection; `Enter` activates; `Escape` closes; `Tab` /
-    /// `Shift+Tab` are intercepted so focus never leaves the search entry.
-    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    /// Public key forward entry.
+    ///
+    /// GPUI does not dispatch key events to a child view that has not taken
+    /// focus, so the ShellApp root `on_key_down` forwards every keystroke to
+    /// this method while the overlay is open. The routing itself is identical
+    /// to the view's own render-level handler: printable characters update the
+    /// filter; `Up`/`Down` move the selection; `Enter` activates; `Escape`
+    /// closes; `Tab` / `Shift+Tab` are intercepted so focus never leaves the
+    /// search entry.
+    pub fn handle_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let keystroke = &event.keystroke;
         // Leave chord bindings (Ctrl/Alt/Super/Function) to the shell; plain
         // typing, including Shift-capitalized letters, reaches the entry.
@@ -185,6 +196,12 @@ impl PaletteView {
                 }
             }
         }
+    }
+
+    /// Internal alias kept for the view's own render-level key handler;
+    /// delegates to the public [`Self::handle_key`] forward entry.
+    fn on_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        self.handle_key(event, window, cx);
     }
 
     fn rgba(color: Color, alpha: f32) -> Rgba {

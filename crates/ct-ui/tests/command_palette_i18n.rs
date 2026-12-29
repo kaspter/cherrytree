@@ -253,6 +253,19 @@ fn v01_view_builds_and_projects_registry() {
     assert!(!pending.is_enabled());
 }
 
+#[test]
+fn v02_handle_key_is_public_forward_api() {
+    use gpui_kit::{Context, KeyDownEvent, Window};
+
+    // Compile-time assertion: the public forward entry exists with the exact
+    // signature the ShellApp root `on_key_down` expects. No event / window is
+    // constructed here; the printable-character / Backspace / Up / Down /
+    // Enter / Escape routing is unchanged and covered by the model-level
+    // selection and activation tests plus the A0 Xvfb run.
+    let _: fn(&mut PaletteView, &KeyDownEvent, &mut Window, &mut Context<PaletteView>) =
+        PaletteView::handle_key;
+}
+
 // ---------------------------------------------------------------------------
 // i18n: lookup hits, identity and missing-translation fallback
 // ---------------------------------------------------------------------------
