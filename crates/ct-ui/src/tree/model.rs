@@ -85,6 +85,51 @@ pub fn visible_rows(doc: &Document, expanded: &HashSet<NodeId>, cfg: &TreeIconCo
     rows
 }
 
+#[allow(clippy::too_many_arguments)]
+fn push_row(
+    doc: &Document,
+    entry: &NodeEntry,
+    id: NodeId,
+    parent: NodeId,
+    depth: usize,
+    expanded: &HashSet<NodeId>,
+    bookmarks: &HashSet<NodeId>,
+    cfg: &TreeIconConfig,
+    rows: &mut Vec<Row>,
+) {
+    let has_children = doc
+        .tree
+        .children_of(id)
+        .map(|kids| !kids.is_empty())
+        .unwrap_or(false);
+    let is_open = expanded.contains(&id);
+    let excluded = entry.data.exclude_me_from_search || entry.data.exclude_children_from_search;
+
+    rows.push(Row {
+        id,
+        parent,
+        depth,
+        has_children,
+        expanded: is_open,
+        name: entry.data.name.clone(),
+        bold: entry.data.is_bold,
+        italic: entry.data.is_italic,
+        underline: entry.data.is_underline,
+        strikethrough: entry.data.is_strikethrough,
+        foreground: entry.data.foreground_rgb24,
+        primary_icon: primary_icon(depth, &entry.data.syntax, entry.data.custom_icon_id, cfg),
+        aux_icon: aux_icon(
+            entry.data.is_readonly,
+            bookmarks.contains(&id),
+            excluded,
+            cfg.aux_icon_hide,
+        ),
+        is_readonly: entry.data.is_readonly,
+        is_bookmarked: bookmarks.contains(&id),
+        excluded_from_search: excluded,
+    });
+}
+
 fn walk(
     doc: &Document,
     parent: NodeId,
@@ -101,41 +146,169 @@ fn walk(
         let Some(entry) = resolved(doc, child) else {
             continue;
         };
+        push_row(
+            doc, entry, child, parent, depth, expanded, bookmarks, cfg, rows,
+        );
+
         let has_children = doc
             .tree
             .children_of(child)
             .map(|kids| !kids.is_empty())
             .unwrap_or(false);
-        let is_open = expanded.contains(&child);
-        let excluded = entry.data.exclude_me_from_search || entry.data.exclude_children_from_search;
-
-        rows.push(Row {
-            id: child,
-            parent,
-            depth,
-            has_children,
-            expanded: is_open,
-            name: entry.data.name.clone(),
-            bold: entry.data.is_bold,
-            italic: entry.data.is_italic,
-            underline: entry.data.is_underline,
-            strikethrough: entry.data.is_strikethrough,
-            foreground: entry.data.foreground_rgb24,
-            primary_icon: primary_icon(depth, &entry.data.syntax, entry.data.custom_icon_id, cfg),
-            aux_icon: aux_icon(
-                entry.data.is_readonly,
-                bookmarks.contains(&child),
-                excluded,
-                cfg.aux_icon_hide,
-            ),
-            is_readonly: entry.data.is_readonly,
-            is_bookmarked: bookmarks.contains(&child),
-            excluded_from_search: excluded,
-        });
-
-        if has_children && is_open {
+        if has_children && expanded.contains(&child) {
             walk(doc, child, depth + 1, expanded, bookmarks, cfg, rows);
         }
+    }
+}
+
+/// Case-insensitive name/tag substring filter for the sidebar.
+///
+/// An empty (trimmed) query matches every node; a non-empty query matches a
+/// node when its name contains the query, or any comma-separated tag token
+/// does (the full tag string is also tested as a substring, matching upstream
+/// `ct_treestore` name/tag search).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TreeFilter {
+    /// Raw filter string as typed in the locate bar.
+    pub query: String,
+}
+
+impl TreeFilter {
+    /// Build a filter from an arbitrary query string.
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: query.into(),
+        }
+    }
+
+    /// Whether the filter imposes no restriction (empty query).
+    pub fn is_empty(&self) -> bool {
+        self.query.trim().is_empty()
+    }
+
+    /// Whether `entry` matches this filter (shared masters resolve through the
+    /// master entry before matching, mirroring row projection).
+    pub fn matches_entry(&self, entry: &NodeEntry) -> bool {
+        let query = self.query.trim().to_lowercase();
+        if query.is_empty() {
+            return true;
+        }
+        if entry.data.name.to_lowercase().contains(&query) {
+            return true;
+        }
+        entry
+            .data
+            .tags
+            .split(',')
+            .any(|token| token.trim().to_lowercase().contains(&query))
+    }
+}
+
+/// Ids that must stay visible: matched nodes plus their ancestor chain.
+fn filter_keep_set(doc: &Document, filter: &TreeFilter) -> HashSet<NodeId> {
+    let mut keep = HashSet::new();
+    for id in doc.tree.preorder() {
+        let Some(entry) = resolved(doc, id) else {
+            continue;
+        };
+        if filter.matches_entry(entry) {
+            for ancestor in ancestor_chain(doc, id) {
+                keep.insert(ancestor);
+            }
+        }
+    }
+    keep
+}
+
+/// Whether a node matches the filter directly (excluding ancestors kept for
+/// the chain).
+fn matches_directly(doc: &Document, filter: &TreeFilter, id: NodeId) -> bool {
+    resolved(doc, id)
+        .map(|entry| filter.matches_entry(entry))
+        .unwrap_or(false)
+}
+
+/// Number of nodes matching the filter directly (ancestors kept for the chain
+/// are not counted).
+pub fn match_count(doc: &Document, filter: &TreeFilter) -> usize {
+    if filter.is_empty() {
+        return 0;
+    }
+    doc.tree
+        .preorder()
+        .into_iter()
+        .filter(|id| matches_directly(doc, filter, *id))
+        .count()
+}
+
+/// First direct match in depth-first preorder, if any.
+pub fn first_match(doc: &Document, filter: &TreeFilter) -> Option<NodeId> {
+    if filter.is_empty() {
+        return None;
+    }
+    doc.tree
+        .preorder()
+        .into_iter()
+        .find(|id| matches_directly(doc, filter, *id))
+}
+
+/// Visible rows under a filter.
+///
+/// Matched nodes and their ancestor chain stay visible; matched paths are
+/// projected expanded regardless of the collapsed set, so a filter never
+/// hides a match behind a collapsed parent. An empty filter delegates to
+/// [`visible_rows`].
+pub fn visible_rows_filtered(
+    doc: &Document,
+    expanded: &HashSet<NodeId>,
+    filter: &TreeFilter,
+    cfg: &TreeIconConfig,
+) -> Vec<Row> {
+    if filter.is_empty() {
+        return visible_rows(doc, expanded, cfg);
+    }
+    let keep = filter_keep_set(doc, filter);
+    let bookmarks = bookmark_set(doc);
+    let mut rows = Vec::with_capacity(doc.tree.len());
+    walk_filtered(
+        doc,
+        NodeId::ROOT,
+        0,
+        expanded,
+        &keep,
+        &bookmarks,
+        cfg,
+        &mut rows,
+    );
+    rows
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_filtered(
+    doc: &Document,
+    parent: NodeId,
+    depth: usize,
+    expanded: &HashSet<NodeId>,
+    keep: &HashSet<NodeId>,
+    bookmarks: &HashSet<NodeId>,
+    cfg: &TreeIconConfig,
+    rows: &mut Vec<Row>,
+) {
+    let Ok(children) = doc.tree.children_of(parent) else {
+        return;
+    };
+    for &child in children {
+        if !keep.contains(&child) {
+            continue;
+        }
+        let Some(entry) = resolved(doc, child) else {
+            continue;
+        };
+        push_row(
+            doc, entry, child, parent, depth, expanded, bookmarks, cfg, rows,
+        );
+        // Keep the matched path open even when the parent was collapsed.
+        walk_filtered(doc, child, depth + 1, expanded, keep, bookmarks, cfg, rows);
     }
 }
 
