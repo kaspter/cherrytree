@@ -291,6 +291,195 @@ impl Default for ShellColors {
     }
 }
 
+/// Upstream tree-explorer color tokens (`ttDefFg` / `ttDefBg` / `ttSelFg` /
+/// `ttSelBg` plus the user-style cursor / current-line / line-number tokens).
+///
+/// Transcribed from `themes-css.md` §2 and upstream `ct_const.h:111-133`,
+/// `ct_config.h:228-231`. `None` marks tokens upstream leaves unset for a
+/// given palette (the `—` entries in the spec table); the renderer falls
+/// back to the scheme default rather than inventing a color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TreeExplorerColors {
+    pub foreground: Color,
+    pub background: Color,
+    pub selection_foreground: Color,
+    pub selection_background: Color,
+    pub cursor: Option<Color>,
+    pub current_line: Option<Color>,
+    pub line_numbers_foreground: Option<Color>,
+    pub line_numbers_background: Option<Color>,
+}
+
+/// Built-in tree-explorer palettes shipped upstream: the light and dark
+/// defaults plus the two editable user styles (`NUM_USER_STYLES = 2`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TreePalette {
+    /// `STYLE_SCHEME_LIGHT = "classic"` (`ct_const.h` light defaults).
+    Light,
+    /// `STYLE_SCHEME_DARK = "cobalt"` (`ct_const.h` dark defaults).
+    Dark,
+    /// User style 1 (`user-1`).
+    UserStyle1,
+    /// User style 2 (`user-2`).
+    UserStyle2,
+}
+
+impl TreePalette {
+    /// Resolve the fixed upstream default palette for this variant.
+    ///
+    /// Values match `ct_const.h:113-131` and `themes-css.md` §2 exactly;
+    /// user-configured overrides live in the shell config layer, not here.
+    pub const fn colors(self) -> TreeExplorerColors {
+        match self {
+            Self::Light => TreeExplorerColors {
+                foreground: Color {
+                    r: 0x0b,
+                    g: 0x0c,
+                    b: 0x0c,
+                },
+                background: Color {
+                    r: 0xe0,
+                    g: 0xe0,
+                    b: 0xe0,
+                },
+                selection_foreground: Color {
+                    r: 0xe0,
+                    g: 0xe0,
+                    b: 0xe0,
+                },
+                selection_background: Color {
+                    r: 0x52,
+                    g: 0x94,
+                    b: 0xe2,
+                },
+                cursor: None,
+                current_line: None,
+                line_numbers_foreground: None,
+                line_numbers_background: None,
+            },
+            Self::Dark => TreeExplorerColors {
+                foreground: Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                },
+                background: Color {
+                    r: 0x00,
+                    g: 0x1b,
+                    b: 0x33,
+                },
+                selection_foreground: Color {
+                    r: 0x00,
+                    g: 0x1b,
+                    b: 0x33,
+                },
+                selection_background: Color {
+                    r: 0x52,
+                    g: 0x94,
+                    b: 0xe2,
+                },
+                cursor: None,
+                current_line: None,
+                line_numbers_foreground: None,
+                line_numbers_background: None,
+            },
+            Self::UserStyle1 => TreeExplorerColors {
+                foreground: Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                },
+                background: Color {
+                    r: 0x00,
+                    g: 0x00,
+                    b: 0x00,
+                },
+                selection_foreground: Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                },
+                selection_background: Color {
+                    r: 0x00,
+                    g: 0x88,
+                    b: 0xff,
+                },
+                cursor: Some(Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                }),
+                current_line: Some(Color {
+                    r: 0x00,
+                    g: 0x3b,
+                    b: 0x70,
+                }),
+                line_numbers_foreground: Some(Color {
+                    r: 0x77,
+                    g: 0x77,
+                    b: 0x77,
+                }),
+                line_numbers_background: Some(Color {
+                    r: 0x00,
+                    g: 0x0d,
+                    b: 0x1a,
+                }),
+            },
+            Self::UserStyle2 => TreeExplorerColors {
+                foreground: Color {
+                    r: 0x00,
+                    g: 0x00,
+                    b: 0x00,
+                },
+                background: Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                },
+                selection_foreground: Color {
+                    r: 0xff,
+                    g: 0xff,
+                    b: 0xff,
+                },
+                selection_background: Color {
+                    r: 0x43,
+                    g: 0xac,
+                    b: 0xe8,
+                },
+                cursor: Some(Color {
+                    r: 0x00,
+                    g: 0x00,
+                    b: 0x00,
+                }),
+                current_line: Some(Color {
+                    r: 0xee,
+                    g: 0xf6,
+                    b: 0xff,
+                }),
+                line_numbers_foreground: Some(Color {
+                    r: 0x00,
+                    g: 0x00,
+                    b: 0x00,
+                }),
+                line_numbers_background: Some(Color {
+                    r: 0xd6,
+                    g: 0xd2,
+                    b: 0xd0,
+                }),
+            },
+        }
+    }
+}
+
+/// Default style-scheme id for the Rich Text view (`ct_config.h:116`).
+pub const DEFAULT_SCHEME_RICH_TEXT: &str = "user-1";
+/// Default style-scheme id for the Plain Text view (`ct_config.h:117`).
+pub const DEFAULT_SCHEME_PLAIN_TEXT: &str = "user-1";
+/// Default style-scheme id for the Table view (`ct_config.h:118`).
+pub const DEFAULT_SCHEME_TABLE: &str = "user-2";
+/// Default style-scheme id for the CodeBox view (`ct_config.h:119`).
+pub const DEFAULT_SCHEME_CODEBOX: &str = "cobalt-darkened";
+
 fn attr_value(start: &BytesStart<'_>, local: &str) -> Option<String> {
     for attr in start.attributes().filter_map(|a| a.ok()) {
         if attr.key.into_inner() == local {

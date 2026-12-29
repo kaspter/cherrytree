@@ -12,6 +12,15 @@
 //! [`readonly`]. These are display-free; T4.2/T4.3 implement the tree and
 //! rendering adapters and the GPUI views attach behind the reserved slots.
 //!
+//! T8.1 assembles the real main-window layout (menu/toolbar/body/status bar
+//! regions) and the display-free document lifecycle ([`lifecycle`]): no
+//! document, opened (clean), dirty and pending-confirmation states, with the
+//! new/open/save/close entry hooks wired to the existing storage backends.
+//!
+//! T8.5 indexes the upstream theme schemes, tree-explorer color tokens,
+//! dynamic CSS widget metrics, font roles and action-icon stock resolution
+//! ([`style_sheet`]); all display-free data, no GPUI view attached here.
+//!
 //! Spec: `docs/rust/spec/ui-shell.md`, `docs/rust/spec/statusbar-navigation.md`.
 
 #![forbid(unsafe_code)]
@@ -26,16 +35,23 @@ pub mod find_dialog;
 pub mod i18n;
 pub mod import_export;
 pub mod keys;
+pub mod lifecycle;
+pub mod menu_bar;
 pub mod multi_node;
 pub mod navigation;
+pub mod palette_view;
 pub mod prefs;
 pub mod readonly;
 pub mod shell_state;
 pub mod state_machine;
 pub mod statusbar;
+pub mod style_sheet;
 pub mod terminal_panel;
 pub mod theme;
+pub mod title_bar;
+pub mod toolbar;
 pub mod tree;
+pub mod wiring;
 
 pub use error::UiError;
 pub use i18n::{Catalog, EnvLookup, I18n, Locale, PoParseError, StdEnv, parse_po, resolve_locale};

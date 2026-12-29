@@ -9,6 +9,7 @@
 use ct_ui::commands::{CommandRegistry, MenuCategory};
 use ct_ui::config::UiConfig;
 use ct_ui::keys::KeyBinding;
+use ct_ui::lifecycle::{CloseDecision, CloseOutcome, DocumentLifecycle};
 use ct_ui::shell_state::ShellState;
 use ct_ui::theme::{Color, ThemeRegistry};
 
@@ -101,4 +102,68 @@ fn shell_state_derives_from_config() {
     assert_eq!(state.title, "CherryTree RustCT");
     assert!(!state.visibility.menubar);
     assert_eq!(state.theme_id, "user-1");
+}
+
+#[test]
+fn shell_state_starts_with_empty_lifecycle() {
+    let config = UiConfig::defaults();
+    let state = ShellState::from_config(&config, "CherryTree RustCT");
+    assert!(state.lifecycle().is_empty());
+    assert!(!state.lifecycle().save_needed());
+    assert_eq!(state.lifecycle().title_prefix(), "");
+    assert!(state.lifecycle().path().is_none());
+}
+
+#[test]
+fn lifecycle_open_dirty_save_close_walkthrough() {
+    let config = UiConfig::defaults();
+    let mut state = ShellState::from_config(&config, "CherryTree RustCT");
+
+    // Empty -> open a persisted document (clean).
+    *state.lifecycle_mut() = DocumentLifecycle::opened(std::path::PathBuf::from("/tmp/walk.ctb"));
+    assert_eq!(
+        state.lifecycle_mut().request_close(),
+        CloseOutcome::AllowedToClose
+    );
+    assert!(!state.lifecycle().save_needed());
+
+    // Produce a modification: dirty, "*" prefix, close needs confirmation.
+    assert!(state.lifecycle_mut().mark_modified());
+    assert_eq!(state.lifecycle().title_prefix(), "*");
+    assert_eq!(
+        state.lifecycle_mut().request_close(),
+        CloseOutcome::NeedsConfirmation
+    );
+    assert!(state.lifecycle().is_pending_confirmation());
+
+    // Cancel the close: revert to dirty, document stays open.
+    assert_eq!(
+        state.lifecycle_mut().resolve_close(CloseDecision::Cancel),
+        CloseOutcome::AllowedToClose
+    );
+    assert!(state.lifecycle().save_needed());
+
+    // Persist: clean again, path kept, close allowed.
+    state
+        .lifecycle_mut()
+        .record_saved(Some(std::path::PathBuf::from("/tmp/walk.ctb")));
+    assert!(!state.lifecycle().save_needed());
+    assert_eq!(
+        state.lifecycle_mut().request_close(),
+        CloseOutcome::AllowedToClose
+    );
+    state.lifecycle_mut().close();
+    assert!(state.lifecycle().is_empty());
+}
+
+#[test]
+fn dirty_pending_close_discards_to_empty() {
+    let mut life = DocumentLifecycle::opened(std::path::PathBuf::from("/tmp/doc.ctb"));
+    life.mark_modified();
+    life.request_close();
+    assert_eq!(
+        life.resolve_close(CloseDecision::DiscardAndClose),
+        CloseOutcome::AllowedToClose
+    );
+    assert!(life.is_empty());
 }

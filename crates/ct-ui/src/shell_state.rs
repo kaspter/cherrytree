@@ -1,20 +1,23 @@
 //! Mutable shell state shared by the GPUI view and later task slots.
 //!
-//! T4.1 owns the shell-level state: window title, geometry, visibility
-//! toggles, active theme id, and placeholder slots for the tree sidebar
-//! (T4.2), read-only rendering view (T4.3), status bar (T4.4), menu bar and
-//! toolbar. Slots are markers today; later tasks attach real views behind
-//! these same fields without changing the shell state contract.
+//! The shell owns the window title, geometry, visibility toggles, active theme
+//! id, the document lifecycle state (no document / opened / dirty / pending
+//! confirmation) and deferred slots for the menu bar (T8.2), toolbar (T8.3),
+//! tree sidebar (T4.2), read-only rendering view (T4.3) and status bar (T8.4).
+//! Slots are markers today; later tasks attach real views behind these same
+//! fields without changing the shell state contract.
 
 use crate::config::{UiConfig, Visibility, WindowGeometry};
+use crate::lifecycle::DocumentLifecycle;
 
-/// Placeholder lifecycle for a deferred view slot.
+/// Attachment state of a deferred view slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Slot {
     /// No view attached yet.
     #[default]
     Empty,
-    /// Slot reserved for a later task; shell renders a placeholder region.
+    /// Slot reserved for a later task; the shell keeps an empty region behind
+    /// it without rendering placeholder text or synthetic data.
     Reserved,
     /// A view is attached (set by the owning task).
     Attached,
@@ -40,6 +43,8 @@ pub struct ShellState {
     /// Active style-scheme id; resolved against the theme registry at render.
     pub theme_id: String,
     pub slots: ViewSlots,
+    /// Active-document lifecycle: state, dirty flag and persisted path.
+    pub lifecycle: DocumentLifecycle,
 }
 
 impl ShellState {
@@ -57,6 +62,7 @@ impl ShellState {
                 editor: Slot::Reserved,
                 statusbar: Slot::Reserved,
             },
+            lifecycle: DocumentLifecycle::new_empty(),
         }
     }
 
@@ -85,6 +91,16 @@ impl ShellState {
     pub fn toggle_tree(&mut self) -> bool {
         self.visibility.tree = !self.visibility.tree;
         self.visibility.tree
+    }
+
+    /// Read-only access to the active-document lifecycle.
+    pub fn lifecycle(&self) -> &DocumentLifecycle {
+        &self.lifecycle
+    }
+
+    /// Mutable access to the active-document lifecycle (shell entry hooks).
+    pub fn lifecycle_mut(&mut self) -> &mut DocumentLifecycle {
+        &mut self.lifecycle
     }
 }
 
