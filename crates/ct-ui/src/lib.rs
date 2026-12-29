@@ -39,6 +39,7 @@ pub mod lifecycle;
 pub mod menu_bar;
 pub mod multi_node;
 pub mod navigation;
+pub mod palette_view;
 pub mod prefs;
 pub mod readonly;
 pub mod shell_state;
