@@ -62,6 +62,60 @@ fn ready_ids_exist_and_classified_ready() {
 }
 
 #[test]
+fn is_ready_matches_backend_state() {
+    let router = router(RuntimeSensitivity::default());
+    for id in READY_IDS {
+        assert!(router.is_ready(id), "ready id {id} not ready");
+    }
+    for def in router.registry().all() {
+        let ready = READY_IDS.contains(&def.id);
+        assert_eq!(router.is_ready(def.id), ready, "{}", def.id);
+    }
+}
+
+#[test]
+fn localized_toolbar_model_builds_with_catalog() {
+    let sensitivity = RuntimeSensitivity {
+        document_open: true,
+        node_editable: true,
+    };
+    let router = router(sensitivity);
+    let i18n = I18n::new(Some("zh"), &StdEnv).expect("zh catalog builds");
+    let mut model = ToolbarModel::from_registry_localized(
+        router.registry(),
+        &i18n,
+        ToolbarSensitivity {
+            document_open: sensitivity.document_open,
+            node_editable: sensitivity.node_editable,
+        },
+        true,
+    )
+    .expect("frozen toolbar layout resolves");
+    model.apply_availability(|id| router.is_ready(id));
+
+    let buttons: Vec<_> = model.buttons().collect();
+    assert!(
+        buttons.len() > 20,
+        "toolbar should expose the frozen button set"
+    );
+    for button in buttons {
+        if router.is_ready(button.command_id) {
+            assert!(
+                button.enabled,
+                "ready button {} should stay enabled",
+                button.command_id
+            );
+        } else {
+            assert!(
+                !button.enabled,
+                "pending button {} must be disabled",
+                button.command_id
+            );
+        }
+    }
+}
+
+#[test]
 fn later_wave_actions_are_pending_never_executed() {
     let router = router(RuntimeSensitivity {
         document_open: true,

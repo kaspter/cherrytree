@@ -19,6 +19,7 @@
 //! shortcut, theme, config, status-bar, bookmark, navigation and read-only
 //! logic lives in display-free modules so it can be unit-tested headless.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -35,7 +36,7 @@ use crate::commands::CommandRegistry;
 use crate::i18n::{I18n, StdEnv};
 use crate::keys::KeyBinding;
 use crate::lifecycle::{CloseDecision, CloseOutcome, DocumentLifecycle};
-use crate::menu_bar::{MenuBarView, MenuModel, MenuSink};
+use crate::menu_bar::{AvailabilityCheck, MenuBarView, MenuModel, MenuSink};
 use crate::navigation::{
     LinkConfig, MessageKind, Opener, PathProbe, UiMessage, find_anchor, resolve,
     truncate_anchor_name,
@@ -46,7 +47,9 @@ use crate::statusbar::{
     StatusBarViewModel, StatusbarConfig, header_title, node_info_text_localized,
 };
 use crate::theme::{Color, ShellColors, ThemeRegistry};
-use crate::title_bar::{MenubarHint, TitleBrand, TitleConfig, window_title_localized};
+use crate::title_bar::{
+    MenubarHint, TitleBrand, TitleConfig, window_title_for_state, window_title_localized,
+};
 use crate::toolbar::{ToolbarModel, ToolbarSensitivity, ToolbarView};
 use crate::tree::{TreeIconConfig, TreeView};
 use crate::wiring::{CommandRouter, DispatchOutcome, RuntimeSensitivity};
@@ -241,16 +244,27 @@ impl ShellApp {
             I18n::new(Some("en"), &StdEnv).expect("identity English catalog is infallible")
         });
 
+        // Backend-readiness set shared by the menu bar and toolbar availability
+        // predicates. The runtime sensitivity gate stays in the model snapshot
+        // and the dispatch path; the predicate only reflects this wave's backend.
+        let ready_ids: HashSet<&'static str> = router.ready_ids().clone();
+
         let pending: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
 
         let menu_model = MenuModel::build(router.registry(), &i18n);
         let sink = Arc::new(ShellMenuSink {
             pending: pending.clone(),
         });
-        let menu_bar = Some(cx.new(|_cx| MenuBarView::new(menu_model, colors, Some(sink))));
+        let menu_ready = ready_ids.clone();
+        let menu_availability: AvailabilityCheck =
+            Arc::new(move |id: &str| menu_ready.contains(id));
+        let menu_bar = Some(cx.new(|_cx| {
+            MenuBarView::new_with_availability(menu_model, colors, Some(sink), menu_availability)
+        }));
 
-        let toolbar_model = ToolbarModel::from_registry(
+        let toolbar_model = ToolbarModel::from_registry_localized(
             router.registry(),
+            &i18n,
             ToolbarSensitivity {
                 document_open: doc.is_some(),
                 node_editable: editable,
@@ -258,11 +272,15 @@ impl ShellApp {
             true,
         )
         .expect("frozen toolbar layout resolves against the registry");
+        let mut toolbar_model = toolbar_model;
+        toolbar_model.apply_availability(|id| ready_ids.contains(id));
         let toolbar = Some(cx.new(|_cx| ToolbarView::new(toolbar_model, colors)));
 
         let toolbar_root = cx.entity().clone();
         if let Some(toolbar_entity) = &toolbar {
+            let toolbar_ready = ready_ids.clone();
             toolbar_entity.update(cx, |view, _cx| {
+                view.set_availability(Arc::new(move |id: &str| toolbar_ready.contains(id)));
                 view.set_on_activate(Arc::new(move |command_id, _window, cx: &mut App| {
                     toolbar_root.update(cx, |app, cx| app.dispatch(command_id, cx));
                 }));
@@ -778,6 +796,12 @@ impl ShellApp {
     }
 
     /// Build the window options from the current shell geometry/title.
+    ///
+    /// The initial WM name is derived through [`window_title_for_state`] from the
+    /// lifecycle (dirty prefix + persisted path) and brand, matching the
+    /// title-bar composition used by the render loop. The i18n-resolved title
+    /// replaces it on the first frame; the render path keeps it in sync on open,
+    /// save, selection and dirty-state changes.
     pub fn window_options(state: &ShellState, cx: &App) -> WindowOptions {
         let bounds = Bounds::centered(
             None,
@@ -787,10 +811,12 @@ impl ShellApp {
             ),
             cx,
         );
+        let initial_title =
+            window_title_for_state(state, &TitleConfig::default(), &TitleBrand::default(), None);
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(gpui_kit::TitlebarOptions {
-                title: Some(state.title.clone().into()),
+                title: Some(initial_title.into()),
                 appears_transparent: false,
                 traffic_light_position: None,
             }),
@@ -807,13 +833,13 @@ impl ShellApp {
         };
         let mut parts = Vec::new();
         if markers.readonly {
-            parts.push("只读");
+            parts.push(self.i18n.tr("Read Only"));
         }
         if markers.bookmarked {
-            parts.push("书签");
+            parts.push(self.i18n.tr("Bookmarks"));
         }
         if markers.ghost {
-            parts.push("排除搜索");
+            parts.push(self.i18n.tr("Exclude from Searches"));
         }
         if parts.is_empty() {
             String::new()
