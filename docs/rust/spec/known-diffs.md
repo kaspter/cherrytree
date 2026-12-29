@@ -272,6 +272,8 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 | KD-ENV-05 | M8 Gate 前 | `cargo test -p ct-ui --offline --locked` 单测试二进制 LTO 链接极慢（曾 2400s 超时停在编译/链接阶段）；最终集成态 `e37681a8` 已补跑：ct-ui 全量 **310 passed / 0 failed**（19 test result 行），`check.sh` **1074 passed / 0 failed / 0 ignored**（71 test result 行）；日志 `/tmp/ct-ui-fulltest-m8-final.log`、`/tmp/ct-m8-check.log`，详情 `docs/rust/reports/gate-M8.md` §2 | 闭环；旧态 292 passed 仅作历史，不替代最终态证据 |
 
 
+**AH/北仑确认（2026-12-29）：接受 §4.13 M8 主窗口真实外壳全部非阻断差异（KD-M8-01..07、KD-ENV-04/05）；确认 M8 范围仅主窗口真实外壳；确认鼠标点击/菜单展开/tooltip 与面板弹窗基准按 NOT VERIFIED 如实记录不阻断 Gate；批准 M8 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m8`、推送与 `ls-remote` 复核）。**
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。

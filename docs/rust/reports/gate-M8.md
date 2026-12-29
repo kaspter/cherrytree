@@ -1,8 +1,8 @@
-# Gate M8 记录（主窗口真实外壳）— 自动判定待复核 / 待 AH/北仑放行
+# Gate M8 记录（主窗口真实外壳）— 自动判定 PASS / 已获 AH/北仑放行
 
 - 时间：2026-12-29（UTC+8）；阶段：M8（T8.1–T8.7）；计划：`docs/rust/REIMPLEMENTATION_PLAN.md` v3.0 §17.4；P0.4 冻结清单：`docs/rust/reports/gate-P0.md` §3。
-- 结论：**M8 自动化门禁与独立复核已完成，待 AH/北仑人工确认放行**。`status.json` 中 T8.1–T8.7 均 `done`，`gates.M8` 保持 `pending`；`reimpl` 尚未合并入 `RustCT`、未打 M8 tag、未移动既有 `m7`/`m7-release`。
-- 集成分支：`reimpl`，最终集成提交 `e37681a8`（含 T8.6 写域修正 merge `ef2e43c5`）；`RustCT` 仍 `c9485fd0`（M7 基线）。
+- 结论：**M8 Gate PASS（AH/北仑已放行，2026-12-29）**——`status.json` 中 T8.1–T8.7 均 `done`、`gates.M8 = passed / approved_by: AH`；释放 `reimpl → RustCT` `--no-ff` 合并、annotated tag `m8` 与推送（见 §8）。
+- 集成分支：`reimpl`，放行前最终集成提交 `e37681a8`（含 T8.6 写域修正 merge `ef2e43c5`）+ 文档提交 `a6be0c2f`；`RustCT` M7 基线 `c9485fd0`。既有 `m7`/`m7-release` 全程未移动。
 - 任务卡/报告：`docs/rust/plan/tasks/T8.1–T8.7.md`、`docs/rust/plan/handoff/T8.1–T8.7.md`、`docs/rust/reports/T8.1–T8.7.md`、`docs/rust/reports/verify-T8.1–T8.7.md`。
 
 ## 1. 任务、提交与独立复核
@@ -55,12 +55,15 @@
 - 对照基准：`out/ui-baseline/oracle-main-1280x800-en.png`、`oracle-main-1280x800-zh.png` 等 15 张 P0.1 原版帧。
 - 环境限制：`gpui-pre-linux 0.3.12` 在 Xvfb 下不处理 XTest 鼠标事件（仅 XI2 `ButtonPress`），鼠标点击/菜单下拉展开/子菜单/tooltip 悬停记 `NOT VERIFIED`；菜单 deferred 覆盖层由模型测试+静态核对+可见帧佐证。面板弹窗无原版基准截图，亦记 `NOT VERIFIED`。
 
-## 5. 已知差异与待 AH 确认事项
+## 5. 已知差异与 AH/北仑放行确认
+
+**AH/北仑确认（2026-12-29）**：
 
 1. 接受 `docs/rust/spec/known-diffs.md` §4.13 M8 全部非阻断差异（KD-M8-01..07、KD-ENV-04/05，含鼠标 NOT VERIFIED、中文面板过滤按英文 msgid、目录键 `_` 前缀缺口、面板无滚动/IME/粘贴、组合键被吞、工具栏可用性启动快照、编辑器深色主题归 M12 等）。
 2. 确认 M8 范围仅主窗口真实外壳（不含 M9 可编辑视图/树操作、M10 富内容、M11 对话框/终端/文件选择器、M12 全量视觉）。
-3. 确认鼠标点击/菜单展开/tooltip 与面板弹窗基准以 NOT VERIFIED 如实记录、不阻断 Gate。
-4. 批准后按既有流程：`reimpl → RustCT` `--no-ff` 合并、按 AH 指定打 M8 tag（或不打）、推送并 `ls-remote` 复核、更新飞书在线计划文档与 status `gates.M8`。
+3. 确认鼠标点击/菜单展开/tooltip 及面板弹窗基准以 NOT VERIFIED 如实记录，不阻断 Gate。
+4. 批准 M8 Gate 放行，授权 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m8`、推送 `RustCT`/`reimpl`/`m8` 并 `ls-remote` 复核。
+5. 放行收口后立即按计划 v3.0 启动 M9「树侧栏与编辑交互闭环」波次：拆分并冻结 M9 任务规格/任务卡，核对真实可编辑视图关键路径（KD-ED-10/B9）；M9 若需新增三方依赖或发现关键阻塞先登记报 AH，不得自行引入。
 
 ## 6. 未决 / 后续波次
 
@@ -73,3 +76,10 @@
 
 - `source scripts/m4-env.sh` 串行构建；`/tmp/ct-ui-lib` 两个 xkbcommon 符号链接在位。
 - 本次截图重采与各 worker 启动的 `Xvfb :97/:98`、`openbox --sm-disable`、`ct-ui` 进程均已清理；仅保留环境自带系统 `openbox`（pid 359）未触碰。
+
+## 8. AH/北仑放行与发布记录（2026-12-29）
+
+- **AH 决定**：北仑/AH 于 2026-12-29 授权放行 M8 Gate；`status.json` `gates.M8 = passed / approved_by: AH`；确认事项见 §5。
+- **实现基线**：`reimpl` 放行前 `e37681a8` + `a6be0c2f`；`status.json` 的 T8.1–T8.7 均 `done`，各任务 handoff/report/verify/last_check(exit 0) 在位；`known-diffs.md` §4.13 已获确认。
+- **发布动作**：`reimpl` 以 `--no-ff` 合并入 `RustCT`；在合并提交创建 annotated tag `m8`；推送 `RustCT`、`reimpl`、tag `m8` 并 `git ls-remote` 复核一致；工作树干净、无遗留 `ct-ui`/`Xvfb`/cargo 进程。放行提交、合并提交、tag 对象/指向 SHA 与远端复核记录见飞书在线计划文档 §45 及发布汇报。
+- **后续**：M8 放行后立即启动 M9「树侧栏与编辑交互闭环」波次（任务规格/任务卡拆分冻结、B9 可编辑 GPUI 视图关键路径核对，3 worker 并行）；M8 遗留 NOT VERIFIED 与 §4.13 非阻断项按计划留待后续波次补测。
