@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-29T14:41:29+08:00",
+  "updated_at": "2026-12-29T15:20:00+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v3.0",
   "integration_branch": "reimpl",
@@ -1050,6 +1050,96 @@
         "report": "docs/rust/reports/ci-install-verify-m7-release.log"
       },
       "blocker": null
+    },
+    "T9.1": {
+      "milestone": "M9",
+      "state": "done",
+      "owner": "A0",
+      "branch": "reimpl",
+      "au_planned": 2,
+      "au_spent": 2,
+      "attempts": 1,
+      "handoff": "docs/rust/plan/handoff/T9.1.md",
+      "report": "docs/rust/reports/T9.1.md",
+      "last_check": {
+        "cmd": "bash -n scripts/gate.sh && status T9.1–T9.5 登记 && gate.sh M9 脚本分支验证 && git diff --check",
+        "exit": 0,
+        "report": "docs/rust/reports/T9.1.md"
+      },
+      "blocker": null,
+      "verify": null
+    },
+    "T9.2": {
+      "milestone": "M9",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T9.2",
+      "au_planned": 4,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T9.2.md",
+      "report": "docs/rust/reports/T9.2.md",
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --test tree_interactions && cargo test -p ct-ui && cargo fmt --check -p ct-ui && cargo clippy -p ct-ui --all-targets -- -D warnings",
+        "exit": null,
+        "report": "docs/rust/reports/T9.2.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T9.2.md"
+    },
+    "T9.3": {
+      "milestone": "M9",
+      "state": "todo",
+      "owner": "W2",
+      "branch": "agent/T9.3",
+      "au_planned": 5,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T9.3.md",
+      "report": "docs/rust/reports/T9.3.md",
+      "last_check": {
+        "cmd": "cargo test -p ct-editor && cargo test -p ct-ui && cargo fmt --check -p ct-editor -p ct-ui && cargo clippy -p ct-editor -p ct-ui --all-targets -- -D warnings",
+        "exit": null,
+        "report": "docs/rust/reports/T9.3.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T9.3.md"
+    },
+    "T9.4": {
+      "milestone": "M9",
+      "state": "todo",
+      "owner": "W3",
+      "branch": "agent/T9.4",
+      "au_planned": 4,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T9.4.md",
+      "report": "docs/rust/reports/T9.4.md",
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --test find_bar && cargo test -p ct-ui && cargo fmt --check -p ct-ui && cargo clippy -p ct-ui --all-targets -- -D warnings",
+        "exit": null,
+        "report": "docs/rust/reports/T9.4.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T9.4.md"
+    },
+    "T9.5": {
+      "milestone": "M9",
+      "state": "todo",
+      "owner": "W1",
+      "branch": "agent/T9.5",
+      "au_planned": 5,
+      "au_spent": 0,
+      "attempts": 0,
+      "handoff": "docs/rust/plan/handoff/T9.5.md",
+      "report": "docs/rust/reports/T9.5.md",
+      "last_check": {
+        "cmd": "cargo test -p ct-ui && cargo test -p ct-editor && cargo fmt --check -p ct-ui -p ct-editor && cargo clippy -p ct-ui -p ct-editor --all-targets -- -D warnings && smoke && m9_e2e",
+        "exit": null,
+        "report": "docs/rust/reports/T9.5.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T9.5.md"
     }
   },
   "gates": {
