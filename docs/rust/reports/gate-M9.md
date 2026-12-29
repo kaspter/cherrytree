@@ -1,8 +1,8 @@
-# Gate M9 记录（树侧栏与编辑交互闭环）— 自动判定 PASS / 待 AH/北仑确认放行
+# Gate M9 记录（树侧栏与编辑交互闭环）— 自动判定 PASS / AH/北仑已确认放行（2026-12-30）
 
 - 时间：2026-12-30（UTC+8）；阶段：M9（T9.1–T9.5）；计划：`docs/rust/REIMPLEMENTATION_PLAN.md` v3.0 §17.5 与 `docs/rust/spec/m9-tree-edit.md` v1.0。
-- 结论：**M9 Gate 自动判定 PASS（待 AH/北仑确认 `known-diffs` §4.14 并放行）**——`status.json` 中 T9.1–T9.5 均 `done`、`last_check.exit = 0`、`gates.M9` 仍为 `pending`（`approved_by: null`，等待 AH 签字）。`RustCT` 合并、tag `m9` 与推送尚未执行（待放行）。
-- 集成分支：`reimpl`，最终集成提交 `184c62db`（T9.5 merge）；基线 `72d8abd1`（T9.1 规格冻结）；文档收口提交见 §8。`RustCT` 仍为 M8 合并 `07c10e6a` / tag `m8`（`d6a05732`），`m7`/`m7-release`/`m8` 未移动。
+- 结论：**M9 Gate PASS，AH/北仑已确认放行（2026-12-30）**——`status.json` 中 T9.1–T9.5 均 `done`、`last_check.exit = 0`、`gates.M9 = passed / approved_by: AH`；`known-diffs.md` §4.14 与 `ui-parity-matrix.md` 确认声明已落库；放行后执行 `reimpl → RustCT` `--no-ff` 合并、annotated tag `m9` 与推送（实际 SHA 与 `ls-remote` 复核结果见 §8 及飞书在线计划文档 §48）。
+- 集成分支：`reimpl`，最终集成提交 `184c62db`（T9.5 merge）；基线 `72d8abd1`（T9.1 规格冻结）；放行前文档收口提交 `2d0099a0`（`docs(m9): record M9 gate evidence and known diffs for AH release`）；放行记录提交见 §8。既有 `m7`/`m7-release`/`m8` 未移动。
 - 任务卡/报告：`docs/rust/plan/tasks/T9.1–T9.5.md`、`docs/rust/plan/handoff/T9.1–T9.5.md`、`docs/rust/reports/T9.1–T9.5.md`、`docs/rust/reports/verify-T9.1–T9.5.md`、规格 `docs/rust/spec/m9-tree-edit.md`。
 
 ## 1. 任务、提交与独立复核
@@ -53,9 +53,9 @@
 - 对照基准：`out/ui-baseline/oracle-main-1280x800-en.png`、`oracle-main-1280x800-zh.png` 等 15 张 P0.1 原版帧。
 - 环境限制（沿用 KD-ENV-04）：`Xvfb + gpui-pre-linux` 下 XTest 鼠标不产生 XI2 `ButtonPress`，鼠标点击/拖拽/右键/tooltip 记 `NOT VERIFIED`（handler 单测 + 静态核对佐证）；树焦点/替换第二录入框等受限路径见 `known-diffs.md` §4.14 与 `verify-T9.5.md` §3.3。
 
-## 5. 已知差异与待 AH/北仑确认事项
+## 5. 已知差异与 AH/北仑放行确认
 
-`docs/rust/spec/known-diffs.md` §4.14 汇总 M9 非阻断差异（KD-T9.2-01..03、KD-T9.3-01..04、KD-T9.4-1..5、KD-T9.5-01..06、KD-ENV-06），另 `ui-parity-matrix.md` 已按 M9 实态更新为 implemented 27 / logic-only 50 / missing 59 / blocked 7（合计 143）。**待 AH/北仑确认**：
+`docs/rust/spec/known-diffs.md` §4.14 汇总 M9 非阻断差异（KD-T9.2-01..03、KD-T9.3-01..04、KD-T9.4-1..5、KD-T9.5-01..06、KD-ENV-06），另 `ui-parity-matrix.md` 已按 M9 实态更新为 implemented 27 / logic-only 50 / missing 59 / blocked 7（合计 143）。**AH/北仑确认（2026-12-30）**：接受 `known-diffs.md` §4.14 全部 M9 非阻断差异（含 Xvfb 受限键盘路径/鼠标拖拽/tooltip NOT VERIFIED、F2/Left-Right/Shift+Alt 等遗留项如实记录并留后续波次）；确认 `ui-parity-matrix.md` M9 更新统计；确认下列条款并批准放行：
 
 1. 接受 §4.14 M9 全部非阻断差异，重点：F2 内联重命名真实键盘路径 `RESTRICTED`（冻结 TreeView 缓冲入口 + headless 焦点注册限制，写回由单测覆盖）；替换第二录入框键盘 `RESTRICTED`；树节点删除键盘入口缺失（注册表无绑定，写回单测覆盖，UI 入口走 M11）；Left/Right 范围选区与 `Shift+Alt` 和弦未闭环；鼠标点击/拖拽/右键/tooltip 按 `NOT VERIFIED`（KD-ENV-04）。
 2. 确认 M9 范围仅树侧栏交互、可编辑视图、查找替换行内条与主窗端到端闭环；完整查找对话框/树右键菜单/节点属性对话框/全部匹配视图归 M11，i18n 全量/主题视觉归 M12，表格/列表/对象等富内容编辑归 M10。
@@ -75,7 +75,10 @@
 - `m9_e2e.sh` 结束 trap 清理自启 `ct-ui`/`Xvfb :98`/`openbox --sm-disable`；复核无残留 `ct-ui`/`Xvfb`/e2e openbox（仅环境自带系统 `/usr/bin/openbox --config-file /opt/gem/openbox.xml` pid 32339 未触碰）。
 - 工作树在文档收口提交后保持干净；`out/` 未入库。
 
-## 8. 收口与待放行记录（2026-12-30）
+## 8. AH/北仑放行与发布记录（2026-12-30）
 
 - 放行前集成提交 `184c62db`（T9.5 merge）；T9.2–T9.5 已合并 `reimpl`；`status.json` T9.1–T9.5 全 `done`、`last_check.exit=0`、`gates.M9.state=pending / approved_by=null`；`known-diffs.md` §4.14、`ui-parity-matrix.md`、`gate-M9.md` 已入库；文档收口后在 clean worktree 运行 `bash scripts/gate.sh M9`：`PASS M9: 5 个任务均 done 且检查通过` / `GATE M9: PASS`（exit 0）。
-- **AH/北仑放行记录**：待补（`gates.M9 = passed / approved_by: AH`、`RustCT` merge、annotated tag `m9`、推送与 `ls-remote` 复核结果）。
+- **AH 决定**：北仑/AH 于 2026-12-30 批准 M9 Gate 放行；`status.json` `gates.M9 = passed / approved_by: AH`；确认事项见 §5 与 `known-diffs.md` §4.14 确认声明。
+- **实现基线**：`reimpl` 放行前 `184c62db`（T9.5 merge）+ 文档提交 `2d0099a0`；`status.json` 的 T9.1–T9.5 均 `done`，handoff/report/verify/last_check(exit 0) 在位；`known-diffs.md` §4.14 与 `ui-parity-matrix.md` 确认声明已获确认。
+- **发布动作**：放行记录提交 `reimpl`（`docs(plan): record AH approval and release of M9 gate`）后，`reimpl` 以 `--no-ff` 合并入 `RustCT`（`Merge reimpl into RustCT for M9 gate`）；在合并提交创建 annotated tag `m9`；推送 `RustCT`、`reimpl`、tag `m9` 并 `git ls-remote` 复核一致；既有 `m7`/`m7-release`/`m8` 未移动；工作树干净、无遗留 `ct-ui`/`Xvfb`/e2e/cargo 进程。放行提交、合并提交、tag 对象/指向 SHA 与远端复核记录见飞书在线计划文档 §48 及发布汇报。
+- **后续**：M9 放行后按计划 v3.0 进入下一里程碑（M10 富内容编辑界面 / M11 对话框与附属功能 / M12 视觉与行为全量复刻）；M9 遗留 NOT VERIFIED 与 §4.14 非阻断项按计划留待后续波次补测。

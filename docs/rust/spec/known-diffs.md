@@ -274,7 +274,7 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 
 **AH/北仑确认（2026-12-29）：接受 §4.13 M8 主窗口真实外壳全部非阻断差异（KD-M8-01..07、KD-ENV-04/05）；确认 M8 范围仅主窗口真实外壳；确认鼠标点击/菜单展开/tooltip 与面板弹窗基准按 NOT VERIFIED 如实记录不阻断 Gate；批准 M8 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m8`、推送与 `ls-remote` 复核）。**
 
-### 4.14 M9 树侧栏与编辑交互闭环已知差异（A0/AV 汇总，非阻断不返工；待 AH 确认）
+### 4.14 M9 树侧栏与编辑交互闭环已知差异（AH/北仑 2026-12-30 确认接受，非阻断不返工）
 
 | 编号 | 来源 | 摘要 | 处置 |
 | --- | --- | --- | --- |
@@ -296,6 +296,9 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 | KD-T9.5-05 | T9.5 复核 | 真实窗口 `m9_e2e.sh` 已覆盖：几何 1280×780 client（整屏 1280×800）、Ctrl+F `ciao` 1/1 + 高亮、F3 迭代、键入 `PERSIST9`、Home/Shift+End、Ctrl+B（落盘 XML `weight="heavy"`）、Ctrl+N 新增节点 + 脏标记、Ctrl+S 落盘、重启持久化、Ctrl+Z/Y、Ctrl+T 定位 `b` 1/1 并切换右栏富文本；三帧 `T9.1/T9.2/T9.3` 1280×800 通过 manifest 15/15 校验（含 M8 12 条基线保留） | 闭环证据；不阻断 M9 |
 | KD-T9.5-06 | M9 沿用 | 真实 IME（B7）、跨应用剪贴板（B2）、文件选择器（B5）、终端、LaTeX（B6）、拼写（B3）、语法高亮（B4）及 Wayland（B8）沿用既有 blocked 分级，不纳入 M9 | 记录；不阻断 M9 |
 | KD-ENV-06 | M9 构建过程 | 共享 `CARGO_TARGET_DIR` 下三 worktree 并行曾出现 `ct-editor` 跨 worktree 指纹/rmeta 污染（`unresolved import ct_editor::EditablePane`）；处置：`flock /tmp/ct-cargo.lock` 内仅清 `debug/build/ct-editor`、`deps/libct_editor*`、`deps/ct_editor-*` 后串行重建，不清其它 crate；t9.2/t9.3 完成后 `ct-ui` 全量测试分别 341/390 passed；`check.sh` 最终结果见 `gate-M9.md` §2 | 环境项；不改 `scripts/m4-env.sh`，后续波次维持 flock 串行与必要清理 |
+
+
+**AH/北仑确认（2026-12-30）：接受 §4.14 M9 全部非阻断差异（KD-T9.2-01..03、KD-T9.3-01..04、KD-T9.4-1..5、KD-T9.5-01..06、KD-ENV-06），含 Xvfb 受限键盘路径/鼠标拖拽/tooltip NOT VERIFIED、F2 内联重命名/Left-Right 选区/Shift+Alt 和弦等遗留项如实记录并留后续波次；批准 M9 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m9`、推送与 `ls-remote` 复核）。**
 
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 

@@ -294,3 +294,5 @@
 | `missing` | 59 | 41.26% |
 | `blocked` | 7 | 4.90% |
 | 合计 | 143 | 100.00% |
+
+**AH/北仑确认（2026-12-30）：确认 M9 更新统计（implemented 27 / logic-only 50 / missing 59 / blocked 7，合计 143）。**
