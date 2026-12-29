@@ -274,6 +274,29 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 
 **AH/北仑确认（2026-12-29）：接受 §4.13 M8 主窗口真实外壳全部非阻断差异（KD-M8-01..07、KD-ENV-04/05）；确认 M8 范围仅主窗口真实外壳；确认鼠标点击/菜单展开/tooltip 与面板弹窗基准按 NOT VERIFIED 如实记录不阻断 Gate；批准 M8 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m8`、推送与 `ls-remote` 复核）。**
 
+### 4.14 M9 树侧栏与编辑交互闭环已知差异（A0/AV 汇总，非阻断不返工；待 AH 确认）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-T9.2-01 | T9.2/T9.5 复核 | `TreeView` 已实现箭头独立热区、行点击/Ctrl/Shift 多选、键盘 ↑↓←→/Home/End/Enter/F2、行内重命名缓冲、GPUI `on_drag`/`on_drag_move`/`on_drop` 落点提示、右键语义入口与 `TreeFilter`；Xvfb 无鼠标环境下真实指针点击/拖拽/右键/tooltip 记 `NOT VERIFIED`（沿用 KD-ENV-04，XTest 不产生 XI2 `ButtonPress`），树焦点按键直入同样受限，handler/状态机由 `tree_interactions` 31 用例覆盖 | 记录；真实鼠标走查待 XI2 可用环境补测；不阻断 M9 |
+| KD-T9.2-02 | T9.2 复核 | 右键仅提供 `TreeAction::ContextMenu` 语义入口，不造占位菜单；完整树右键菜单、节点属性对话框归 M11；F2 重命名缓冲在 `TreeView` 自有 key handler（gpui-kit 无现成文本控件，未引入 IME/富文本光标） | 记录；M11 对话框波次补齐；不阻断 M9 |
+| KD-T9.2-03 | T9.2 复核 | 树侧栏仍缺 8 条上游动作（复制/粘贴子节点、明日节点、子级继承语法、书签对话框、兄弟排序等）；`tree_node_del` 注册表无键盘绑定，删除走右键菜单/属性对话框（M11） | 记录；随 M10/M11 动作补齐；不阻断 M9 |
+| KD-T9.3-01 | T9.3 复核 | `EditablePane` 全程经 gpui-rich `dispatch_command` 用户门控，未绕过 `InteractionPolicy`，`ReadonlyPane` 零 diff；ct-editor 集成测试受未启用 gpui-kit `test-support` 限制，真实按键/策略拒绝 outcome/剪贴板往返/undo-redo/切节点串扰由 T9.5 Xvfb 端到端补齐（键入 `PERSIST9`、Home/Shift+End、Ctrl+B、Ctrl+Z/Y、保存重开） | 记录；不阻断 M9 |
+| KD-T9.3-02 | T9.3/T9.5 复核 | 剪贴板仅 gpui-rich 内建 Copy/Cut/Paste + GPUI 进程内剪贴板，未引入 `arboard`（B2 仍 blocked）；跨应用系统剪贴板/HTML/RTF/图片剪贴板未接 | 记录；待 A0 审批 `arboard` 后补；不阻断 M9 |
+| KD-T9.3-03 | T9.3 复核 | 选区投影为顶层块 1-based 行 + 块内标量字符 1-based 列，表格单元格返回 `None`（不 panic）；状态栏按 0-based `CursorPos` 转换 | 记录；表格单元格光标归 M10；不阻断 M9 |
+| KD-T9.3-04 | T9.3 复核 | 跨节点全局撤销历史不做：切换节点后编辑器内建历史重置（每节点历史独立）；跨节点撤销候选归后续波次 | 记录；不阻断 M9 |
+| KD-T9.4-1 | T9.4 复核 | `ShowAllMatches`（全部匹配对话框）未实现，`apply_action` 返回明确 unsupported error，不冒充面板；归 M11 | 记录；M11 补齐；不阻断 M9 |
+| KD-T9.4-2 | T9.4 复核 | i18n 缺 `Find`、`Replace All` 等 po key，按英文 msgid 回退；行内条中文界面出现英文回退标签（T9.2 帧可见“匹配大小写/正则表达式/查找上一个/查找下一个/关闭”已中文化，其余英文） | 记录；M12 i18n 全量补齐；不阻断 M9 |
+| KD-T9.4-3 | T9.4 复核 | 正则引擎 deferred（KD-S1）；UI 暴露开关但由 host 守卫 | 记录；不阻断 M9 |
+| KD-T9.4-4 | T9.4/T9.5 复核 | 查找条键入不实时搜索：需 Enter/F3 触发（适配器侧 fresh/iterate 分流）；完整模态查找对话框归 M11 | 记录；不阻断 M9 |
+| KD-T9.5-01 | T9.5 复核 | F2 内联重命名真实键盘路径 `RESTRICTED`：`tree_node_prop` 在 app 层仅记录状态提示（“Inline rename: press F2 in the tree…”），重命名缓冲在冻结 `TreeView` 自有 handler 内，headless 程序化 `window.focus()` 进不了 GPUI dispatch tree；`tree/ops.rs` Rename 写回与缓冲逻辑已由 T9.2 单测覆盖 | 记录；冻结 API 缺口登记，必要时后续波次回推 TreeView 暴露缓冲入口；完整属性对话框 M11；不阻断 M9 |
+| KD-T9.5-02 | T9.5 复核 | 替换条第二录入框键盘 `RESTRICTED`：Tab 焦点遍历被吞，坐标无法命中第二合成条目；Ctrl+H 后键入落入查找框。替换当前/全部写回由 ct-editor headless 测试 + `FindBarHost` 适配覆盖 | 记录；后续焦点遍历修复或 M11 对话框承接；不阻断 M9 |
+| KD-T9.5-03 | T9.5 复核 | 树节点删除键盘入口 `RESTRICTED`：注册表无 `tree_node_del` 键盘绑定；删除写回 `TreeOp::Delete`（含选中根去重）由 T9.2 单测覆盖，UI 入口走 M11 右键菜单/属性对话框 | 记录；M11 补齐；不阻断 M9 |
+| KD-T9.5-04 | T9.5 复核 | 编辑器 Left/Right 范围选区与 `Shift+Alt` 树移动和弦未闭环（Home/Shift+End 已验证）；`toggle_focus_tree_text`（Ctrl+Tab）提供树/编辑器焦点切换；点击获得编辑器焦点后的键入已验证 | 记录；后续键位补齐；不阻断 M9 |
+| KD-T9.5-05 | T9.5 复核 | 真实窗口 `m9_e2e.sh` 已覆盖：几何 1280×780 client（整屏 1280×800）、Ctrl+F `ciao` 1/1 + 高亮、F3 迭代、键入 `PERSIST9`、Home/Shift+End、Ctrl+B（落盘 XML `weight="heavy"`）、Ctrl+N 新增节点 + 脏标记、Ctrl+S 落盘、重启持久化、Ctrl+Z/Y、Ctrl+T 定位 `b` 1/1 并切换右栏富文本；三帧 `T9.1/T9.2/T9.3` 1280×800 通过 manifest 15/15 校验（含 M8 12 条基线保留） | 闭环证据；不阻断 M9 |
+| KD-T9.5-06 | M9 沿用 | 真实 IME（B7）、跨应用剪贴板（B2）、文件选择器（B5）、终端、LaTeX（B6）、拼写（B3）、语法高亮（B4）及 Wayland（B8）沿用既有 blocked 分级，不纳入 M9 | 记录；不阻断 M9 |
+| KD-ENV-06 | M9 构建过程 | 共享 `CARGO_TARGET_DIR` 下三 worktree 并行曾出现 `ct-editor` 跨 worktree 指纹/rmeta 污染（`unresolved import ct_editor::EditablePane`）；处置：`flock /tmp/ct-cargo.lock` 内仅清 `debug/build/ct-editor`、`deps/libct_editor*`、`deps/ct_editor-*` 后串行重建，不清其它 crate；t9.2/t9.3 完成后 `ct-ui` 全量测试分别 341/390 passed；`check.sh` 最终结果见 `gate-M9.md` §2 | 环境项；不改 `scripts/m4-env.sh`，后续波次维持 flock 串行与必要清理 |
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。
