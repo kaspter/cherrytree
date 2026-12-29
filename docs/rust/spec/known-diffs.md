@@ -257,6 +257,21 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 **KD-PKG-01/02 闭环（2026-12-28，干净 Ubuntu 22.04 CI）**：首次 CI `dpkg -i` 暴露 `Architecture: any` 缺陷，已修复为 `Architecture: amd64`（`0d974b6e`）并补登 `packaging/deb/copyright` Rust 署名（`889b5138`）；Release `m7-release` 已重打包（tag 未移动）为 stripped release `.deb`（12,244,544 B，sha256 `4a371cb9…e70827`，Architecture amd64，GLIBC 2.35），run `52320301989` 在干净 ubuntu-22.04 完成 `dpkg -i`、`dpkg -s`、15s Xvfb 启动存活与 `dpkg -r` 卸载全部通过，完整日志 `docs/rust/reports/ci-install-verify-m7-release.log`。KD-PKG-01 原“debug 未 strip / 干净容器阻塞”项已由 release 重打包与 CI 干净 Ubuntu 安装复验闭环；KD-PKG-02 的 soname→包名映射已在真实 `dpkg -i` 安装中验证，`changelog`/desktop `Exec --new_window`/AppImage/snap 等扩展项仍按原记录留待后续打包迭代（非阻断）。`m7`/`m7-release` tag 均未移动。
 
 
+### 4.13 M8 主窗口真实外壳已知差异（按北仑提速规则登记，非阻断不返工；待 AH 确认）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-M8-01 | T8.1 C/AV + 集成 | 主窗五区域真实布局已落地；观察项：`app.rs` 中标题/路径 `expect` 防御待收敛、`resolve_close(SaveAndClose)` 语义与上游确认待补、中文截图与英文截图曾同字节（`书签`等状态栏硬编码文案后在 T8.6 改走 `I18n::tr`）、`load_document` 初始化路径重复 | 记录；M9 可编辑/多文档接线时统一治理，不阻断 M8 |
+| KD-M8-02 | T8.2 C/AV | 菜单 10 顶层/子菜单/分隔符/快捷键/可用性/本地化已接线；二级子菜单为内联常显而非 hover 弹层；面板固定宽 300px 未右对齐，右侧菜单可能视口溢出；`Missing` 命令描述/图标缺失；功能键小写 `f1/f2` 归一化根因在 `keys.rs`；闭包谓词为启动快照 | 记录；hover 子菜单/实时可用性与键名归一化随 M9–M12 补齐；菜单点击/展开因 X11 限制记 NOT VERIFIED（KD-ENV-04） |
+| KD-M8-03 | T8.3 C/AV | 工具栏 icon-only、SVG 着色修复、本地化与禁用谓词已落地；缺图标防御回退 label；label 本地化按剥离助记符 msgid，部分 zh 标签缺译回退英文；模型层/视图层谓词重复求值；`tree/view.rs` 同构 SVG 着色路径存在父级颜色不继承隐患（未在本任务写域） | 记录；tooltip 悬停/真实点击 NOT VERIFIED（KD-ENV-04）；树图标走查归 M9 |
+| KD-M8-04 | T8.4 C/AV | 状态栏与标题栏模型/视图挂载完成；进度条/停止按钮槽位保留但隐藏；光标行列回传归 M9；菜单栏隐藏快捷键标签解析归 T8.6；多文件目录标题口径未做专用分支；字数按空白分词、时间戳 UTC 格式化、缩放级别等上游字段未落地；品牌版本沿用 `CARGO_PKG_VERSION`（0.1.0）而非 `CT_VERSION`；空名/空目录分隔符守卫与缺动作 `"?"` 口径待补 | 记录；后续状态字段/多文件/时间本地化随 M9–M12 补齐 |
+| KD-M8-05 | T8.5 C/AV | 主题注册/默认方案常量/`TreePalette`、22 类 42 条 CSS 声明、6 FontRole、动作→图标映射与缺口表已落地；变体类折叠、Win32 进度条规则省略、CSS 条数与上游 43 条的口径偏差、上游行号轻微漂移；编辑器深色主题未接入（归 M12）；仅消费主窗所需主题/CSS/图标/字体 | 记录；非阻断，M12 全量视觉波次对齐 |
+| KD-M8-06 | T8.6 C/AV | 命令接线 `wiring.rs`（`CommandRouter`/6 个 Ready 含 `command_palette`/`Availability`/`is_ready`）、主窗挂载、根焦点修复、面板 overlay 已落地；菜单/工具栏可用性为启动快照；面板打开时根处理器优先转发导致 Ctrl/Alt/Platform/Function 组合键被吞（如重复 Ctrl+Shift+P 不能切换关闭）；面板中文过滤按英文 msgid 子串匹配、中文标签未命中；目录键 `_` 前缀缺口回退英文；Esc 关闭帧未入库；历史 `c15c32da` 曾越域改 `main.rs`，已由 `ef2e43c5` 还原；全量测试缺口按 KD-ENV-05 处理 | 记录；组合键让渡/中文过滤/滚动视口归后续 i18n 与交互波次；不阻断 M8 |
+| KD-M8-07 | T8.7 C/AV | `PaletteView` 真实 GPUI 面板、实时过滤/六级评分/高亮/↑↓/Enter 激活/Esc 关闭/非 Enabled 不可激活已接线；图标列未渲染；译文标签高亮偏移；空白归一化口径偏宽；Delete/Backspace 同处理；无滚动视口/IME/粘贴/右键菜单；合成字符串未入目录；面板弹窗无原版基准截图（`NOT VERIFIED`） | 记录；i18n/滚动/输入法随后续波次；不阻断 M8 |
+| KD-ENV-04 | M8 全体 + A0 | 真实截图环境 `Xvfb 1280x800x24 + openbox` 下 `gpui-pre-linux 0.3.12` 只处理 XI2 `XinputButtonPress`，XTest 注入鼠标点击不触达 GPUI（xev 证核心 ButtonPress 送达）→ 鼠标点击、菜单下拉展开、子菜单、tooltip 悬停均记 `NOT VERIFIED`，未冒充 PASS；键盘路径在根视图 `Focusable`+首帧 `focus` 后经 `xdotool key/type` 真实生效（F12/Ctrl+Shift+P/过滤/Enter/激活/Esc）。共享 target 继续 `source scripts/m4-env.sh` + `flock /tmp/ct-cargo.lock` 串行，`/tmp/ct-ui-lib` 符号链接需在位 | 环境项；菜单 deferred 覆盖层由模型测试+静态核对+真实帧可见性佐证，真实鼠标走查待 XI2 可用环境补测 |
+| KD-ENV-05 | M8 Gate 前 | `cargo test -p ct-ui --offline --locked` 单测试二进制 LTO 链接极慢（曾 2400s 超时停在编译/链接阶段）；最终集成态 `e37681a8` 已补跑：ct-ui 全量 **310 passed / 0 failed**（19 test result 行），`check.sh` **1074 passed / 0 failed / 0 ignored**（71 test result 行）；日志 `/tmp/ct-ui-fulltest-m8-final.log`、`/tmp/ct-m8-check.log`，详情 `docs/rust/reports/gate-M8.md` §2 | 闭环；旧态 292 passed 仅作历史，不替代最终态证据 |
+
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。

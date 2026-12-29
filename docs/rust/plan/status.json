@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-29T03:05:00+08:00",
+  "updated_at": "2026-12-29T11:36:47+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v3.0",
   "integration_branch": "reimpl",
@@ -1000,29 +1000,39 @@
     },
     "T8.6": {
       "milestone": "M8",
-      "state": "todo",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T8.6",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T8.6.md",
       "report": "docs/rust/reports/T8.6.md",
-      "last_check": null,
-      "blocker": null
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --lib && cargo test -p ct-ui --test command_wiring && cargo test -p ct-ui --test shell && cargo clippy -p ct-ui --all-targets -- -D warnings && smoke",
+        "exit": 0,
+        "report": "docs/rust/reports/T8.6.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T8.6.md"
     },
     "T8.7": {
       "milestone": "M8",
-      "state": "todo",
+      "state": "done",
       "owner": "W1",
       "branch": "agent/T8.7",
       "au_planned": 3,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 3,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T8.7.md",
       "report": "docs/rust/reports/T8.7.md",
-      "last_check": null,
-      "blocker": null
+      "last_check": {
+        "cmd": "cargo test -p ct-ui --lib && cargo test -p ct-ui --test command_palette_i18n && cargo test -p ct-ui --test i18n && cargo clippy -p ct-ui --all-targets -- -D warnings && smoke",
+        "exit": 0,
+        "report": "docs/rust/reports/T8.7.md"
+      },
+      "blocker": null,
+      "verify": "docs/rust/reports/verify-T8.7.md"
     },
     "T7.3": {
       "milestone": "M7",
