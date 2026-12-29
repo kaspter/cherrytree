@@ -14,7 +14,9 @@
 #![forbid(unsafe_code)]
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
+use ct_ui::command_palette::{PaletteModel, PaletteRowState};
 use ct_ui::commands::CommandRegistry;
 use ct_ui::i18n::{I18n, StdEnv};
 use ct_ui::menu_bar::{ItemState, MenuModel, ResolvedNode};
@@ -113,6 +115,58 @@ fn localized_toolbar_model_builds_with_catalog() {
             );
         }
     }
+}
+
+#[test]
+fn palette_model_projects_router_availability() {
+    let sensitivity = RuntimeSensitivity {
+        document_open: true,
+        node_editable: true,
+    };
+    let router = router(sensitivity);
+    let palette_router = router.clone();
+    let mut model = PaletteModel::from_registry(router.registry()).expect("palette builds");
+    model.set_availability(Arc::new(move |id: &str| {
+        match palette_router.availability(id) {
+            Availability::Enabled => PaletteRowState::Enabled,
+            Availability::Disabled => PaletteRowState::Disabled,
+            Availability::Pending => PaletteRowState::Pending,
+            Availability::Unknown => PaletteRowState::Unknown,
+        }
+    }));
+
+    let entries = model.entries();
+    assert!(
+        !entries.is_empty(),
+        "palette should expose registry commands"
+    );
+    for entry in &entries {
+        match router.availability(entry.id) {
+            Availability::Enabled => {
+                assert_eq!(entry.state, PaletteRowState::Enabled, "{}", entry.id);
+                assert!(entry.is_enabled());
+            }
+            Availability::Disabled => {
+                assert_eq!(entry.state, PaletteRowState::Disabled, "{}", entry.id);
+                assert!(!entry.is_enabled());
+            }
+            Availability::Pending => {
+                assert_eq!(entry.state, PaletteRowState::Pending, "{}", entry.id);
+                assert!(!entry.is_enabled());
+            }
+            Availability::Unknown => {
+                assert_eq!(entry.state, PaletteRowState::Unknown, "{}", entry.id);
+                assert!(!entry.is_enabled());
+            }
+        }
+    }
+
+    let palette = entries
+        .iter()
+        .find(|row| row.id == "command_palette")
+        .expect("command_palette present in palette");
+    assert_eq!(palette.state, PaletteRowState::Enabled);
+    assert!(palette.is_enabled());
 }
 
 #[test]
@@ -300,6 +354,7 @@ fn accelerator_round_trips_to_same_id() {
         ("<control>s", "ct_save"),
         ("F9", "toggle_show_tree"),
         ("F12", "toggle_show_menubar"),
+        ("<control><shift>p", "command_palette"),
     ];
     for (binding, expected) in checks {
         let parsed = ct_ui::keys::KeyBinding::parse(binding).expect("binding parses");
