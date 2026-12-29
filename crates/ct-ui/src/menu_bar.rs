@@ -21,7 +21,7 @@ use std::sync::Arc;
 
 use gpui_kit::{
     BoxShadow, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render, Rgba,
-    Styled, Window, div, point, px,
+    Styled, Window, deferred, div, point, px,
 };
 
 use crate::commands::CommandRegistry;
@@ -1390,23 +1390,26 @@ pub trait MenuSink: Send + Sync + 'static {
 // ---------------------------------------------------------------------------
 
 const TOP_PADDING_X: f32 = 8.0;
-const TOP_PADDING_Y: f32 = 4.0;
+const TOP_PADDING_Y: f32 = 5.0;
 const ITEM_PADDING_X: f32 = 10.0;
 const ITEM_PADDING_Y: f32 = 4.0;
 const DISABLED_ALPHA: f32 = 0.45;
 /// Dropdown panel width; upstream GTK menus land in the 280–320 px range.
 const PANEL_WIDTH: f32 = 300.0;
-/// Approximate top button height (vertical padding plus one text line).
-const TOP_BUTTON_HEIGHT: f32 = 24.0;
+/// Approximate top button height (vertical padding plus one text line); also
+/// the panel's top offset under its owning button.
+const TOP_BUTTON_HEIGHT: f32 = 26.0;
 
 /// GPUI menu bar view: top-level row plus an absolutely positioned dropdown
 /// panel for the open menu.
 ///
 /// The panel floats above the toolbar/body region and does not push the
-/// surrounding layout down. Opening a menu toggles the panel; activating an
-/// available action forwards its id to the sink and closes the panel.
-/// Popup-window grab, hover-to-open nested submenus and runtime checked state
-/// are refined during T8.6 shell integration.
+/// surrounding layout down. It is wrapped in a deferred draw so it paints
+/// after ordinary content (priority 1); its hitbox still registers in the
+/// dispatch tree, so panel rows remain clickable. Opening a menu toggles the
+/// panel; activating an available action forwards its id to the sink and
+/// closes the panel. Popup-window grab, hover-to-open nested submenus and
+/// runtime checked state are refined during T8.6 shell integration.
 pub struct MenuBarView {
     model: MenuModel,
     sink: Option<Arc<dyn MenuSink>>,
@@ -1498,11 +1501,16 @@ impl MenuBarView {
 
     fn render_top(&self, index: usize, top: &ResolvedTop, entity: &Entity<Self>) -> Div {
         let button = self.render_top_button(index, top, entity);
+        // The panel is a deferred draw: it prepaints and registers its hitbox
+        // in the dispatch tree alongside normal elements, but paints after all
+        // ordinary content, so it floats above the toolbar/body instead of
+        // being covered by a later sibling region. Priority 1 keeps it above
+        // any other deferred content.
         let panel = self
             .open
             .filter(|open| *open == index)
             .and_then(|_| self.model.top.get(index))
-            .map(|top| self.render_panel(&top.children, entity));
+            .map(|top| deferred(self.render_panel(&top.children, entity)).with_priority(1));
         div().relative().child(button).children(panel)
     }
 
