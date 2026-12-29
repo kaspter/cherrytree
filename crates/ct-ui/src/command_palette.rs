@@ -10,6 +10,8 @@
 //! No view, window or document type is held here; the adapter owns all
 //! widget assembly.
 
+use std::sync::Arc;
+
 use crate::commands::CommandRegistry;
 
 /// A palette row derived from a registered command.
@@ -22,6 +24,56 @@ pub struct PaletteCommand {
     pub label: &'static str,
     pub icon: &'static str,
     pub accelerator: String,
+}
+
+/// Runtime dispatchability of a palette row, mirrored from the shell router
+/// (T8.6 `CommandRouter::availability`). The palette model itself never
+/// dispatches; it only reports the state the view renders dimmed / marked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaletteRowState {
+    /// Ready backend and the document / read-only gate passes: dispatch allowed.
+    Enabled,
+    /// Ready backend but the runtime gate currently blocks it.
+    Disabled,
+    /// Registered, but the action body belongs to a later wave (M9–M11):
+    /// rendered disabled / marked missing; no fake handler attached.
+    Pending,
+    /// No registry entry for the id (not reachable from registry-derived rows).
+    Unknown,
+}
+
+/// Availability predicate injected by the shell (T8.6 router).
+///
+/// Returns the [`PaletteRowState`] for a command id. The palette never
+/// evaluates router readiness itself; it forwards the id through the
+/// activation callback after rendering.
+pub type AvailabilityCheck = Arc<dyn Fn(&str) -> PaletteRowState + Send + Sync + 'static>;
+
+/// A resolved palette row ready for rendering: command metadata, runtime
+/// availability and the case-insensitive highlight intervals for the filter
+/// words over label and category.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaletteEntry {
+    /// Registry original sequence number; tie-breaker for equal scores.
+    pub order: usize,
+    pub id: &'static str,
+    pub category: String,
+    pub label: String,
+    pub icon: &'static str,
+    pub accelerator: String,
+    /// Runtime dispatchability reported by the injected availability check.
+    pub state: PaletteRowState,
+    /// Byte ranges of the filter words inside [`Self::label`] (highlight).
+    pub label_highlight: Vec<(usize, usize)>,
+    /// Byte ranges of the filter words inside [`Self::category`] (highlight).
+    pub category_highlight: Vec<(usize, usize)>,
+}
+
+impl PaletteEntry {
+    /// Whether the row may be activated in the current shell state.
+    pub fn is_enabled(&self) -> bool {
+        self.state == PaletteRowState::Enabled
+    }
 }
 
 /// Normalized search filter: the collapsed/trimmed/lowercased raw string and
@@ -72,11 +124,23 @@ pub enum PaletteOutcome {
 }
 
 /// Filtered, scored and selected command list state.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PaletteModel {
     commands: Vec<PaletteCommand>,
     filter: PaletteFilter,
     selected: usize,
+    availability: Option<AvailabilityCheck>,
+}
+
+impl std::fmt::Debug for PaletteModel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PaletteModel")
+            .field("commands", &self.commands)
+            .field("filter", &self.filter)
+            .field("selected", &self.selected)
+            .field("availability", &self.availability.is_some())
+            .finish()
+    }
 }
 
 impl PaletteModel {
@@ -109,7 +173,20 @@ impl PaletteModel {
                 words: Vec::new(),
             },
             selected: 0,
+            availability: None,
         })
+    }
+
+    /// Inject the shell router availability predicate (T8.6). Rows are then
+    /// classified [`PaletteRowState::Pending`] / [`PaletteRowState::Disabled`]
+    /// / [`PaletteRowState::Enabled`] for the view to dim and mark.
+    pub fn set_availability(&mut self, check: AvailabilityCheck) {
+        self.availability = Some(check);
+    }
+
+    /// Current normalized filter (raw string + words).
+    pub fn filter(&self) -> &PaletteFilter {
+        &self.filter
     }
 
     /// Normalize the filter and reset the selection to the first result.
@@ -130,6 +207,34 @@ impl PaletteModel {
             .collect();
         scored.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         scored.into_iter().map(|(_, _, command)| command).collect()
+    }
+
+    /// Visible rows projected for rendering: command metadata, availability
+    /// state and highlight intervals for the current filter words.
+    pub fn entries(&self) -> Vec<PaletteEntry> {
+        self.results()
+            .into_iter()
+            .map(|command| {
+                let state = self
+                    .availability
+                    .as_ref()
+                    .map(|check| check(command.id))
+                    .unwrap_or(PaletteRowState::Enabled);
+                let label_highlight = highlight_intervals(command.label, &self.filter.words);
+                let category_highlight = highlight_intervals(command.category, &self.filter.words);
+                PaletteEntry {
+                    order: command.order,
+                    id: command.id,
+                    category: command.category.to_owned(),
+                    label: command.label.to_owned(),
+                    accelerator: command.accelerator.clone(),
+                    icon: command.icon,
+                    state,
+                    label_highlight,
+                    category_highlight,
+                }
+            })
+            .collect()
     }
 
     /// Select the first visible row.
@@ -156,6 +261,11 @@ impl PaletteModel {
     pub fn selected(&self) -> Option<&PaletteCommand> {
         let results = self.results();
         results.get(self.selected).copied()
+    }
+
+    /// Selected command id, if any visible row exists.
+    pub fn selected_id(&self) -> Option<&'static str> {
+        self.selected().map(|command| command.id)
     }
 
     /// Activate the selected row; returns its command id, or `None` when the
@@ -255,9 +365,52 @@ fn normalize_filter(raw: &str) -> PaletteFilter {
 
 /// Port of `CtStrUtil::contains_words` (`ct_misc_utils.h:442-452`): when
 /// `require_all` is true every word must be present; otherwise any match hits.
+/// An empty word list reports `require_all` (true for the all-words level,
+/// false for the any-word level), matching the upstream loop's tail return.
 fn contains_words(text: &str, words: &[String], require_all: bool) -> bool {
-    words.iter().all(|word| text.contains(word.as_str()))
-        || (!require_all && words.iter().any(|word| text.contains(word.as_str())))
+    for word in words {
+        if text.contains(word.as_str()) {
+            if !require_all {
+                return true;
+            }
+        } else if require_all {
+            return false;
+        }
+    }
+    require_all
+}
+
+/// Case-insensitive byte intervals of every filter word occurrence in `text`
+/// (`ct_misc_utils.h:462` `highlight_words`, markup aside). Overlapping and
+/// adjacent matches are merged; the view renders the highlighted segments.
+pub fn highlight_intervals(text: &str, words: &[String]) -> Vec<(usize, usize)> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let lower = text.to_lowercase();
+    let mut intervals: Vec<(usize, usize)> = Vec::new();
+    for word in words {
+        if word.is_empty() {
+            continue;
+        }
+        let needle = word.to_lowercase();
+        let mut from = 0usize;
+        while let Some(start) = lower[from..].find(&needle) {
+            let start = from + start;
+            let end = start + needle.len();
+            intervals.push((start, end));
+            from = end;
+        }
+    }
+    intervals.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (start, end) in intervals {
+        match merged.last_mut() {
+            Some(last) if start <= last.1 => last.1 = last.1.max(end),
+            _ => merged.push((start, end)),
+        }
+    }
+    merged
 }
 
 #[cfg(test)]
