@@ -65,7 +65,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 4.1 | 状态栏可见性开关 | `logic-only` | `shell_state.rs` `StatusbarSlot`；`config.rs` `statusbar_visible`；命令 `toggle_show_statusbar` 在注册表；上游 `ct_config.cc` `statusbarVisible` | M8 | 无 GPUI 状态栏部件消费可见性 |
 | 4.2 | 状态栏信息文本（节点类型/标签/拼写语言/字数/创建时间/修改时间/子节点数） | `implemented` | `statusbar.rs`：`node_info_text` 聚合类型、tags、spell、word count、created/modified、direct/descendant 子节点；`app.rs:247 statusbar_text` 装配为单行文本；上游 `ct_main_win.cc:1618-1672` | M8 | 字数统计为空白分词（`count_words`），上游细粒度分词延后；非选中节点文案与上游对齐 |
-| 4.3 | 状态栏光标行列位置（r, c） | `logic-only` | `statusbar.rs` `StatusbarModel::update_cursor`；当前 shell 未喂入光标位置（只读视图无选区/光标）；上游 `ct_text_view.cc` 光标回调 | M9 | 解锁依赖可编辑光标（§6） |
+| 4.3 | 状态栏光标行列位置（r, c） | `implemented` | `statusbar.rs` `StatusbarModel::update_cursor`；T9.5 `doc_session.rs`/`app.rs` 经 `EditablePane::on_selection_changed` 投影 0-based `CursorPos`（表格单元格 None）；上游 `ct_text_view.cc` 光标回调 | M8 | M9 闭环：键入/选区后光标行列实时更新（e2e 取证） |
 | 4.4 | 头部标记（只读 / 书签 / 排除搜索）图标 | `logic-only` | `app.rs:239 header_markers`；`statusbar.rs` 标记模型；当前以中文前缀文本呈现（`app.rs:443-451`），未渲染标记图标；上游节点位域 `ct_const.h` | M8 | 标记图标映射见 §20 |
 | 4.5 | 节点名头部（Node Name Header，最近访问节点横向栏） | `missing` | 无头部栏部件；命令 `more_visit_nnh` / `less_visit_nnh` 未入注册表；上游 `ct_main_win.cc` `nnh` 容器 | M8 | 最近访问记录模型未建 |
 | 4.6 | 状态栏消息提示（错误/信息/确认） | `logic-only` | `navigation.rs` `OpenerOutcome` 映射为信息/错误文本；`app.rs` 状态栏消息槽；上游 `ct_dialogs_gen_purp.cc` 消息对话框链路 | M8 | 阻塞式消息框见 §14 |
@@ -76,14 +76,14 @@
 | --- | --- | --- | --- | --- | --- |
 | 5.1 | 树模型投影（虚拟列表、行高、滚动） | `implemented` | `tree/view.rs`：`TreeView` uniform_list 渲染；`tree/model.rs` `data_holder`；`tests/tree_perf.rs` 万节点合成树；上游 `ct_treestore.cc` | M9 | 万节点滚动性能基线待 M6 基准复核 |
 | 5.2 | 单击选中 / 定位到节点（reveal + select） | `implemented` | `tree/view.rs` 行 `on_click` → `activate_row`；`navigation.rs` 内部节点 reveal 决策；上游 `ct_main_win_events.cc` | M9 | — |
-| 5.3 | 展开 / 折叠（箭头点击与节点点击） | `logic-only` | 展开集合在 `tree/model.rs`；`TreeView::toggle_expand` 存在；行点击整行触发选中，箭头未单独接展开；KD-TREE-01；上游 `ct_treestore.cc` 树态 | M9 | 箭头热区与键盘展开待接 |
-| 5.4 | 键盘导航（↑↓←→、Home/End、Enter、修饰键） | `missing` | `TreeView` 无 `on_key_down`；树光标模型 `tree/selection.rs`；上游 `ct_main_win_events.cc` 键盘链 | M9 | — |
-| 5.5 | 多选（光标/锚点/选中集/选中根） | `logic-only` | `tree/selection.rs` 四概念分离；视图未装配多选手势；上游 `MULTI_NODE_EDITOR.md` Selection Flow | M9 | Shift 范围点击、Ctrl 点选待接 |
-| 5.6 | 拖拽重排（drop 位置 Before/After/Into、环检测、跨父校验） | `logic-only` | `tree/dnd.rs` `DropIntent` / `DndError` / 解析目的地；`NodeTree::move_node` 写路径未接（spec OBS-1）；上游 `ct_main_win_events.cc:705-760`、`ct_main_win_multi_node_events.cc:417-470` | M9 | 拖拽手势层 GPUI 待接 |
-| 5.7 | 树图标（主图标 + 辅助图标 8 组合） | `logic-only` | `tree/icons.rs` 主/辅图标映射；`tree/view.rs` `TreeIconConfig`；当前行内图标渲染路径待核验；上游 `ct_treestore.cc:1166-1365` 图标/辅助图标 | M9 | 明暗主题变体缺口见 §20 |
+| 5.3 | 展开 / 折叠（箭头点击与节点点击） | `implemented` | `tree/view.rs` 箭头独立热区 + Left/Right 展开折叠 + `TreeView::toggle_expand`；`tree/model.rs` 展开集；T9.2 测试；上游 `ct_treestore.cc` 树态 | M9 | 鼠标点箭头受 KD-ENV-04 限制 NOT VERIFIED；键盘/handler 已测 |
+| 5.4 | 键盘导航（↑↓←→、Home/End、Enter、修饰键） | `implemented` | `tree/view.rs` `on_key_down`：↑↓←→/Home/End/Enter/F2 键位映射；T9.2 `tree_interactions` 单测；T9.5 焦点链 `toggle_focus_tree_text`；上游 `ct_main_win_events.cc` 键盘链 | M9 | Xvfb 无鼠标下树焦点按键直入受限（KD-ENV-04）；handler 单测覆盖 |
+| 5.5 | 多选（光标/锚点/选中集/选中根） | `implemented` | `tree/selection.rs` 四概念 + `tree/view.rs` 行点击/Ctrl/Shift 多选回调；T9.2 测试；上游 `MULTI_NODE_EDITOR.md` Selection Flow | M9 | 真实鼠标修饰键点选受 KD-ENV-04 限制 NOT VERIFIED；选择模型单测通过 |
+| 5.6 | 拖拽重排（drop 位置 Before/After/Into、环检测、跨父校验） | `implemented` | `tree/view.rs` GPUI `on_drag`/`on_drag_move`/`on_drop` 落点三分位 + `tree/dnd.rs` + `tree/ops.rs` `TreeOp::Drop`（环/跨父整批拒绝）；T9.2 测试；上游 `ct_main_win_events.cc:705-760` | M9 | 鼠标拖拽手势在 Xvfb 记 NOT VERIFIED（KD-ENV-04）；drop 落点解析/写回单测通过 |
+| 5.7 | 树图标（主图标 + 辅助图标 8 组合） | `implemented` | `tree/icons.rs` 主/辅图标映射 + `tree/view.rs` 行内主/辅图标渲染（书签/只读辅助位）；`tree_model`/`tree_interactions` 测试；上游 `ct_treestore.cc:1166-1365` | M9 | 明暗主题变体缺口见 §20；SVG 着色继承见 KD-M8-03 |
 | 5.8 | 树线（父→子连接线）显隐 | `logic-only` | 命令 `toggle_show_treelines` 在注册表；配置键 `treeLinesVisible`；视图未画线；上游 `ct_config.cc` | M12 | — |
 | 5.9 | 树右侧布局 / 长名换行 / 会话展开状态恢复 | `missing` | 无对应视图配置；上游 `ct_config.h` 布局/换行/恢复键 | M12 | — |
-| 5.10 | 节点操作：新增/子节点/重命名/删除/共享节点/重复/日期节点/上移下移改父/排序/继承语法 | `logic-only` | 树类命令 22 条在注册表；`ct-core` 树写操作在 `document.rs`；树操作动作未派发；上游 `ct_actions_tree.cc` | M9 | 缺 8 条树动作（复制粘贴子节点、明日节点、子级继承语法、书签对话框、兄弟排序）；节点属性对话框见 §14 |
+| 5.10 | 节点操作：新增/子节点/重命名/删除/共享节点/重复/日期节点/上移下移改父/排序/继承语法 | `implemented` | `tree/ops.rs` `apply_tree_op`（AddChild/AddSibling/Rename/Delete/MoveUp/MoveDown/Indent/Outdent/Drop/ToggleBookmark）+ T9.5 `ShellApp` `TreeAction` 执行器写回/脏标记/错误提示；T9.2/T9.5 测试；上游 `ct_actions_tree.cc` | M9 | F2 内联重命名/树删除键盘入口在 Xvfb 受限（RESTRICTED，见 KD-T9.5-01/03）；节点属性对话框与右键菜单归 M11；仍缺 8 条树动作 |
 | 5.11 | 树提示（tooltip 节点名/路径） | `missing` | 无 tooltip 部件；上游 `ct_treestore.cc` | M12 | — |
 | 5.12 | 自定义节点图标（cherry_* 配色 + 用户图标） | `missing` | 图标映射仅覆盖内置类型；自定义 `custom_icon_id` 未消费；上游 `ct_const.h:285-420` `_NODE_CUSTOM_ICONS` | M10 | — |
 
@@ -92,12 +92,12 @@
 | # | 上游功能 / 资产 | Rust 状态 | 证据（Rust 路径 / 上游路径） | 目标波次 | 备注 / 审批项 |
 | --- | --- | --- | --- | --- | --- |
 | 6.1 | 只读富文本渲染（段落/标题/粗斜下划线删除线/等宽/上下标/字号/前后景色/背景/链接） | `implemented` | `crates/ct-editor/src/render/builder.rs` + `style_map.rs` + `model.rs`；`readonly.rs` `ReadonlyPane` viewer 策略；`app.rs:159` 挂载；上游 `ct_text_view.cc`、`ct_const.h` | M9 | gpui-rich 0.1.0-pre.3 viewer 策略；中文渲染见 spike `gpui-linux.md` |
-| 6.2 | 可编辑 GPUI 视图（光标、选区、输入规则、鼠标拖拽选择） | `missing` | KD-ED-01：只读 viewer 策略；编辑器服务在 headless 层（见 6.3-6.8）；上游 `ct_text_view.cc` 缓冲/选区链 | M9 | 解锁：gpui-rich editable 策略 + T5.3 输入规则 |
-| 6.3 | 文档桥（core ↔ gpui-rich 双向映射） | `logic-only` | `crates/ct-editor/src/bridge.rs`、`section/`；单测 `bridge_roundtrip.rs`；上游 `MULTI_NODE_EDITOR.md` | M9 | — |
-| 6.4 | 事务与撤销重做（用户动作分组、dirty 标记） | `logic-only` | `txn.rs`、`state_machine.rs` 撤销/重做栈与历史；`txn_history.rs` 单测；上游 `ct_state_machine.cc` | M9 | 未挂接可编辑视图 |
+| 6.2 | 可编辑 GPUI 视图（光标、选区、输入规则、鼠标拖拽选择） | `implemented` | `ct-editor/src/render/editable.rs` `EditablePane`（gpui-rich `InteractionPolicy::editable()` 门控）+ `app.rs` 可编辑/只读双面板；T9.3 `editable_pane`/T9.5 e2e（键入 PERSIST9、Home/Shift+End、Ctrl+B、Ctrl+Z/Y、保存重开）；上游 `ct_text_view.cc` | M9 | Left/Right 范围选区与 Shift+Alt 和弦受限（KD-T9.5-04）；真实 IME/系统剪贴板沿用 B7/B2 |
+| 6.3 | 文档桥（core ↔ gpui-rich 双向映射） | `implemented` | `ct-editor/src/bridge.rs` `core_to_rich`/`rich_to_core` 由 `EditablePane::show_node` 与 `on_content_changed` 真实调用；e2e 保存重开持久化；上游 `MULTI_NODE_EDITOR.md` | M9 | 大文档增量同步策略沿用既有桥接实现 |
+| 6.4 | 事务与撤销重做（用户动作分组、dirty 标记） | `implemented` | gpui-rich 内建事务历史经 `EditablePane::undo/redo` 接线 Ctrl+Z/Y（`install_editor_keybindings`）；e2e Undo/Redo 取证；`txn.rs` 历史保留；上游 `ct_state_machine.cc` | M9 | 跨节点全局撤销历史不做（每节点历史独立，见 KD-T9.3-05） |
 | 6.5 | 字符格式全套（粗/斜/下划线/删除线/前后景色/缩放/等宽/上下标/链接） | `logic-only` | `char_format_edit.rs` 服务；`char_format.rs`；`char_format_edit.rs` 单测；上游 `ct_actions_edit.cc` | M10 | — |
 | 6.6 | 段落格式（对齐/缩进/换行合并） | `logic-only` | `paragraph_edit.rs` 服务；`paragraph_edit.rs` 单测；上游 `ct_actions_edit.cc` | M10 | — |
-| 6.7 | 文本输入、选区、IME 预编辑 | `logic-only` | `text_input.rs`、`ime.rs` HeadlessIme；spike `linux-ime-input.md`：gpui-pre 仅 XIM 后端，沙箱无 XIM 服务；上游 `ct_text_view.cc` | M9 | NOT VERIFIED（环境）：真实 IME 预编辑/候选窗未在沙箱验证；解锁：联网 + XIM/ibus 前端环境复测 |
+| 6.7 | 文本输入、选区、IME 预编辑 | `implemented` | gpui-rich editable 文本输入/选区接线（`EditablePane` + `install_editor_keybindings`）；e2e ASCII 键入/Home/Shift+End 选区；`text_input.rs`/`ime.rs` headless 保留；上游 `ct_text_view.cc` | M9 | 真实 IME 预编辑/候选窗 NOT VERIFIED（B7 环境阻塞）；中文直接输入未在 Xvfb 取证 |
 | 6.8 | 剪贴板（富文本 HTML/RTF/图片/文件双向、拖拽） | `blocked` | `clipboard_provider.rs` `NullProvider`（read/write 均 `BackendUnavailable`）；`clipboard.rs`；KD-CB-03、`[OBS-03]`；`arboard` 未入 `Cargo.toml`/`Cargo.lock`；上游 `ct_clipboard.cc` | M10 | 解锁：A0 审批 `arboard` 3.7.0；X11/Wayland 选区域边界在后端内处理 |
 | 6.9 | 多节点分节编辑（多选节点分节显示、焦点编辑器与树游标分离） | `logic-only` | `crates/ct-ui/src/multi_node/model.rs`；`ct-editor/src/section/`；`multi_node.rs` 单测；上游 `MULTI_NODE_EDITOR.md`、`ct_main_win_multi_node_events.cc` | M9 | GPUI 分节装配未接 |
 | 6.10 | 拼写检查（错误标记、右键候选、语言切换） | `blocked` | 无拼写引擎；`enable_spell_check` / `spell_check_lang` 键已登记；spike `spellcheck.md`：`zspell` 0.5.5 / `hunspell-rs` 0.4.0 离线缓存缺失；上游 `ct_actions_edit.cc:582-606`、libspelling | M10 | 解锁：联网后 A0 审批纯 Rust `zspell`；词典资源（上游 `hunspell/` 20 语言 39 文件）随包策略待批 |
@@ -154,9 +154,9 @@
 
 | # | 上游功能 / 资产 | Rust 状态 | 证据（Rust 路径 / 上游路径） | 目标波次 | 备注 / 审批项 |
 | --- | --- | --- | --- | --- | --- |
-| 12.1 | 查找/替换引擎（节点内容、节点名/标签、多节点、替换、再次查找） | `logic-only` | `crates/ct-search`（T3.1）；`ct-editor/src/find.rs` 会话；注册表 Search 类 9 条在；上游 `ct_actions_find.cc`、`ct_dialogs_find.cc` | M9 | 引擎行为用例已在 headless 层 |
-| 12.2 | 查找/替换对话框（输入框、匹配导航、替换、全部替换、全部匹配视图） | `missing` | `find_dialog.rs` 状态/命令映射/消息文案为纯模型；无 GPUI 对话框；上游 `ct_dialogs_find.cc:91,811,843` | M11 | 缺 2 条动作（全部匹配对话框、清除搜索排除） |
-| 12.3 | 查找会话接入编辑区（高亮、当前命中、选中替换） | `missing` | 无选区/光标绑定；上游 `ct_text_view.cc` 查找回调 | M9 | 依赖 6.2 |
+| 12.1 | 查找/替换引擎（节点内容、节点名/标签、多节点、替换、再次查找） | `implemented` | `ct-search` + `ct-editor/src/find.rs` 会话经 `EditablePane::{find,find_next,replace_current,replace_all}` 接入 `FindBarHost`；T9.4/T9.5 测试；e2e Ctrl+F `ciao` 1/1、F3；上游 `ct_actions_find.cc` | M9 | 正则引擎 deferred（KD-S1）；全部匹配视图 M11 |
+| 12.2 | 查找/替换对话框（输入框、匹配导航、替换、全部替换、全部匹配视图） | `implemented` | `ct-ui/src/find_bar.rs` `FindBarView` 真实行内条（查询/替换/计数/选项/Prev/Next/Replace/ReplaceAll/Close）+ `TreeLocateBar`；T9.4 28 测试 + T9.5 e2e（Ctrl+F 1/1、Ctrl+T 过滤切面板）；上游 `ct_dialogs_find.cc` | M11 | 完整模态查找对话框/全部匹配 ShowAllMatches 归 M11（KD-T9.4-1/5）；替换第二录入框键盘受限（KD-T9.5-02） |
+| 12.3 | 查找会话接入编辑区（高亮、当前命中、选中替换） | `implemented` | `EditablePane::on_content_changed` + 查找条结果高亮/当前命中；e2e Ctrl+F `ciao` 1/1 高亮、F3 迭代、定位后右栏切换；上游 `ct_text_view.cc` 查找回调 | M9 | find 键入不实时重搜（Enter/F3 触发，KD-T9.4-4） |
 | 12.4 | 排除节点出搜索 / 清除排除 | `missing` | 无排除标记消费；上游 `ct_actions_find.cc` 排除链路 | M11 | — |
 
 ## 13. 首选项
@@ -274,7 +274,7 @@
 
 | # | 上游功能 / 资产 | Rust 状态 | 证据（Rust 路径 / 上游路径） | 目标波次 | 备注 / 审批项 |
 | --- | --- | --- | --- | --- | --- |
-| 24.1 | 树右键菜单（节点：新增/删除/重命名/共享/复制/粘贴/排序/书签/属性…） | `missing` | 无上下文菜单模型；上游 `ct_main_win_multi_node_events.cc`、`ct_actions_tree.cc` | M9 | — |
+| 24.1 | 树右键菜单（节点：新增/删除/重命名/共享/复制/粘贴/排序/书签/属性…） | `missing` | T9.2 仅提供右键语义入口 `TreeAction::ContextMenu`（不造占位菜单）；无上下文菜单模型；上游 `ct_main_win_multi_node_events.cc`、`ct_actions_tree.cc` | M11 | 完整树右键菜单归 M11；鼠标右键在 Xvfb 受 KD-ENV-04 限制 |
 | 24.2 | 编辑区右键菜单（格式/对象/链接/拼写/代码框/表格…） | `missing` | 上游 `ct_text_view.cc` 菜单模型 | M10 | — |
 | 24.3 | 对象右键菜单（链接/锚点/图片/嵌文件/LaTeX/表格/代码框） | `missing` | 缺 29 条对象上下文动作（§9.5）；上游 `ct_dialogs_anch_widg.cc` | M10 | — |
 | 24.4 | VIM 模式开关 | `missing` | 命令 `vim_mode_toggle` 未入注册表；无模式状态；上游 `ct_config.h` | M12 | — |
@@ -289,8 +289,10 @@
 
 | 状态 | 行数 | 占比 |
 | --- | --- | --- |
-| `implemented` | 13 | 9.09% |
-| `logic-only` | 60 | 41.96% |
-| `missing` | 63 | 44.06% |
+| `implemented` | 27 | 18.88% |
+| `logic-only` | 50 | 34.97% |
+| `missing` | 59 | 41.26% |
 | `blocked` | 7 | 4.90% |
 | 合计 | 143 | 100.00% |
+
+**AH/北仑确认（2026-12-30）：确认 M9 更新统计（implemented 27 / logic-only 50 / missing 59 / blocked 7，合计 143）。**

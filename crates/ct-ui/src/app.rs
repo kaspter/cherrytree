@@ -19,12 +19,17 @@
 //! shortcut, theme, config, status-bar, bookmark, navigation and read-only
 //! logic lives in display-free modules so it can be unit-tested headless.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
-use ct_core::{Document, NodeId};
-use ct_editor::ReadonlyPane;
+use ct_core::{Document, NodeContent, NodeId};
+use ct_editor::{
+    CommandOutcome, EditablePane, MarkKind, MoveDirection, MoveUnit, ReadonlyPane, RichCommand,
+    install_editor_keybindings,
+};
 use ct_format::LinkTarget;
 use gpui_kit::{
     App, AppContext, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement,
@@ -35,6 +40,11 @@ use gpui_kit::{
 use crate::bookmarks::is_bookmarked;
 use crate::command_palette::{PaletteModel, PaletteRowState};
 use crate::commands::CommandRegistry;
+use crate::doc_session::DocSession;
+use crate::find_bar::{
+    FindBarHost, FindBarMode, FindBarOptions, FindBarStatus, FindBarView, FindDirection, FindScope,
+};
+use crate::find_dialog::{self, FindAction};
 use crate::i18n::{I18n, StdEnv};
 use crate::keys::KeyBinding;
 use crate::lifecycle::{CloseDecision, CloseOutcome, DocumentLifecycle};
@@ -47,14 +57,14 @@ use crate::palette_view::PaletteView;
 use crate::readonly::HeaderMarkers;
 use crate::shell_state::{ShellState, Slot, ViewSlots};
 use crate::statusbar::{
-    StatusBarViewModel, StatusbarConfig, header_title, node_info_text_localized,
+    StatusBarViewModel, StatusbarConfig, cursor_label, header_title, node_info_text_localized,
 };
 use crate::theme::{Color, ShellColors, ThemeRegistry};
 use crate::title_bar::{
     MenubarHint, TitleBrand, TitleConfig, window_title_for_state, window_title_localized,
 };
 use crate::toolbar::{ToolbarModel, ToolbarSensitivity, ToolbarView};
-use crate::tree::{TreeIconConfig, TreeView};
+use crate::tree::{TreeAction, TreeIconConfig, TreeOp, TreeView, first_match, match_count};
 use crate::wiring::{Availability, CommandRouter, DispatchOutcome, RuntimeSensitivity};
 
 /// Name shown when no document is loaded.
@@ -129,6 +139,129 @@ impl MenuSink for ShellMenuSink {
     }
 }
 
+/// Host request recorded by the bar trait and drained by the shell on the next
+/// frame with a live GPUI context.
+///
+/// The [`FindBarHost`] trait methods are invoked by the frozen `find_bar` view
+/// without a context, while the editor search/replace methods require a
+/// `Context<EditablePane>`; the adapter therefore records the intent and the
+/// shell executes it from [`ShellApp::drain_find_host`].
+enum HostRequest {
+    Find {
+        query: String,
+        case_sensitive: bool,
+        regex: bool,
+        backward: bool,
+    },
+    Next {
+        backward: bool,
+    },
+    ReplaceCurrent {
+        replacement: String,
+    },
+    ReplaceAll {
+        replacement: String,
+    },
+    Close,
+    Locate {
+        query: String,
+    },
+}
+
+/// Shared mutable state behind the bar-host adapter: the cached counter and
+/// the pending requests recorded without a GPUI context.
+#[derive(Default)]
+struct HostState {
+    cached: FindBarStatus,
+    pending: Vec<HostRequest>,
+    /// Query that already produced a fresh search; used to decide whether an
+    /// iteration request must instead re-run a fresh search after the user
+    /// changed the query text (the frozen bar issues no fresh-search effect on
+    /// typing).
+    last_query: Option<String>,
+}
+
+/// Bar-host adapter owned by the shell.
+struct ShellFindHost {
+    state: Rc<RefCell<HostState>>,
+}
+
+impl FindBarHost for ShellFindHost {
+    fn find(
+        &mut self,
+        query: &str,
+        options: FindBarOptions,
+        direction: FindDirection,
+    ) -> Result<FindBarStatus, UiMessage> {
+        let backward = matches!(direction, FindDirection::Backward);
+        let mut state = self.state.borrow_mut();
+        state.pending.push(HostRequest::Find {
+            query: query.to_owned(),
+            case_sensitive: options.case_sensitive,
+            regex: options.regex,
+            backward,
+        });
+        Ok(state.cached)
+    }
+
+    fn find_next(&mut self) -> Result<FindBarStatus, UiMessage> {
+        let mut state = self.state.borrow_mut();
+        state.pending.push(HostRequest::Next { backward: false });
+        Ok(state.cached)
+    }
+
+    fn find_previous(&mut self) -> Result<FindBarStatus, UiMessage> {
+        let mut state = self.state.borrow_mut();
+        state.pending.push(HostRequest::Next { backward: true });
+        Ok(state.cached)
+    }
+
+    fn replace_current(&mut self, replacement: &str) -> Result<FindBarStatus, UiMessage> {
+        let mut state = self.state.borrow_mut();
+        state.pending.push(HostRequest::ReplaceCurrent {
+            replacement: replacement.to_owned(),
+        });
+        Ok(state.cached)
+    }
+
+    fn replace_all(&mut self, replacement: &str) -> Result<FindBarStatus, UiMessage> {
+        let mut state = self.state.borrow_mut();
+        state.pending.push(HostRequest::ReplaceAll {
+            replacement: replacement.to_owned(),
+        });
+        Ok(state.cached)
+    }
+
+    fn status(&self) -> FindBarStatus {
+        self.state.borrow().cached
+    }
+
+    fn close(&mut self) {
+        self.state.borrow_mut().pending.push(HostRequest::Close);
+    }
+
+    fn open_tree_locate(&mut self, query: &str) -> Result<(), UiMessage> {
+        self.state.borrow_mut().pending.push(HostRequest::Locate {
+            query: query.to_owned(),
+        });
+        Ok(())
+    }
+}
+
+/// Which side of the body row currently owns keyboard focus.
+///
+/// The shell tracks the target explicitly so the registered
+/// `toggle_focus_tree_text` command (Ctrl+Tab) can alternate between the tree
+/// sidebar and the editor pane the same way the upstream main window does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+enum FocusTarget {
+    /// Tree sidebar owns the focus.
+    Tree,
+    /// Editor / read-only pane owns the focus (default after a document loads).
+    #[default]
+    Editor,
+}
+
 /// Root view of the application shell.
 pub struct ShellApp {
     state: ShellState,
@@ -155,21 +288,38 @@ pub struct ShellApp {
     /// Whether the one-time initial focus has been applied during the first
     /// frame; the root view must not steal focus on every subsequent render.
     initial_focus_applied: bool,
+    /// Which body pane the last focus toggle / tree action selected.
+    focus_target: FocusTarget,
+    /// Whether the editor-pane initial focus has been installed after the
+    /// document attached; guarded so later frames do not refocus on every
+    /// render.
+    pane_focus_applied: bool,
+    /// Whether the find / locate bar was parked over the root handle on the
+    /// previous frame; used to restore the recorded pane focus after close.
+    prev_bar_open: bool,
     /// Title derivation snapshot (`misc.win_title_doc_dir`).
     title_config: TitleConfig,
     /// Pending menu activations (see [`ShellMenuSink`]).
     pending: Arc<std::sync::Mutex<Vec<String>>>,
 
-    /// Loaded document; `None` keeps the empty-window behavior.
-    doc: Option<Arc<Document>>,
+    /// Mutable document session (document, selection, dirty flag, caret).
+    session: DocSession,
     status_config: StatusbarConfig,
     link_config: LinkConfig,
     /// Directory used to resolve relative file/folder links.
     base_dir: PathBuf,
 
     tree: Option<Entity<TreeView>>,
-    pane: Option<Entity<ReadonlyPane>>,
-    selected: Option<NodeId>,
+    /// Editable editor pane, present when the selected node is writable.
+    editor: Option<Entity<EditablePane>>,
+    /// Read-only viewer pane, present when the selected node is locked.
+    viewer: Option<Entity<ReadonlyPane>>,
+    /// Find / replace bar overlay entity.
+    find_bar: Option<Entity<FindBarView>>,
+    /// Host adapter bridging the bar trait onto the shell/editor.
+    find_host: Rc<RefCell<Box<dyn FindBarHost>>>,
+    /// Shared host state (cached counter + pending requests).
+    host_state: Rc<RefCell<HostState>>,
     messages: Vec<UiMessage>,
     opener: ShellOpener,
     probe: ShellProbe,
@@ -194,66 +344,27 @@ impl ShellApp {
         base_dir: PathBuf,
         cx: &mut Context<Self>,
     ) -> Self {
-        let root = cx.entity().clone();
         let focus_handle = cx.focus_handle();
 
-        let tree;
-        let pane;
-        let selected;
-        if let Some(document) = doc.as_ref() {
-            let tree_entity =
-                cx.new(|_cx| TreeView::new(document.clone(), TreeIconConfig::default(), colors));
-            let tree_root = root.clone();
-            tree_entity.update(cx, |view, _cx| {
-                view.set_on_select(Box::new(move |_window, app_cx, id| {
-                    tree_root.update(app_cx, |app, cx| app.select_node(id, cx));
-                }));
-            });
-
-            let initial = document.tree.preorder().into_iter().next();
-            if let Some(id) = initial {
-                tree_entity.update(cx, |view, cx| view.reveal_and_select(id, cx));
-            }
-
-            let pane_entity = initial.map(|id| {
-                cx.new(|cx| {
-                    ReadonlyPane::new(document, id, cx).expect("initial node exists in document")
-                })
-            });
-            if let Some(pane_entity) = &pane_entity {
-                let pane_root = root.clone();
-                pane_entity.update(cx, |pane, cx| {
-                    pane.on_link_activated(cx, move |target, pane_cx| {
-                        pane_root.update(pane_cx, |app, cx| app.handle_link(target, cx));
-                    });
-                });
-            }
-
-            tree = Some(tree_entity);
-            pane = pane_entity;
-            selected = initial;
-        } else {
-            tree = None;
-            pane = None;
-            selected = None;
-        }
+        let session = DocSession::new(doc.as_ref().map(|arc| (**arc).clone()));
 
         let lifecycle = match doc.as_ref() {
             Some(_) => DocumentLifecycle::opened(doc_path.unwrap_or_default()),
             None => DocumentLifecycle::new_empty(),
         };
 
-        let editable = doc
-            .as_ref()
-            .zip(selected)
-            .and_then(|(d, id)| d.node(id))
-            .map(|entry| crate::readonly::is_editable(&entry.data))
-            .unwrap_or(false);
+        let editable = session.selected_editable();
         let sensitivity = RuntimeSensitivity {
-            document_open: doc.is_some(),
+            document_open: session.document().is_some(),
             node_editable: editable,
         };
         let router = CommandRouter::new(commands.clone(), sensitivity);
+
+        let host_state = Rc::new(RefCell::new(HostState::default()));
+        let find_host: Rc<RefCell<Box<dyn FindBarHost>>> =
+            Rc::new(RefCell::new(Box::new(ShellFindHost {
+                state: host_state.clone(),
+            })));
 
         let i18n = I18n::new(None, &StdEnv).unwrap_or_else(|_| {
             I18n::new(Some("en"), &StdEnv).expect("identity English catalog is infallible")
@@ -346,19 +457,29 @@ impl ShellApp {
             palette_open: false,
             focus_handle,
             initial_focus_applied: false,
+            focus_target: FocusTarget::Editor,
+            pane_focus_applied: false,
+            prev_bar_open: false,
             title_config: TitleConfig::default(),
             pending,
-            doc,
+            session,
             status_config,
             link_config,
             base_dir,
-            tree,
-            pane,
-            selected,
+            tree: None,
+            editor: None,
+            viewer: None,
+            find_bar: None,
+            find_host,
+            host_state,
             messages: Vec::new(),
             opener: ShellOpener::default(),
             probe: ShellProbe,
         };
+        // Install the gpui-rich default editor keybindings once at startup
+        // (idempotent).
+        install_editor_keybindings(cx);
+        app.attach_document(doc, cx);
         app.state.lifecycle = lifecycle;
         app.attach_slots();
         app.state.slots.menu_bar = Slot::Attached;
@@ -383,12 +504,12 @@ impl ShellApp {
 
     /// Loaded document, if any.
     pub fn document(&self) -> Option<&Document> {
-        self.doc.as_deref()
+        self.session.document()
     }
 
     /// Current cursor / selected node id.
     pub fn selected_node(&self) -> Option<NodeId> {
-        self.selected
+        self.session.selected()
     }
 
     /// Slots attached behind the persistent layout regions.
@@ -420,9 +541,41 @@ impl ShellApp {
     /// current shell state.
     fn refresh_sensitivity(&mut self) {
         self.router.set_sensitivity(RuntimeSensitivity {
-            document_open: self.doc.is_some(),
+            document_open: self.session.document().is_some(),
             node_editable: self.editable(),
         });
+    }
+
+    /// Move the GPUI focus to the pane recorded in [`Self::focus_target`].
+    ///
+    /// The window is only available on the shortcut/keyboard dispatch path;
+    /// menu / toolbar activations that run without a window leave the focus
+    /// target recorded and apply it on the next key-driven dispatch.
+    fn apply_focus_target(&mut self, window: Option<&mut Window>, cx: &mut Context<Self>) {
+        let Some(window) = window else {
+            return;
+        };
+        match self.focus_target {
+            FocusTarget::Tree => self.focus_tree(window, cx),
+            FocusTarget::Editor => self.focus_editor(window, cx),
+        }
+    }
+
+    /// Give the tree sidebar keyboard focus.
+    fn focus_tree(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(tree) = &self.tree {
+            tree.update(cx, |view, cx| view.focus(window, cx));
+        }
+    }
+
+    /// Give the active editor / read-only pane keyboard focus.
+    fn focus_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(editor) = &self.editor {
+            editor.update(cx, |pane, cx| pane.focus(window, cx));
+        } else if let Some(viewer) = &self.viewer {
+            let handle = viewer.read(cx).view().read(cx).focus_handle(cx);
+            handle.focus(window, cx);
+        }
     }
 
     /// Drain activations recorded by the menu sink and dispatch them with a
@@ -441,8 +594,18 @@ impl ShellApp {
     /// shortcut routing. The router classifies the command; only Ready-enabled
     /// ids reach a backend hook.
     pub fn dispatch(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.dispatch_inner(None, id, cx);
+    }
+
+    /// Shortcut-routing entry that carries the active window so focus-target
+    /// commands can move the GPUI focus handle directly.
+    pub fn dispatch_with_window(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.dispatch_inner(Some(window), id, cx);
+    }
+
+    fn dispatch_inner(&mut self, window: Option<&mut Window>, id: &str, cx: &mut Context<Self>) {
         match self.router.classify(id) {
-            DispatchOutcome::Executed(_) => self.dispatch_ready(id, cx),
+            DispatchOutcome::Executed(_) => self.dispatch_ready(window, id, cx),
             DispatchOutcome::SkippedPending(_) => {
                 self.messages.push(UiMessage::warning(format!(
                     "Action '{id}' is not implemented yet (deferred to a later wave)."
@@ -464,7 +627,7 @@ impl ShellApp {
     }
 
     /// Run the backend hook for a command the router classified as Ready.
-    fn dispatch_ready(&mut self, id: &str, cx: &mut Context<Self>) {
+    fn dispatch_ready(&mut self, window: Option<&mut Window>, id: &str, cx: &mut Context<Self>) {
         match id {
             "toggle_show_tree" => {
                 self.state.toggle_tree();
@@ -482,6 +645,13 @@ impl ShellApp {
                 self.state.toggle_statusbar();
                 cx.notify();
             }
+            "toggle_focus_tree_text" => {
+                self.focus_target = match self.focus_target {
+                    FocusTarget::Tree => FocusTarget::Editor,
+                    FocusTarget::Editor => FocusTarget::Tree,
+                };
+                self.apply_focus_target(window, cx);
+            }
             "ct_save" => {
                 if let Err(err) = self.save_document(cx) {
                     self.messages.push(UiMessage::warning(err));
@@ -494,11 +664,78 @@ impl ShellApp {
                 }
                 cx.notify();
             }
+            // Tree structural / selection commands.
+            "tree_add_node" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::AddSibling { target: id }, cx);
+                }
+            }
+            "tree_add_subnode" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::AddChild { target: id }, cx);
+                }
+            }
+            "tree_node_prop" => self.tree_command_begin_rename(cx),
+            "tree_node_del" => self.tree_command_delete(cx),
+            "tree_node_up" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::MoveUp { id }, cx);
+                }
+            }
+            "tree_node_down" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::MoveDown { id }, cx);
+                }
+            }
+            "tree_node_left" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::Outdent { id }, cx);
+                }
+            }
+            "tree_node_right" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::Indent { id }, cx);
+                }
+            }
+            "node_bookmark" | "node_unbookmark" => {
+                if let Some(id) = self.tree_cursor() {
+                    self.tree_command(TreeOp::ToggleBookmark { id }, cx);
+                }
+            }
+            // Editor: history / clipboard / delete.
+            "act_undo" => self.editor_command(|pane, cx| pane.undo(cx), cx),
+            "act_redo" => self.editor_command(|pane, cx| pane.redo(cx), cx),
+            "copy_plain" | "copy_row" => self.editor_command(|pane, cx| pane.copy(cx), cx),
+            "cut_plain" | "cut_row" => self.editor_command(|pane, cx| pane.cut(cx), cx),
+            "paste_plain" => self.editor_command(|pane, cx| pane.paste(cx), cx),
+            "del_row" => self.editor_command(
+                |pane, cx| {
+                    pane.dispatch_rich(
+                        RichCommand::Delete {
+                            direction: MoveDirection::Backward,
+                            unit: MoveUnit::Grapheme,
+                        },
+                        cx,
+                    )
+                },
+                cx,
+            ),
+            // Editor: format marks.
+            "fmt_bold" => self.editor_mark(MarkKind::Bold, cx),
+            "fmt_italic" => self.editor_mark(MarkKind::Italic, cx),
+            "fmt_underline" => self.editor_mark(MarkKind::Underline, cx),
+            "fmt_strikethrough" => self.editor_mark(MarkKind::Strikethrough, cx),
+            "fmt_monospace" => self.editor_mark(MarkKind::InlineCode, cx),
+            "fmt_rm" => self.editor_command(|pane, cx| pane.clear_formatting(cx), cx),
             other => {
-                self.messages.push(UiMessage::warning(format!(
-                    "Action '{other}' has no handler in this wave."
-                )));
-                cx.notify();
+                if let Some(action) = find_dialog::action_for_command(other) {
+                    self.dispatch_find_action(action, cx);
+                } else {
+                    self.messages.push(UiMessage::warning(format!(
+                        "Action '{other}' has no handler in this wave."
+                    )));
+                    cx.notify();
+                }
             }
         }
         self.refresh_sensitivity();
@@ -529,28 +766,23 @@ impl ShellApp {
 
     /// Whether the selected node is editable (read-only gate, spec §6.2).
     pub fn editable(&self) -> bool {
-        self.doc
-            .as_ref()
-            .zip(self.selected)
-            .and_then(|(doc, id)| doc.node(id))
-            .map(|entry| crate::readonly::is_editable(&entry.data))
-            .unwrap_or(false)
+        self.session.selected_editable()
     }
 
     /// Header markers for the selected node: read-only / bookmarked / excluded.
     pub fn header_markers(&self) -> Option<HeaderMarkers> {
-        let doc = self.doc.as_ref()?;
-        let id = self.selected?;
+        let doc = self.session.document()?;
+        let id = self.session.selected()?;
         let entry = doc.node(id)?;
         Some(HeaderMarkers::new(&entry.data, is_bookmarked(doc, id)))
     }
 
     /// Window header title for the selected node (hierarchical when configured).
     pub fn header_title(&self) -> String {
-        let Some(doc) = self.doc.as_ref() else {
+        let Some(doc) = self.session.document() else {
             return self.state.title.clone();
         };
-        let Some(id) = self.selected else {
+        let Some(id) = self.session.selected() else {
             return self.state.title.clone();
         };
         let title = header_title(doc, id, false);
@@ -564,7 +796,7 @@ impl ShellApp {
     /// Mark slots attached once the real views exist; menu/toolbar slots stay
     /// reserved until T8.2 / T8.3 attach concrete components.
     fn attach_slots(&mut self) {
-        let attached = self.doc.is_some();
+        let attached = self.session.document().is_some();
         let slot = if attached {
             Slot::Attached
         } else {
@@ -579,50 +811,562 @@ impl ShellApp {
     }
 
     /// Attach a freshly loaded document to the tree / editor views.
-    fn attach_document(&mut self, document: Arc<Document>, cx: &mut Context<Self>) {
+    fn attach_document(&mut self, document: Option<Arc<Document>>, cx: &mut Context<Self>) {
+        self.release_document();
         let root = cx.entity().clone();
+        let Some(document) = document else {
+            self.attach_slots();
+            return;
+        };
         let initial = document.tree.preorder().into_iter().next();
 
         let tree_entity =
             cx.new(|_cx| TreeView::new(document.clone(), TreeIconConfig::default(), self.colors));
         let tree_root = root.clone();
         tree_entity.update(cx, |view, _cx| {
-            view.set_on_select(Box::new(move |_window, app_cx, id| {
-                tree_root.update(app_cx, |app, cx| app.select_node(id, cx));
+            let tr = tree_root.clone();
+            view.set_on_select(Box::new(move |window, app_cx, id| {
+                tr.update(app_cx, |app, cx| {
+                    app.handle_tree_select(Some(window), id, cx)
+                });
+            }));
+            let tr2 = tree_root.clone();
+            view.set_on_action(Box::new(move |window, app_cx, action| {
+                tr2.update(app_cx, |app, cx| {
+                    app.handle_tree_action(Some(window), action, cx)
+                });
             }));
         });
         if let Some(id) = initial {
             tree_entity.update(cx, |view, cx| view.reveal_and_select(id, cx));
         }
 
-        let pane_entity = initial.map(|id| {
-            cx.new(|cx| {
-                ReadonlyPane::new(&document, id, cx).expect("initial node exists in document")
-            })
-        });
-        if let Some(pane_entity) = &pane_entity {
-            let pane_root = root.clone();
-            pane_entity.update(cx, |pane, cx| {
-                pane.on_link_activated(cx, move |target, pane_cx| {
-                    pane_root.update(pane_cx, |app, cx| app.handle_link(target, cx));
-                });
-            });
-        }
+        let find_bar =
+            cx.new(|_cx| FindBarView::new(self.find_host.clone(), self.colors, self.i18n.clone()));
 
-        self.doc = Some(document);
+        self.session.attach((*document).clone());
         self.tree = Some(tree_entity);
-        self.pane = pane_entity;
-        self.selected = initial;
+        self.find_bar = Some(find_bar);
+
+        if let Some(id) = initial {
+            self.render_node(id, cx);
+        }
         self.attach_slots();
     }
 
     /// Release the current document and its tree / editor views.
     fn release_document(&mut self) {
-        self.doc = None;
+        self.session.release();
         self.tree = None;
-        self.pane = None;
-        self.selected = None;
+        self.editor = None;
+        self.viewer = None;
         self.attach_slots();
+    }
+
+    /// Rebuild the editable editor pane for `id` and register its callbacks.
+    fn build_editor(&mut self, id: NodeId, cx: &mut Context<Self>) {
+        let Some(doc) = self.session.document() else {
+            return;
+        };
+        let root = cx.entity().clone();
+        let entity = cx.new(|cx| {
+            EditablePane::new(doc, id, true, cx).expect("initial node exists in document")
+        });
+        entity.update(cx, |pane, cx| {
+            let er = root.clone();
+            pane.on_content_changed(cx, move |node_id, content, pane_cx| {
+                er.update(pane_cx, |app, cx| {
+                    app.on_editor_content_changed(node_id, content, cx)
+                });
+            });
+            let er = root.clone();
+            pane.on_selection_changed(cx, move |pos, pane_cx| {
+                er.update(pane_cx, |app, cx| app.on_editor_selection_changed(pos, cx));
+            });
+            let er = root.clone();
+            pane.on_link_activated(cx, move |target, pane_cx| {
+                er.update(pane_cx, |app, cx| app.handle_link(target, cx));
+            });
+        });
+        self.editor = Some(entity);
+    }
+
+    /// Rebuild the read-only viewer pane for `id`.
+    fn build_viewer(&mut self, id: NodeId, cx: &mut Context<Self>) {
+        let Some(doc) = self.session.document() else {
+            return;
+        };
+        let root = cx.entity().clone();
+        let entity =
+            cx.new(|cx| ReadonlyPane::new(doc, id, cx).expect("initial node exists in document"));
+        entity.update(cx, |pane, cx| {
+            let er = root.clone();
+            pane.on_link_activated(cx, move |target, pane_cx| {
+                er.update(pane_cx, |app, cx| app.handle_link(target, cx));
+            });
+        });
+        self.viewer = Some(entity);
+    }
+
+    /// Render `id` in the editor or viewer, matching the node's editable flag;
+    /// rebuilds the pane only when the policy type changes.
+    fn render_node(&mut self, id: NodeId, cx: &mut Context<Self>) {
+        let Some(doc) = self.session.document() else {
+            return;
+        };
+        let editable = self.session.selected_editable();
+        if editable {
+            self.viewer = None;
+            let reused = self.editor.as_ref().is_some_and(|editor| {
+                editor.update(cx, |pane, cx| pane.show_node(doc, id, true, cx))
+            });
+            if !reused {
+                self.editor = None;
+                self.build_editor(id, cx);
+            }
+        } else {
+            self.editor = None;
+            let reused = self
+                .viewer
+                .as_ref()
+                .is_some_and(|viewer| viewer.update(cx, |pane, cx| pane.show_node(doc, id, cx)));
+            if !reused {
+                self.viewer = None;
+                self.build_viewer(id, cx);
+            }
+        }
+    }
+
+    /// Refresh the tree snapshot after a document mutation.
+    ///
+    /// The snapshot push is deferred to the end of the effect cycle: a tree
+    /// action (inline rename commit, drop, drag) is emitted while the
+    /// [`TreeView`] update is still on the stack, so updating the entity
+    /// synchronously would re-enter it and panic.
+    fn refresh_tree_snapshot(&mut self, cx: &mut Context<Self>) {
+        let Some(doc) = self.session.document() else {
+            return;
+        };
+        let Some(tree) = &self.tree else {
+            return;
+        };
+        let snapshot = Arc::new(doc.clone());
+        let tree = tree.clone();
+        cx.defer(move |cx| {
+            tree.update(cx, |view, cx| view.set_document(snapshot, cx));
+        });
+    }
+
+    /// Editor content changed: write the body back into the core document and
+    /// mark the lifecycle dirty.
+    fn on_editor_content_changed(
+        &mut self,
+        id: NodeId,
+        content: NodeContent,
+        cx: &mut Context<Self>,
+    ) {
+        match self.session.write_back_content(id, content) {
+            Ok(()) => {
+                self.state.lifecycle.mark_modified();
+            }
+            Err(err) => self.messages.push(UiMessage::warning(err)),
+        }
+        self.refresh_sensitivity();
+        cx.notify();
+    }
+
+    /// Editor caret moved: project the 1-based line/column into the status bar.
+    fn on_editor_selection_changed(&mut self, pos: Option<(usize, usize)>, cx: &mut Context<Self>) {
+        self.session.set_cursor_1based(pos);
+        cx.notify();
+    }
+
+    /// Current tree cursor node; `None` when no node is selected.
+    fn tree_cursor(&self) -> Option<NodeId> {
+        self.session.selected()
+    }
+
+    /// Apply a tree operation to the session, refresh the tree snapshot and the
+    /// active pane; rejected operations record an error in the message stack.
+    fn tree_command(&mut self, op: TreeOp, cx: &mut Context<Self>) {
+        match self.session.apply_tree_op(&op) {
+            Ok(_result) => {
+                self.state.lifecycle.mark_modified();
+                self.refresh_tree_snapshot(cx);
+                if let Some(id) = self.session.selected() {
+                    self.render_node(id, cx);
+                }
+                self.refresh_sensitivity();
+                cx.notify();
+            }
+            Err(err) => self.messages.push(UiMessage::error(err.to_string())),
+        }
+    }
+
+    /// Delete the selected roots from the tree.
+    fn tree_command_delete(&mut self, cx: &mut Context<Self>) {
+        let Some(tree) = &self.tree else {
+            return;
+        };
+        let ids = tree.read(cx).selected_roots();
+        if ids.is_empty() {
+            return;
+        }
+        self.tree_command(TreeOp::Delete { ids }, cx);
+    }
+
+    /// Begin inline renaming on the tree cursor (F2 entry; the rename buffer
+    /// lives in the tree view). The menu/command entry records the status hint;
+    /// the actual inline editor is opened by the tree view's F2 handler.
+    fn tree_command_begin_rename(&mut self, cx: &mut Context<Self>) {
+        if self.tree_cursor().is_none() {
+            return;
+        }
+        self.messages.push(UiMessage::info(
+            "Inline rename: press F2 in the tree, or use the node properties panel (M11)."
+                .to_string(),
+        ));
+        cx.notify();
+    }
+
+    /// Route a semantic tree action emitted by the sidebar into the operation
+    /// layer or the selection/filter projection.
+    fn handle_tree_action(
+        &mut self,
+        window: Option<&mut Window>,
+        action: TreeAction,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            TreeAction::Select { id, .. }
+            | TreeAction::Activate(id)
+            | TreeAction::MoveCursor { cursor: id, .. } => {
+                self.handle_tree_select(window, id, cx);
+            }
+            TreeAction::ToggleExpand(id) => {
+                if let Some(tree) = &self.tree {
+                    tree.update(cx, |view, cx| view.toggle_expand(id, cx));
+                }
+            }
+            TreeAction::CommitRename { id, name } => {
+                self.tree_command(TreeOp::Rename { id, name }, cx);
+            }
+            TreeAction::CancelRename | TreeAction::BeginRename(_) => {}
+            TreeAction::AddChild(target) => {
+                self.tree_command(TreeOp::AddChild { target }, cx);
+            }
+            TreeAction::AddSibling(target) => {
+                self.tree_command(TreeOp::AddSibling { target }, cx);
+            }
+            TreeAction::Delete(ids) => {
+                self.tree_command(TreeOp::Delete { ids }, cx);
+            }
+            TreeAction::MoveUp(id) => {
+                self.tree_command(TreeOp::MoveUp { id }, cx);
+            }
+            TreeAction::MoveDown(id) => {
+                self.tree_command(TreeOp::MoveDown { id }, cx);
+            }
+            TreeAction::Indent(id) => {
+                self.tree_command(TreeOp::Indent { id }, cx);
+            }
+            TreeAction::Outdent(id) => {
+                self.tree_command(TreeOp::Outdent { id }, cx);
+            }
+            TreeAction::Drop {
+                source,
+                target,
+                position,
+                keep_focus,
+            } => {
+                self.tree_command(
+                    TreeOp::Drop {
+                        source,
+                        target,
+                        position,
+                        keep_focus,
+                    },
+                    cx,
+                );
+            }
+            TreeAction::ToggleBookmark(id) => {
+                self.tree_command(TreeOp::ToggleBookmark { id }, cx);
+            }
+            TreeAction::FilterChanged(query) => self.tree_set_filter(query, cx),
+            TreeAction::ClearFilter => self.tree_set_filter(String::new(), cx),
+            TreeAction::Reveal(id) => {
+                if let Some(tree) = &self.tree {
+                    tree.update(cx, |view, cx| view.reveal_and_select(id, cx));
+                }
+                self.select_node(id, cx);
+            }
+            TreeAction::ContextMenu(_) => {
+                self.messages.push(UiMessage::warning(
+                    "The node context menu is deferred to M11.".to_string(),
+                ));
+            }
+        }
+    }
+
+    /// Push a locate filter into the tree and snap to the first match.
+    fn tree_set_filter(&mut self, query: String, cx: &mut Context<Self>) {
+        if let Some(tree) = &self.tree {
+            tree.update(cx, |view, cx| view.set_filter(query, cx));
+        }
+    }
+
+    /// Select the first filtered match along the same path as a tree click.
+    ///
+    /// `TreeView::set_filter` only snaps the tree cursor and does not emit a
+    /// Select action, so a locate submission must not leave the shell's active
+    /// node / right-hand pane behind the tree cursor. The switch reuses
+    /// [`Self::select_node`], the same handler a tree Select action takes.
+    fn apply_locate_selection(&mut self, cx: &mut Context<Self>) {
+        let Some(doc) = self.session.document() else {
+            return;
+        };
+        let Some(tree) = &self.tree else {
+            return;
+        };
+        let filter = tree.read(cx).filter();
+        let total = match_count(doc, &filter);
+        let first = first_match(doc, &filter);
+        if let Some(first) = first
+            && self.session.selected() != Some(first)
+        {
+            self.select_node(first, cx);
+        }
+        // Project the locate match list onto the bar counter: first match is
+        // index 0, an empty filter leaves the default 0 / 0 snapshot.
+        self.host_state.borrow_mut().cached = FindBarStatus {
+            current: first.map(|_| 0),
+            total,
+        };
+    }
+
+    /// Run a closure against the active editor pane; read-only rejections are
+    /// recorded as warnings rather than panicking.
+    fn editor_command<F>(&mut self, f: F, cx: &mut Context<Self>)
+    where
+        F: FnOnce(&mut EditablePane, &mut Context<EditablePane>) -> CommandOutcome,
+    {
+        let Some(editor) = &self.editor else {
+            return;
+        };
+        let outcome = editor.update(cx, |pane, cx| f(pane, cx));
+        match outcome {
+            CommandOutcome::RejectedReadOnly => {
+                self.messages.push(UiMessage::warning(
+                    "The node is read-only; the edit was refused.".to_string(),
+                ));
+            }
+            CommandOutcome::RejectedByPolicy => {
+                self.messages.push(UiMessage::warning(
+                    "The action was rejected by the editor policy.".to_string(),
+                ));
+            }
+            CommandOutcome::Executed | _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Toggle a format mark on the current editor selection.
+    fn editor_mark(&mut self, mark: MarkKind, cx: &mut Context<Self>) {
+        self.editor_command(
+            |pane, cx| pane.dispatch_rich(RichCommand::ToggleMark(mark), cx),
+            cx,
+        );
+    }
+
+    /// Dispatch a find/replace action through the find bar.
+    fn dispatch_find_action(&mut self, action: FindAction, cx: &mut Context<Self>) {
+        let Some(bar) = &self.find_bar else {
+            return;
+        };
+        match action {
+            FindAction::OpenInNode => {
+                bar.update(cx, |view, cx| {
+                    view.open(FindBarMode::Find, FindScope::Node, "", cx)
+                });
+            }
+            FindAction::OpenInAllNodes => {
+                bar.update(cx, |view, cx| {
+                    view.open(FindBarMode::Find, FindScope::AllNodes, "", cx)
+                });
+            }
+            FindAction::OpenInNodeNames => {
+                bar.update(cx, |view, cx| {
+                    view.dispatch_action(FindAction::OpenInNodeNames, cx);
+                });
+            }
+            FindAction::Next | FindAction::Previous | FindAction::ReplaceAgain => {
+                bar.update(cx, |view, cx| view.dispatch_action(action, cx));
+            }
+            FindAction::ReplaceInNode => {
+                bar.update(cx, |view, cx| {
+                    view.open(FindBarMode::Replace, FindScope::Node, "", cx)
+                });
+            }
+            FindAction::ReplaceInAllNodes => {
+                bar.update(cx, |view, cx| {
+                    view.open(FindBarMode::Replace, FindScope::AllNodes, "", cx)
+                });
+            }
+            FindAction::ShowAllMatches => {
+                self.messages.push(UiMessage::warning(
+                    "The all-matches dialog is deferred to M11.".to_string(),
+                ));
+            }
+        }
+    }
+
+    /// Keep the tree locate filter aligned with the bar's locate scope.
+    fn sync_locate_filter(&mut self, cx: &mut Context<Self>) {
+        let locate_active = self.find_bar.as_ref().is_some_and(|bar| {
+            bar.read(cx).state().open && bar.read(cx).state().scope == FindScope::NodeNames
+        });
+        if locate_active {
+            let query = self
+                .find_bar
+                .as_ref()
+                .map(|bar| bar.read(cx).state().query.clone())
+                .unwrap_or_default();
+            self.tree_set_filter(query, cx);
+            self.apply_locate_selection(cx);
+            // The frozen bar emits no host effect while the locate buffer is
+            // typed, so the match counter is projected here; refresh the bar on
+            // the same frame instead of reading the cached snapshot one frame
+            // late.
+            if let Some(bar) = &self.find_bar {
+                bar.update(cx, |view, cx| view.refresh_status(cx));
+            }
+        } else {
+            let filtered = self
+                .tree
+                .as_ref()
+                .is_some_and(|tree| !tree.read(cx).filter().is_empty());
+            if filtered {
+                self.tree_set_filter(String::new(), cx);
+                self.host_state.borrow_mut().cached = FindBarStatus::default();
+            }
+        }
+    }
+
+    /// Drain pending host requests recorded by the find bar adapter and execute
+    /// them against the active editor / tree with a live context.
+    fn drain_find_host(&mut self, cx: &mut Context<Self>) {
+        let requests: Vec<HostRequest> = std::mem::take(&mut self.host_state.borrow_mut().pending);
+        for request in requests {
+            match request {
+                HostRequest::Find {
+                    query,
+                    case_sensitive,
+                    regex,
+                    backward,
+                } => {
+                    let status = self.run_find(&query, case_sensitive, regex, backward, cx);
+                    self.host_state.borrow_mut().last_query = Some(query);
+                    self.host_state.borrow_mut().cached = status;
+                }
+                HostRequest::Next { backward } => {
+                    // The frozen bar issues an iterate effect on Enter/F3/F4.
+                    // If the query text changed since the last fresh search, the
+                    // editor still holds the old snapshot, so re-run a fresh
+                    // search instead of iterating the stale one.
+                    let (query, options) = self
+                        .find_bar
+                        .as_ref()
+                        .map(|bar| {
+                            let state = bar.read(cx).state();
+                            (state.query.clone(), state.options)
+                        })
+                        .unwrap_or_default();
+                    let last = self.host_state.borrow().last_query.clone();
+                    let fresh = last.as_deref() != Some(query.as_str());
+                    let status = if fresh && !query.is_empty() {
+                        self.run_find(&query, options.case_sensitive, options.regex, backward, cx)
+                    } else {
+                        self.run_find_next(backward, cx)
+                    };
+                    self.host_state.borrow_mut().last_query = Some(query);
+                    self.host_state.borrow_mut().cached = status;
+                }
+                HostRequest::ReplaceCurrent { replacement } => {
+                    let status = self.run_replace(&replacement, false, cx);
+                    self.host_state.borrow_mut().cached = status;
+                }
+                HostRequest::ReplaceAll { replacement } => {
+                    let status = self.run_replace(&replacement, true, cx);
+                    self.host_state.borrow_mut().cached = status;
+                }
+                HostRequest::Close => {}
+                HostRequest::Locate { query } => {
+                    self.tree_set_filter(query, cx);
+                    self.apply_locate_selection(cx);
+                }
+            }
+        }
+        if let Some(bar) = &self.find_bar {
+            bar.update(cx, |view, cx| view.refresh_status(cx));
+        }
+    }
+
+    fn run_find(
+        &mut self,
+        query: &str,
+        case_sensitive: bool,
+        regex: bool,
+        backward: bool,
+        cx: &mut Context<Self>,
+    ) -> FindBarStatus {
+        let Some(editor) = &self.editor else {
+            return FindBarStatus::default();
+        };
+        let (active, total) = editor.update(cx, |pane, cx| {
+            pane.find(query, case_sensitive, regex, backward, cx);
+            pane.search_status(cx)
+        });
+        FindBarStatus {
+            current: active,
+            total,
+        }
+    }
+
+    fn run_find_next(&mut self, backward: bool, cx: &mut Context<Self>) -> FindBarStatus {
+        let Some(editor) = &self.editor else {
+            return FindBarStatus::default();
+        };
+        let (active, total) = editor.update(cx, |pane, cx| {
+            pane.find_next(backward, cx);
+            pane.search_status(cx)
+        });
+        FindBarStatus {
+            current: active,
+            total,
+        }
+    }
+
+    fn run_replace(
+        &mut self,
+        replacement: &str,
+        all: bool,
+        cx: &mut Context<Self>,
+    ) -> FindBarStatus {
+        let Some(editor) = &self.editor else {
+            return FindBarStatus::default();
+        };
+        let (active, total) = editor.update(cx, |pane, cx| {
+            if all {
+                pane.replace_all(replacement, cx);
+            } else {
+                pane.replace_current(replacement, cx);
+            }
+            pane.search_status(cx)
+        });
+        FindBarStatus {
+            current: active,
+            total,
+        }
     }
 
     /// Runtime entry: start a new, unsaved empty document.
@@ -665,7 +1409,7 @@ impl ShellApp {
             .unwrap_or_else(|| APP_NAME.to_string());
 
         self.release_document();
-        self.attach_document(Arc::new(document), cx);
+        self.attach_document(Some(Arc::new(document)), cx);
         self.base_dir = base_dir;
         self.state.lifecycle = DocumentLifecycle::opened(path.to_path_buf());
         self.state.title = title;
@@ -679,7 +1423,7 @@ impl ShellApp {
     /// persisted path cannot be saved here. The actual text-editing bridge that
     /// produces dirty state lands in M9.
     pub fn save_document(&mut self, cx: &mut Context<Self>) -> Result<(), String> {
-        let Some(doc) = self.doc.as_ref() else {
+        let Some(doc) = self.session.document() else {
             return Err("No document is loaded".to_string());
         };
         let Some(path) = self.state.lifecycle.path().map(Path::to_path_buf) else {
@@ -688,6 +1432,7 @@ impl ShellApp {
 
         persist_document(doc, &path)?;
         let saved_display = path.display().to_string();
+        self.session.mark_saved();
         self.state.lifecycle.record_saved(Some(path));
         self.messages
             .push(UiMessage::info(format!("Saved: {saved_display}")));
@@ -728,10 +1473,24 @@ impl ShellApp {
         outcome
     }
 
+    /// Select a node from a tree click / activation and record the sidebar as
+    /// the focus owner. The tree already owns focus when the action originates
+    /// from it, so this path must not re-enter the [`TreeView`] update just to
+    /// call `focus`; the recorded target is applied on the next focus toggle.
+    fn handle_tree_select(
+        &mut self,
+        _window: Option<&mut Window>,
+        id: NodeId,
+        cx: &mut Context<Self>,
+    ) {
+        self.select_node(id, cx);
+        self.focus_target = FocusTarget::Tree;
+    }
+
     /// Switch the active selection; a missing node keeps the previous snapshot
     /// and records a warning instead of panicking.
     pub fn select_node(&mut self, id: NodeId, cx: &mut Context<Self>) {
-        let Some(doc) = self.doc.as_ref() else {
+        let Some(doc) = self.session.document() else {
             return;
         };
         if doc.node(id).is_none() {
@@ -742,16 +1501,9 @@ impl ShellApp {
             cx.notify();
             return;
         }
-        self.selected = Some(id);
-        if let Some(pane) = &self.pane {
-            let rendered = pane.update(cx, |pane, cx| pane.show_node(doc.as_ref(), id, cx));
-            if !rendered {
-                self.messages.push(UiMessage::warning(format!(
-                    "Node {} could not be rendered.",
-                    id.raw()
-                )));
-            }
-        }
+        self.session.select(Some(id));
+        self.render_node(id, cx);
+        self.refresh_sensitivity();
         cx.notify();
     }
 
@@ -759,17 +1511,11 @@ impl ShellApp {
     /// navigation model. Internal node links reveal in the tree and resync the
     /// editor; web / file / folder targets go through the opener trait exit.
     pub fn handle_link(&mut self, target: LinkTarget, cx: &mut Context<Self>) {
-        let Some(doc) = self.doc.clone() else {
+        let Some(doc) = self.session.document().cloned() else {
             return;
         };
         let raw = target.to_raw();
-        let outcome = resolve(
-            &raw,
-            doc.as_ref(),
-            &self.base_dir,
-            &self.link_config,
-            &self.probe,
-        );
+        let outcome = resolve(&raw, &doc, &self.base_dir, &self.link_config, &self.probe);
 
         let mut messages = Vec::new();
         match outcome {
@@ -921,15 +1667,42 @@ impl Render for ShellApp {
         // Drain activations recorded by the menu sink before composing the
         // frame, so the three entries share one dispatch path.
         self.drain_pending(cx);
+        // Drain find-bar host requests recorded without a GPUI context.
+        self.drain_find_host(cx);
+        // Keep the tree locate filter in sync with the locate bar's query; the
+        // frozen bar emits no host request on typing, so the shell re-applies
+        // the filter while the locate scope is active and clears it otherwise.
+        self.sync_locate_filter(cx);
 
         // One-time initial focus on the root shell element. GPUI dispatches
         // keys along the focused element's ancestor chain; without this the
         // root key-down listener is skipped. The flag keeps later frames from
-        // stealing focus back to the shell.
+        // stealing focus back to the shell. Once the document panes are mounted
+        // the editor pane takes the focus, matching the upstream default.
         if !self.initial_focus_applied {
             self.initial_focus_applied = true;
             window.focus(&self.focus_handle, cx);
         }
+        if !self.pane_focus_applied && (self.editor.is_some() || self.viewer.is_some()) {
+            self.pane_focus_applied = true;
+            self.focus_target = FocusTarget::Editor;
+            self.focus_editor(window, cx);
+        }
+        // While the find / locate bar is open, park focus on the root shell
+        // element. The focused tree / editor input handler would otherwise
+        // consume Enter, arrow and Home/End keys before they bubble up to the
+        // root listener that forwards them to the synthetic bar entry. When
+        // the bar closes, restore the recorded pane focus.
+        let bar_open = self
+            .find_bar
+            .as_ref()
+            .is_some_and(|bar| bar.read(cx).state().open);
+        if bar_open {
+            window.focus(&self.focus_handle, cx);
+        } else if self.prev_bar_open {
+            self.apply_focus_target(Some(window), cx);
+        }
+        self.prev_bar_open = bar_open;
 
         // Keep the window title in sync with the lifecycle / visibility.
         let title = self.compose_title();
@@ -963,7 +1736,24 @@ impl Render for ShellApp {
         });
 
         let mut editor_column = div().flex().flex_col().flex_1().size_full();
-        let editor_pane = self.pane.as_ref().map(|pane| pane.read(cx).view().clone());
+        let editor_pane = self
+            .editor
+            .as_ref()
+            .map(|pane| pane.read(cx).view().clone())
+            .or_else(|| {
+                self.viewer
+                    .as_ref()
+                    .map(|pane| pane.read(cx).view().clone())
+            });
+
+        // Find / replace inline strip, mounted above the editor while open.
+        let find_strip = self
+            .find_bar
+            .as_ref()
+            .and_then(|bar| bar.read(cx).state().open.then_some(bar.clone()));
+        if let Some(bar) = find_strip {
+            editor_column = editor_column.child(bar);
+        }
         if let Some(entity) = editor_pane {
             editor_column = editor_column.child(entity);
         }
@@ -973,13 +1763,17 @@ impl Render for ShellApp {
         //    existing app projection.
         let statusbar = self.state.visibility.statusbar.then(|| {
             let markers = self.statusbar_markers();
-            let info = match self.doc.as_ref() {
-                Some(doc) => {
-                    node_info_text_localized(doc, self.selected, &self.status_config, &self.i18n)
-                }
+            let info = match self.session.document() {
+                Some(doc) => node_info_text_localized(
+                    doc,
+                    self.session.selected(),
+                    &self.status_config,
+                    &self.i18n,
+                ),
                 None => "No document loaded".to_string(),
             };
-            let vm = StatusBarViewModel::from_parts(&self.status_config, String::new(), info);
+            let cursor = cursor_label(self.session.cursor());
+            let vm = StatusBarViewModel::from_parts(&self.status_config, cursor, info);
             let message = self
                 .latest_message()
                 .map(|msg| {
@@ -1028,6 +1822,23 @@ impl Render for ShellApp {
                     palette.update(cx, |view, cx| view.handle_key(event, window, cx));
                     return;
                 }
+                // While the find/replace bar is open, forward printable and
+                // iteration keys to it; the bar falls through on chords it
+                // does not own. Modifier chords (Ctrl/Alt/Super/Function) are
+                // left for the shell shortcut registry so Open/Replace/Locate
+                // and Close chords still resolve while the bar is visible.
+                let find_bar = app_root.read(cx).find_bar.clone();
+                let chord = event.keystroke.modifiers.control
+                    || event.keystroke.modifiers.alt
+                    || event.keystroke.modifiers.platform
+                    || event.keystroke.modifiers.function;
+                if let Some(bar) = find_bar
+                    && bar.read(cx).state().open
+                    && !chord
+                {
+                    bar.update(cx, |view, cx| view.handle_key(event, window, cx));
+                    return;
+                }
                 let binding = KeyBinding::from_parts(
                     event.keystroke.modifiers.control,
                     event.keystroke.modifiers.shift,
@@ -1041,7 +1852,7 @@ impl Render for ShellApp {
                     .lookup_binding(&binding)
                     .map(|def| def.id);
                 if let Some(id) = target {
-                    app_root.update(cx, |app, cx| app.dispatch(id, cx));
+                    app_root.update(cx, |app, cx| app.dispatch_with_window(id, window, cx));
                 }
             });
 

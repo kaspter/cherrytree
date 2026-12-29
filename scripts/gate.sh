@@ -16,7 +16,8 @@ case "$M" in
   M7) TASKS="T7.1" ;;
   P0) TASKS="P0.1 P0.2 P0.3 P0.4" ;;
   M8) TASKS="T8.1 T8.2 T8.3 T8.4 T8.5 T8.6 T8.7" ;;
-  *) echo "usage: gate.sh M0|M1|M2|M3|M4|M5|M6|M7|P0|M8" >&2; exit 2 ;;
+  M9) TASKS="T9.1 T9.2 T9.3 T9.4 T9.5" ;;
+  *) echo "usage: gate.sh M0|M1|M2|M3|M4|M5|M6|M7|P0|M8|M9" >&2; exit 2 ;;
 esac
 FAIL=0
 python3 - "$M" "$TASKS" <<'PY' || FAIL=1

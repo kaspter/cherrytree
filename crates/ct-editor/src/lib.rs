@@ -51,6 +51,7 @@ pub use object_edit::{
 };
 pub use offsets::{byte_to_scalar, scalar_to_byte, scalar_to_utf16, utf16_len, utf16_to_scalar};
 pub use paragraph_edit::ParagraphEditService;
+pub use render::editable::{EditablePane, install_editor_keybindings};
 pub use render::model::{BaseStyle, RenderBlock, RenderNode, RenderObject};
 pub use render::pane::ReadonlyPane;
 pub use section::{EditKind, SectionBinding, SectionError, SectionViewCache, ViewHandle};
@@ -61,3 +62,13 @@ pub use text_input::{
     EditGroup, EditOutcome, EditPolicy, InputRange, PreeditState, TextInputError, TextInputService,
 };
 pub use txn::{Savepoint, TxnController};
+
+// Re-exported gpui-rich command/navigation types so ct-ui can drive the
+// editable pane without depending on gpui-rich directly. Names are prefixed
+// where they would collide with the ct-search re-exports above.
+pub use gpui_rich::model::command::{
+    CommandOutcome, InteractionPolicy, MarkKind, MoveDirection, MoveUnit, RichCommand,
+};
+pub use gpui_rich::model::navigation::{
+    NavigationCommand, SearchOptions as RichSearchOptions, SearchState as RichSearchState,
+};
