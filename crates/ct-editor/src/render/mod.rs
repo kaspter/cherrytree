@@ -7,6 +7,7 @@
 //! * [`pane`] — hosted GPUI view over the built document.
 
 pub mod builder;
+pub mod editable;
 pub mod model;
 pub mod pane;
 pub mod style_map;
