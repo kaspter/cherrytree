@@ -162,6 +162,16 @@ impl CommandRouter {
         }
     }
 
+    /// Whether the id reaches an existing shell backend hook this wave.
+    ///
+    /// This is the backend-readiness predicate injected into the menu bar and
+    /// toolbar availability predicates. It does **not** evaluate the runtime
+    /// sensitivity gate: the gate is still enforced by the model's base
+    /// sensitivity snapshot and by [`Self::classify`] at dispatch time.
+    pub fn is_ready(&self, id: &str) -> bool {
+        self.backend_state(id) == BackendState::Ready
+    }
+
     /// Apply the document / read-only gate to a registry command.
     fn gate_ok(def: &CommandDef, sensitivity: RuntimeSensitivity) -> bool {
         let context_ok = matches!(def.context, ActionContext::Global) || sensitivity.document_open;
