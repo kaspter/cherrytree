@@ -12,8 +12,9 @@
 
 #![forbid(unsafe_code)]
 
-use ct_core::{Document, NodeContent, NodeId};
+use ct_core::{Block, Document, NodeContent, NodeId, TextSpan};
 
+use crate::rich_ops::{TextTransform, apply_text_transform};
 use crate::statusbar::CursorPos;
 use crate::tree::ops::{TreeOp, TreeOpContext, TreeOpError, TreeOpResult, apply_tree_op};
 
@@ -74,9 +75,19 @@ impl DocSession {
     }
 
     /// Whether the selected node allows editing (`!is_readonly`).
+    ///
+    /// Shared nodes resolve onto their master before the readonly flag is read,
+    /// mirroring the rendered content, so the editable gate and the write-back
+    /// target stay on the same holder.
     pub fn selected_editable(&self) -> bool {
-        self.selected
-            .and_then(|id| self.doc.as_ref()?.node(id))
+        let Some(id) = self.selected else {
+            return false;
+        };
+        let Some(doc) = self.doc.as_ref() else {
+            return false;
+        };
+        let holder = resolve_holder(doc, id);
+        doc.node(holder)
             .map(|entry| !entry.data.is_readonly)
             .unwrap_or(false)
     }
@@ -122,19 +133,78 @@ impl DocSession {
         self.dirty = false;
     }
 
-    /// Write editor content back into the selected node's core entry.
+    /// Resolved effective content for a node: shared nodes read from their master,
+    /// mirroring what the editable pane renders.
+    pub fn node_content(&self, id: NodeId) -> Option<&NodeContent> {
+        let doc = self.doc.as_ref()?;
+        let holder = resolve_holder(doc, id);
+        doc.node(holder).map(|entry| &entry.content)
+    }
+
+    /// Write editor content back into the node's core entry.
     ///
-    /// The node must exist; the session is marked dirty on success.
+    /// Shared nodes fold onto their master: the incoming content is stored on the
+    /// resolved master entry, so editing a mirror alias persists to the master on
+    /// save. The node must exist; the session is marked dirty on success.
     pub fn write_back_content(&mut self, id: NodeId, content: NodeContent) -> Result<(), String> {
-        let entry = self
+        let doc = self
             .doc
             .as_mut()
-            .ok_or_else(|| "no document open".to_string())?
-            .node_mut(id)
+            .ok_or_else(|| "no document open".to_string())?;
+        let holder = resolve_holder(doc, id);
+        let entry = doc
+            .node_mut(holder)
             .ok_or_else(|| format!("node {id:?} not found"))?;
         entry.content = content;
         self.dirty = true;
         Ok(())
+    }
+
+    /// Apply a display-free text transform over the node content, preserving
+    /// inline span styles, block justification and anchored objects.
+    ///
+    /// Case / tab-width / whitespace transforms are span-local: case and
+    /// tab⇄space mapping run per span; trailing whitespace is trimmed from the
+    /// last span of each block; leading-space folding applies to the first
+    /// span of each block. Anchored objects are untouched.
+    #[must_use]
+    pub fn transform_node_content(
+        content: &NodeContent,
+        op: TextTransform,
+        tab_width: usize,
+    ) -> NodeContent {
+        let blocks = content
+            .blocks
+            .iter()
+            .map(|block| {
+                let mut spans: Vec<TextSpan> = block.spans.clone();
+                match op {
+                    TextTransform::Lowercase
+                    | TextTransform::Uppercase
+                    | TextTransform::ToggleCase
+                    | TextTransform::TabsToSpaces => {
+                        for span in spans.iter_mut() {
+                            span.text = apply_text_transform(&span.text, op, tab_width);
+                        }
+                    }
+                    TextTransform::TrimTrailingWhitespace => {
+                        if let Some(last) = spans.last_mut() {
+                            last.text = last.text.trim_end_matches([' ', '\t', '\r']).to_string();
+                        }
+                    }
+                    TextTransform::SpacesToTabs => {
+                        if let Some(first) = spans.first_mut() {
+                            first.text = apply_text_transform(&first.text, op, tab_width);
+                        }
+                    }
+                }
+                Block::new(block.justification, spans)
+            })
+            .collect::<Vec<_>>();
+        NodeContent {
+            blocks,
+            anchors: content.anchors.clone(),
+        }
     }
 
     /// Store the editor caret, converting the pane's 1-based line/column to
@@ -167,6 +237,21 @@ impl DocSession {
     }
 }
 
+/// Resolve a node to its effective data holder: follow the shared-master chain
+/// onto the master entry. A missing master falls back to the shadow entry; a
+/// cycle guard keeps the loop chain-safe.
+fn resolve_holder(doc: &Document, id: NodeId) -> NodeId {
+    let mut current = id;
+    for _ in 0..64 {
+        let next = crate::tree::model::data_holder(doc, current);
+        if next == current {
+            break;
+        }
+        current = next;
+    }
+    current
+}
+
 /// Pick a surviving cursor node after a delete/move: first preorder node that
 /// still exists, falling back to `None`.
 fn selection_removed(
@@ -183,7 +268,7 @@ fn selection_removed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ct_core::{NodeContent, NodeData};
+    use ct_core::{Block, NodeContent, NodeData, NodeId, TextSpan};
 
     fn sample_doc() -> Document {
         let mut doc = Document::new();
@@ -220,6 +305,63 @@ mod tests {
         assert!(session.is_dirty());
         session.mark_saved();
         assert!(!session.is_dirty());
+    }
+
+    #[test]
+    fn shared_node_write_back_persists_to_master_roundtrip() {
+        let mut doc = Document::new();
+        let root = doc
+            .create_node(NodeId::ROOT, NodeData::new("Root"), NodeContent::default())
+            .expect("root");
+        let master = doc
+            .create_node(
+                root,
+                NodeData::new("Master"),
+                NodeContent::from_plain_text("original"),
+            )
+            .expect("master");
+        let alias = doc
+            .create_node(root, NodeData::new("Alias"), NodeContent::default())
+            .expect("alias");
+        doc.node_mut(alias).unwrap().shared_master_id = Some(master);
+
+        let mut session = DocSession::new(Some(doc));
+        let content = NodeContent {
+            blocks: vec![Block::new(
+                None,
+                vec![TextSpan::plain("marker persisted on master")],
+            )],
+            anchors: Vec::new(),
+        };
+        session
+            .write_back_content(alias, content)
+            .expect("write back to alias");
+
+        // The mutation lands on the master entry, leaving the alias shadow empty.
+        let master_entry = session.document().unwrap().node(master).unwrap();
+        assert!(master_entry.content.blocks.iter().any(|b| {
+            b.spans
+                .iter()
+                .any(|s| s.text.contains("marker persisted on master"))
+        }));
+        let alias_entry = session.document().unwrap().node(alias).unwrap();
+        assert!(alias_entry.content.blocks.is_empty());
+
+        // Persist through the ctd backend and reload: the master content survives.
+        let out = std::env::temp_dir().join(format!("ct-t10-shared-{}.ctd", std::process::id()));
+        ct_storage::ctd::save_ctd(&out, session.document().unwrap()).expect("save ctd");
+        let reloaded = ct_storage::ctd::load_ctd(&out)
+            .expect("reload ctd")
+            .document;
+        let re_master = reloaded.node(master).expect("master survives reload");
+        assert!(re_master.content.blocks.iter().any(|b| {
+            b.spans
+                .iter()
+                .any(|s| s.text.contains("marker persisted on master"))
+        }));
+        let re_alias = reloaded.node(alias).expect("alias survives reload");
+        assert_eq!(re_alias.shared_master_id, Some(master));
+        let _ = std::fs::remove_file(&out);
     }
 
     #[test]

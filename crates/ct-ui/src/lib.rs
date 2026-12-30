@@ -44,6 +44,7 @@ pub mod navigation;
 pub mod palette_view;
 pub mod prefs;
 pub mod readonly;
+pub mod rich_ops;
 pub mod shell_state;
 pub mod state_machine;
 pub mod statusbar;

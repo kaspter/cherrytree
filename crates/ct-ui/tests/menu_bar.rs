@@ -182,6 +182,11 @@ fn registered_actions_available_and_missing_disabled() {
         "fmt_bold",
         "tree_add_node",
         "ct_about",
+        // T10.6: case-conversion commands are now registered in the registry
+        // and resolve through the frozen Format → Case layout entries.
+        "case_down",
+        "case_up",
+        "case_tggl",
     ];
     for id in available {
         let action = model.action(id).expect("registered action present");
@@ -198,7 +203,6 @@ fn registered_actions_available_and_missing_disabled() {
         "table_rows_sort_ascending",
         "codebox_cut",
         "codebox_load_from_file",
-        "case_down",
         "head_expand",
         "tree_copy_node_subnodes",
         "tree_node_date_tomorrow_root",
