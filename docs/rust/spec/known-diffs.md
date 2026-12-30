@@ -300,6 +300,25 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 
 **AH/北仑确认（2026-12-30）：接受 §4.14 M9 全部非阻断差异（KD-T9.2-01..03、KD-T9.3-01..04、KD-T9.4-1..5、KD-T9.5-01..06、KD-ENV-06），含 Xvfb 受限键盘路径/鼠标拖拽/tooltip NOT VERIFIED、F2 内联重命名/Left-Right 选区/Shift+Alt 和弦等遗留项如实记录并留后续波次；批准 M9 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m9`、推送与 `ls-remote` 复核）。**
 
+### 4.15 M10 富内容编辑界面已知差异（按北仑提速规则登记，非阻断不返工；待 AH 确认）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-T10.2-01 | T10.2/T10.2b/T10.4/T10.6 复核 | 列表前缀口径：可编辑视图 `list_item` 块经 T10.2b 前向桥剥离 core 前缀为元数据、反向按元数据重建规范前缀（`• `、`n. `、`☑ `/`☐ `，3 空格/级，有序按层级栈重编号），消除“双符号”；只读视图剥离前缀由列表块自绘符号；仅覆盖规范化前缀，原始字形不复原 | 记录；T10.6 真实窗口 `toggle-bullet`/`toggle-checklist` 单符号 + 前缀落盘 PASS；不阻断 |
+| KD-T10.2-02 | T10.2b 复核 | 列表细粒度元信息不可往返：bullet 6 字形变体、数字分隔符 4 变体、显式序号/重启、字母/罗马编号、第三态 ☒ 归 ☑、跨非连续行分组；相邻不同 ListId 的有序列表不重置（按层级栈统一重编号近似） | 记录；M11 或后续按需补齐；不阻断 |
+| KD-BR-04..09 | T10.2/T10.2b/T10.4 复核 | 桥保真不可逆项：CodeBox 固定宽高/flags/行号/括号高亮/逐 token 配色（高亮 B4 blocked）；Table 原始 XML 片段、`col_min`/`col_max`、列比例宽度、表格 justification；PNG alt/显示尺寸；对象 justification（除 CodeBox/LaTeX/EmbFile）；格内富文本（持久化纯文本口径）；既有 KD-BR-01/02/03/07/10 未变 | 记录；不阻断；T10.6 帧核对 heavy/light 表、codebox、PNG、anchor 渲染一致 |
+| KD-T10.4-01 | T10.4 复核 | 只读渲染差异：LaTeX 仅源码降级占位（B6 blocked）；嵌入文件仅名称 chip（blob 不解码、不可打开/另存）；锚点 chip 三态无折叠/展开跳转；外链图片无网络且不引入新依赖未验证（沿用 KD-HTML-02） | 记录；不阻断 |
+| KD-T10.5-01 | T10.5 复核 | 预留意图未接线（`DeleteColumn`/`SetLanguage`/`ResizeImage`/`OpenLink`/`ToggleChecklistItem`/`Blockquote`/`InsertSoftBreak`/`SplitBlock`/列表缩进-反缩进）；`SpacesToTabs` 无上游菜单命令仅纯函数；`rich_ops.rs` 保留文件级 `#![allow(dead_code)]`（预留 M11 变体未构造，未放宽 `-D warnings`） | 记录；M11 接完预留意图后复核豁免可删；不阻断 |
+| KD-T10.6-01 | T10.6 复核 | 字符格式/文本转换作用于整节点而非选区（选区→核心偏移访问器缺 API）；表格格内光标投影沿用 KD-T9.3-03 | 记录；M11 选区映射补齐；不阻断 |
+| KD-T10.6-02 | T10.6 复核 | 表格行列移动/删表/重复行无 gpui-rich 0.1.0-pre.3 原生命令，路由状态提示；删列预留未接线；Add Column 无上游加速键，经命令面板派发 | 记录；M11 所需命令/自定义块定位 API 补齐；不阻断 |
+| KD-T10.6-03 | T10.6 复核 | 嵌套表不落盘：光标位于表格单元格内时 InsertTable 等结构块在 cell 内嵌套 Grid；`.ctd` 模型与 `rich_to_core` 仅支持顶层 Grid。非本轮验收路径（e2e 用 `ctrl+Home` 顶层插入）；`.ctd` 能否表达嵌套表待定 | 记录；M11 处理或保持已知差异；不阻断 |
+| KD-T10.6-04 | T10.6 复核 | 代码框属性/语言/删除、图片/锚点/嵌入文件/LaTeX/链接属性对话框、完整查找对话框、树右键菜单归 M11；B5 原生文件选择器（rfd）未引入 | 记录；M11 补齐；不阻断 |
+| KD-T10.6-05 | T10.6 复核 | 命令面板基线缺陷已修（`e146223b`）：构造期灵敏度快照致命令全灰 + 编辑器焦点吞 Enter/Escape 不收起 → 打开时按当前 router 重投影并 root 接管焦点、关闭归还焦点；`palette_view.rs` 未改；中文过滤按英文 msgid 子串等 i18n 面板差异沿用 KD-M8-06/07 | 记录；不阻断 |
+| KD-T10.6-06 | T10.6 复核 | Xvfb XTest 鼠标点击/拖拽/右键/tooltip 不触达 GPUI（沿用 KD-ENV-04）→ `pointer-interaction` NOT VERIFIED；e2e 点击为焦点兜底（`ctrl+Home` 显式移光标）；树拖拽/右键/指针勾选/图片缩放未验证 | 记录；环境项；待 XI2 可用环境补测；不阻断 |
+| KD-T10.6-07 | M10 沿用 | 跨应用系统剪贴板（B2 `arboard`）、拼写（B3）、语法高亮（B4）、LaTeX 编译（B6）、真实 IME（B7）、Wayland（B8）保持 blocked；终端/PTY 仍 blocked | 记录；不阻断 |
+| KD-ENV-06 | M10 构建过程 | 共享 `CARGO_TARGET_DIR` 跨 worktree 污染沿用既有处置（flock 内仅清 `ct-editor` 旧产物）；最终集成态 `f3c97225` 门禁：ct-ui 438 passed、ct-editor 321 passed、workspace 1279 passed、fmt/clippy 0、smoke OK、m10_e2e 40 PASS | 闭环；`cargo test -p ct-ui` 单二进制 LTO 链接慢沿用 KD-ENV-05 口径（最终态已实跑） |
+
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。

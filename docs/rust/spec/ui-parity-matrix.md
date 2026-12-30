@@ -95,22 +95,22 @@
 | 6.2 | 可编辑 GPUI 视图（光标、选区、输入规则、鼠标拖拽选择） | `implemented` | `ct-editor/src/render/editable.rs` `EditablePane`（gpui-rich `InteractionPolicy::editable()` 门控）+ `app.rs` 可编辑/只读双面板；T9.3 `editable_pane`/T9.5 e2e（键入 PERSIST9、Home/Shift+End、Ctrl+B、Ctrl+Z/Y、保存重开）；上游 `ct_text_view.cc` | M9 | Left/Right 范围选区与 Shift+Alt 和弦受限（KD-T9.5-04）；真实 IME/系统剪贴板沿用 B7/B2 |
 | 6.3 | 文档桥（core ↔ gpui-rich 双向映射） | `implemented` | `ct-editor/src/bridge.rs` `core_to_rich`/`rich_to_core` 由 `EditablePane::show_node` 与 `on_content_changed` 真实调用；e2e 保存重开持久化；上游 `MULTI_NODE_EDITOR.md` | M9 | 大文档增量同步策略沿用既有桥接实现 |
 | 6.4 | 事务与撤销重做（用户动作分组、dirty 标记） | `implemented` | gpui-rich 内建事务历史经 `EditablePane::undo/redo` 接线 Ctrl+Z/Y（`install_editor_keybindings`）；e2e Undo/Redo 取证；`txn.rs` 历史保留；上游 `ct_state_machine.cc` | M9 | 跨节点全局撤销历史不做（每节点历史独立，见 KD-T9.3-05） |
-| 6.5 | 字符格式全套（粗/斜/下划线/删除线/前后景色/缩放/等宽/上下标/链接） | `logic-only` | `char_format_edit.rs` 服务；`char_format.rs`；`char_format_edit.rs` 单测；上游 `ct_actions_edit.cc` | M10 | — |
-| 6.6 | 段落格式（对齐/缩进/换行合并） | `logic-only` | `paragraph_edit.rs` 服务；`paragraph_edit.rs` 单测；上游 `ct_actions_edit.cc` | M10 | — |
+| 6.5 | 字符格式全套（粗/斜/下划线/删除线/前后景色/缩放/等宽/上下标/链接） | `implemented` | T10.3 `EditablePane::{set_inline_style,clear_formatting}`（gpui-rich 原生格式命令，用户门控）+ T10.5 `rich_ops::classify_command_id` Char 分类 + T10.6 `app.rs::dispatch_char_format`/`wiring.rs` READY_IDS 接线；`tests/rich_edit.rs` 16 用例、`tests/rich_ops_wiring.rs` 14 用例；M9 e2e Ctrl+B + T10.6 e2e 文本变换落盘；上游 `ct_actions_edit.cc` | M10 | M10 闭环：粗/斜/下划线/删除线/等宽/上下标/清除格式经主窗路由至真实可编辑面板；字号/前景背景色/克隆/重复格式走状态提示（属性对话框归 M11）；按整节点非选区精确（KD-T10.6-01）；颜色/缩放未在 e2e 逐键取证 |
+| 6.6 | 段落格式（对齐/缩进/换行合并） | `implemented` | T10.3 `EditablePane::{set_heading,set_text_align,indent,outdent,toggle_blockquote,insert_soft_break,split_block,insert_horizontal_rule}` + T10.5 分类 + T10.6 `app.rs::dispatch_paragraph`/READY_IDS（`fmt_h1`–`fmt_h6`/四向对齐/indent/unindent/insert_horiz_rule）；上游 `ct_actions_edit.cc` | M10 | M10 闭环：标题/对齐/缩进反缩进/引用/软换行/拆块/分隔线经主窗路由；路由与分类由 headless 用例覆盖，未在 e2e 逐键取证 |
 | 6.7 | 文本输入、选区、IME 预编辑 | `implemented` | gpui-rich editable 文本输入/选区接线（`EditablePane` + `install_editor_keybindings`）；e2e ASCII 键入/Home/Shift+End 选区；`text_input.rs`/`ime.rs` headless 保留；上游 `ct_text_view.cc` | M9 | 真实 IME 预编辑/候选窗 NOT VERIFIED（B7 环境阻塞）；中文直接输入未在 Xvfb 取证 |
 | 6.8 | 剪贴板（富文本 HTML/RTF/图片/文件双向、拖拽） | `blocked` | `clipboard_provider.rs` `NullProvider`（read/write 均 `BackendUnavailable`）；`clipboard.rs`；KD-CB-03、`[OBS-03]`；`arboard` 未入 `Cargo.toml`/`Cargo.lock`；上游 `ct_clipboard.cc` | M10 | 解锁：A0 审批 `arboard` 3.7.0；X11/Wayland 选区域边界在后端内处理 |
 | 6.9 | 多节点分节编辑（多选节点分节显示、焦点编辑器与树游标分离） | `logic-only` | `crates/ct-ui/src/multi_node/model.rs`；`ct-editor/src/section/`；`multi_node.rs` 单测；上游 `MULTI_NODE_EDITOR.md`、`ct_main_win_multi_node_events.cc` | M9 | GPUI 分节装配未接 |
 | 6.10 | 拼写检查（错误标记、右键候选、语言切换） | `blocked` | 无拼写引擎；`enable_spell_check` / `spell_check_lang` 键已登记；spike `spellcheck.md`：`zspell` 0.5.5 / `hunspell-rs` 0.4.0 离线缓存缺失；上游 `ct_actions_edit.cc:582-606`、libspelling | M10 | 解锁：联网后 A0 审批纯 Rust `zspell`；词典资源（上游 `hunspell/` 20 语言 39 文件）随包策略待批 |
-| 6.11 | 大小写转换（Lower/Upper/Toggle） | `missing` | 编辑类 24 条缺失动作含 `case_down/up/tggl`；无服务；上游 `ct_actions_edit.cc` | M10 | — |
-| 6.12 | 去尾空格 / 空格替换制表符 | `logic-only` | 命令 `strip_trail_spaces` / `repl_tabs_spaces` 在注册表；无服务派发；上游 `ct_actions_edit.cc` | M10 | — |
+| 6.11 | 大小写转换（Lower/Upper/Toggle） | `implemented` | T10.5 `rich_ops::{TextTransform,apply_text_transform}` + T10.6 `commands.rs` 补登记 `case_down`/`case_up`/`case_tggl`（Ctrl+W / Ctrl+Shift+W / Ctrl+G）+ `DocSession::transform_node_content` 写回；T10.6 e2e `persist-transform-on-disk`/`reopen-list-persist`（italic→ITALIC 落盘并重载保留）；上游 `ct_actions_edit.cc` | M10 | M10 闭环；作用域为整节点内容非选区（KD-T10.6-01）；ToggleCase 按 `str::swapcase` 语义 |
+| 6.12 | 去尾空格 / 空格替换制表符 | `implemented` | `strip_trail_spaces`/`repl_tabs_spaces` 经 `rich_ops` 分类 → `Cmd` 文本变换写回；`tests/rich_ops.rs` 31 用例 + `rich_ops_wiring` 14 用例覆盖去尾空格/去尾 Tab/保留行首/Tab→空格；T10.6 e2e 取证同一文本变换写回落盘通道；上游 `ct_actions_edit.cc` | M10 | M10 闭环；`SpacesToTabs` 无上游菜单命令，仅纯函数提供（KD-T10.5-01）；整节点非选区 |
 
 ## 7. 表格
 
 | # | 上游功能 / 资产 | Rust 状态 | 证据（Rust 路径 / 上游路径） | 目标波次 | 备注 / 审批项 |
 | --- | --- | --- | --- | --- | --- |
 | 7.1 | 只读表格渲染（重表 grid / 轻表文本内标记、边框、表头背景、单元格背景） | `implemented` | `render/table_grid.rs` `Grid`/解析；`builder.rs:208 build_table` `TableBlock`；上游 `ct_table.cc`、`ct_table_light.cc` | 已落地（M4/M5） | gpui-rich 内置表格渲染 |
-| 7.2 | 表格编辑服务（行列增删、剪切/复制/粘贴行列、排序、列宽、属性） | `logic-only` | `table_edit.rs`、`table_service.rs`；`table_edit.rs` 单测；注册表表格类 11 条在；上游 `ct_column_edit.cc`、`ct_table.cc` | M10 | 缺 12 条表格动作（列剪切/复制/粘贴/删除/宽窄 6、行剪切/复制/粘贴/排序×2 5、属性 1） |
-| 7.3 | 单元格内编辑、Tab 跨格导航 | `missing` | 可编辑表格交互未接；上游 `ct_table_light.cc` 单元格编辑 | M10 | 依赖 6.2 可编辑视图 |
+| 7.2 | 表格编辑服务（行列增删、剪切/复制/粘贴行列、排序、列宽、属性） | `implemented` | T10.2b 模型层 InsertTable/行列增删往返 + T10.3 `EditablePane::{table_insert,table_insert_row,table_delete_row,table_insert_column,table_delete_column,table_set_columns,table_merge_cells,table_split_cell,table_navigate_cell}` + T10.6 `app.rs::dispatch_table` 与命令面板入口（Add Column 无加速键）；T10.6 e2e：插表 `tables 2→3 rows 6→8 cells 12→16`、增行 `rows→9 cells 18`、增列 `cells→21 rows 9`、重开 `3/9/21` 持久化；上游 `ct_column_edit.cc`、`ct_table.cc` | M10 | M10 闭环（插表/增删行列/合并拆分/列规格命令面）；行列移动/删表/重复行无 gpui-rich 原生命令（状态提示，KD-T10.6-02）；行列剪切复制粘贴/排序/属性对话框、删列预留、格内富文本归 M11（KD-BR-05/08、KD-T10.6-02/03/04） |
+| 7.3 | 单元格内编辑、Tab 跨格导航 | `implemented` | gpui-rich 表格网格可编辑（`EditablePane` 真实 `RichDocumentView`）；T10.3 `table_navigate_cell`（`NavigateTableCell`）；T10.6 e2e 光标在格内执行增行/增列并落盘（`ActiveTableContext` 生效）；上游 `ct_table_light.cc` | M10 | 格内文本键入/Tab 跨格未在 e2e 逐键取证；嵌套表不落盘（KD-T10.6-03）；格内富文本纯文本口径（KD-BR-08） |
 
 ## 8. 代码框
 
@@ -119,7 +119,7 @@
 | 8.1 | 只读代码框渲染（等宽块、语言标签） | `implemented` | `builder.rs:176 add_code_block(language, ...)`；语言名保留；上游 `ct_codebox.cc` | 已落地（M4/M5） | 无语法高亮/行号（见 8.2-8.4） |
 | 8.2 | 语法高亮（SourceView 语言规范配色） | `blocked` | 无高亮引擎；上游 8 个 `out/oracle-src/language-specs/*.lang` 未入库；`syntect` 5.x / `two-face` 未入 `Cargo.lock`；上游 `gtksourceview-4` | M10 | 解锁：联网拉取 `syntect`+`two-face` 并审批；`.lang` 规范资产迁移方案待批 |
 | 8.3 | 行号槽 / 括号自动高亮 | `missing` | gpui-rich `code_line_number_gutter_pt` 槽宽开关未配置；括号高亮无实现；上游 `ct_codebox.cc:134-203` | M10 | — |
-| 8.4 | 代码框编辑（进出、宽高调整、载入/保存文本文件、属性） | `logic-only` | `codebox_edit.rs` 服务；注册表代码框类 3 条在；上游 `ct_codebox.cc`、`ct_actions_edit.cc` | M10 | 缺 9 条代码框动作（载入/保存文件、剪切/复制/内容复制、宽高增减×2） |
+| 8.4 | 代码框编辑（进出、宽高调整、载入/保存文本文件、属性） | `implemented` | T10.3 `EditablePane::{toggle_code_block,set_code_block_language,activate_code_block_language,copy_code_block}` + T10.6 `app.rs::dispatch_codebox`（`handle_codebox` 切换代码块）；T10.4 只读渲染代码框语言标签/等宽；上游 `ct_codebox.cc`、`ct_actions_edit.cc` | M10 | M10 接线切换/代码框块进出；属性/语言选择/删除/宽高调整/载入保存文本文件归 M11 对话框（状态提示，KD-T10.6-04）；语法高亮/行号/括号高亮 blocked/missing（8.2/8.3、KD-BR-04） |
 | 8.5 | 代码执行（全部/行或选区投递终端） | `missing` | 命令 `exec_code_all` / `exec_code_los` 在注册表；执行状态机未实现；上游 `ct_actions_edit.cc`、`ct_state_machine.cc` | M10 | 投递终端链路依赖 §22 |
 
 ## 9. 图片 / 锚点 / 嵌入文件
@@ -139,9 +139,9 @@
 
 | # | 上游功能 / 资产 | Rust 状态 | 证据（Rust 路径 / 上游路径） | 目标波次 | 备注 / 审批项 |
 | --- | --- | --- | --- | --- | --- |
-| 10.1 | 只读列表呈现（无序 / 有序 / 待办三态，缩进层级） | `logic-only` | 列表类型/层级/编号编码在行首文本前缀（`list_edit.rs` 注释 spec §2.1 OBS-04）；渲染层保留前缀字符为纯文本；`render/model.rs` 无显式列表块类型；上游 `ct_list.cc`、`ct_const.h:92-94` | M10 | 项目符号/复选框字形作为文本字符显示；真实项目符号/复选框控件待 gpui-rich 列表块能力核验 |
-| 10.2 | 列表编辑（切换类型、缩进、编号重排、待办三态循环） | `logic-only` | `list_edit.rs` 服务；`list_edit.rs` 单测；注册表 `handle_bull/num/todo_list` 在；上游 `ct_list.cc`、`tests_lists.cpp` | M10 | — |
-| 10.3 | 待办复选框点击切换 | `missing` | 无控件命中测试；上游 `ct_list.cc` 复选框点击 | M10 | 依赖 6.2 可编辑视图 |
+| 10.1 | 只读列表呈现（无序 / 有序 / 待办三态，缩进层级） | `implemented` | T10.2b 列表前缀剥离/元数据映射 + T10.4 `render/builder.rs` 真实列表块（gpui-rich 自绘项目符号/复选框，只读剥前缀）+ T10.6 e2e `toggle-bullet`/`toggle-checklist` 单符号无重影、前缀落盘与重开保留；上游 `ct_list.cc`、`ct_const.h:92-94` | M10 | M10 闭环；有序编号按层级栈重编号近似，字形变体/显式序号/字母罗马等不可逆（KD-T10.2-01/02） |
+| 10.2 | 列表编辑（切换类型、缩进、编号重排、待办三态循环） | `implemented` | T10.3 `EditablePane::{toggle_list,toggle_checklist_item,indent,outdent}` + T10.5 分类 + T10.6 `app.rs::dispatch_list`（`handle_bull_list`/`handle_num_list`/`handle_todo_list`）；T10.6 e2e 无序/待办切换落盘 `.ctd` 并重开保留；上游 `ct_list.cc`、`tests_lists.cpp` | M10 | M10 闭环（无序/有序/待办切换 + 缩进）；☒ 第三态归 ☑（KD-T10.2-02） |
+| 10.3 | 待办复选框点击切换 | `logic-only` | T10.3 `EditablePane::toggle_checklist_item`（`ToggleChecklistItem`）已落地并经 `rich_edit` 测试；T10.5 预留意图未接命令 ID；指针命中测试在 Xvfb 不可验证 | M10 | 复选框指针点击 NOT VERIFIED（KD-ENV-04）；键盘/命令入口待 M11 接线（KD-T10.5-01） |
 
 ## 11. LaTeX
 
@@ -289,10 +289,12 @@
 
 | 状态 | 行数 | 占比 |
 | --- | --- | --- |
-| `implemented` | 27 | 18.88% |
-| `logic-only` | 50 | 34.97% |
-| `missing` | 59 | 41.26% |
+| `implemented` | 36 | 25.17% |
+| `logic-only` | 44 | 30.77% |
+| `missing` | 56 | 39.16% |
 | `blocked` | 7 | 4.90% |
 | 合计 | 143 | 100.00% |
 
 **AH/北仑确认（2026-12-30）：确认 M9 更新统计（implemented 27 / logic-only 50 / missing 59 / blocked 7，合计 143）。**
+
+**M10 更新（2026-12-31，待 AH 确认）**：M10 富内容编辑界面收口后统计更新为 implemented 36 / logic-only 44 / missing 56 / blocked 7（合计 143）。本次状态变更行：6.5、6.6、6.11、6.12、7.2、7.3、8.4、10.1、10.2 → `implemented`（真实 GPUI 主窗接线 + T10.6 e2e / T10.3–T10.5 headless 证据）；10.3 → `logic-only`（`EditablePane::toggle_checklist_item` 已落地，指针命中 NOT VERIFIED、命令入口待 M11）。其余 M10 目标行（6.8/6.10 blocked，8.2 blocked，9.4/9.5/9.8/10.3/11.2/24.x 等）保持原状态，差异见 `known-diffs.md` §4.15。
