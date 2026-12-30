@@ -66,9 +66,15 @@ pub use txn::{Savepoint, TxnController};
 // Re-exported gpui-rich command/navigation types so ct-ui can drive the
 // editable pane without depending on gpui-rich directly. Names are prefixed
 // where they would collide with the ct-search re-exports above.
+pub use gpui_rich::gpui::view::ActiveTableContext;
+pub use gpui_rich::model::block::{BlockId, ColumnSpec, ListKind, NumberStyle};
 pub use gpui_rich::model::command::{
-    CommandOutcome, InteractionPolicy, MarkKind, MoveDirection, MoveUnit, RichCommand,
+    CommandOutcome, CommandSource, InteractionPolicy, MarkKind, MoveDirection, MoveUnit,
+    RichCommand,
 };
+pub use gpui_rich::model::edit::GridCommand;
+pub use gpui_rich::model::inline::InlineObjectId;
 pub use gpui_rich::model::navigation::{
     NavigationCommand, SearchOptions as RichSearchOptions, SearchState as RichSearchState,
 };
+pub use gpui_rich::model::style::{InlineStyle, LinkTarget, TextAlign};
