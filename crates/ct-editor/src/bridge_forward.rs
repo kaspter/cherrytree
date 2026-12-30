@@ -10,14 +10,18 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use ct_core::{AnchoredObject, NodeContent};
 use gpui_rich::model::block::{
-    BlockKind, BlockNode, ColumnSpec, Document as RichDocument, TableBlock, TableBorderStyle,
-    TableCell, TableRow,
+    BlockKind, BlockNode, ColumnSpec, Document as RichDocument, ListId, ListKind, NumberStyle,
+    TableBlock, TableBorderStyle, TableCell, TableRow,
 };
 use gpui_rich::model::inline::{ChipKind, ImageAssetId, InlineContent, InlineObject, InlineVAlign};
 use gpui_rich::model::payload::CustomPayload;
 use gpui_rich::model::style::{BlockStyle, InlineStyle, RgbaColor};
 
-use super::{KIND_EMB_FILE, KIND_LATEX, align_of, encode_anchor_label, encode_emb_file};
+use super::{
+    KIND_EMB_FILE, KIND_LATEX, align_of, encode_anchor_label, encode_emb_file,
+    normalize_codebox_language,
+};
+use crate::list_edit::{ListType, parse_list_info};
 use crate::render::style_map::{block_style, map_span, object_link_style};
 use crate::render::table_grid::{Grid, parse_table};
 
@@ -31,6 +35,9 @@ pub fn core_to_rich(content: &NodeContent) -> RichDocument {
     let (inline_by_block, block_by_block, tail) =
         partition(&content.anchors, &block_lengths, total);
 
+    let mut list_id = ListId(0);
+    let mut previous_was_list = false;
+
     for (index, block) in content.blocks.iter().enumerate() {
         let mut inline = InlineContent::empty();
         for span in &block.spans {
@@ -40,7 +47,46 @@ pub fn core_to_rich(content: &NodeContent) -> RichDocument {
         for object in &inline_by_block[index] {
             push_inline_object(&mut inline, object);
         }
-        rich.add_paragraph(inline, block_style(block.justification, &block.spans));
+
+        let info = parse_list_info(&block.plain_text());
+        let indent = info.level.clamp(0, u8::MAX as u32) as u8;
+        let list_meta: Option<(ListId, ListKind, u8, Option<bool>)> = match info.r#type {
+            ListType::None => None,
+            ListType::Bullet => Some((
+                next_list_id(&mut list_id, previous_was_list),
+                ListKind::Bullet,
+                indent,
+                None,
+            )),
+            ListType::Number => Some((
+                next_list_id(&mut list_id, previous_was_list),
+                ListKind::Ordered(NumberStyle::Decimal),
+                indent,
+                None,
+            )),
+            ListType::Todo => Some((
+                next_list_id(&mut list_id, previous_was_list),
+                ListKind::Checklist,
+                indent,
+                Some(info.aux != 0),
+            )),
+        };
+        previous_was_list = list_meta.is_some();
+
+        match list_meta {
+            Some((group, kind, level, checked)) => {
+                let block_kind = BlockKind::list_item(group, kind, level, checked, inline);
+                let id = rich.alloc_block_id();
+                rich.push_block(BlockNode::new(
+                    id,
+                    block_kind,
+                    block_style(block.justification, &block.spans),
+                ));
+            }
+            None => {
+                rich.add_paragraph(inline, block_style(block.justification, &block.spans));
+            }
+        }
 
         for object in &block_by_block[index] {
             append_block_object(&mut rich, object);
@@ -168,13 +214,19 @@ fn push_inline_object(content: &mut InlineContent, object: &AnchoredObject) {
     }
 }
 
+/// Advance the list group id: a fresh contiguous list run opens a new id; a
+/// continuing item keeps the previous group id (gpui-rich numbering groups).
+fn next_list_id(id: &mut ListId, previous_was_list: bool) -> ListId {
+    if !previous_was_list {
+        id.0 += 1;
+    }
+    *id
+}
+
 fn append_block_object(rich: &mut RichDocument, object: &AnchoredObject) {
     match object {
         AnchoredObject::CodeBox(inner) => {
-            let language = match inner.syntax.as_str() {
-                "" | "plain-text" | "custom-colors" => None,
-                other => Some(other.to_owned()),
-            };
+            let language = normalize_codebox_language(&inner.syntax);
             let mut style = BlockStyle::default();
             style.align = align_of(inner.justification);
             let id = rich.alloc_block_id();

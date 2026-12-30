@@ -103,6 +103,60 @@ fn unescape(input: String) -> String {
         .replace("&amp;", "&")
 }
 
+/// Escape one cell's plain text for the persisted `<cell>` payload.
+///
+/// Mirrors [`unescape`] on the read path; `'` is not escaped in cell text
+/// (attribute-style quoting is not used here).
+#[must_use]
+pub fn escape_cell(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Serialize a plain-text grid back into the upstream `<table …>` snippet.
+///
+/// `widths` aligns by column index; `None` entries render as empty tokens so
+/// the comma layout stays aligned with the grid. `is_light` writes the
+/// `is_light="1"` marker for light tables (spec §4.3; KD-BR-05 keeps
+/// `col_min`/`col_max` out of the reversible subset).
+#[must_use]
+pub fn serialize_table(rows: &[Vec<String>], widths: &[Option<f32>], is_light: bool) -> String {
+    let col_count = rows.iter().map(|row| row.len()).max().unwrap_or(0);
+    let tokens: Vec<String> = (0..col_count)
+        .map(|index| match widths.get(index).copied().flatten() {
+            Some(width) => format!("{:.0}", width.max(1.0)),
+            None => String::new(),
+        })
+        .collect();
+    let has_fixed = tokens.iter().any(|token| !token.is_empty());
+    let widths_attr = tokens.join(",");
+
+    let mut out = String::from("<table");
+    if has_fixed {
+        out.push_str(" col_widths=\"");
+        out.push_str(&widths_attr);
+        out.push('"');
+    }
+    if is_light {
+        out.push_str(" is_light=\"1\"");
+    }
+    out.push('>');
+    for row in rows {
+        out.push_str("<row>");
+        for cell in row {
+            out.push_str("<cell>");
+            out.push_str(&escape_cell(cell));
+            out.push_str("</cell>");
+        }
+        out.push_str("</row>");
+    }
+    out.push_str("</table>");
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
