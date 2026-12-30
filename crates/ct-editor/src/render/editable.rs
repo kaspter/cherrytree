@@ -18,17 +18,20 @@
 
 use ct_core::{Document as CoreDocument, NodeContent, NodeId};
 use ct_format::LinkTarget as CoreLinkTarget;
+use gpui_rich::gpui::view::ActiveTableContext;
 use gpui_rich::gpui::view::{
     ActiveSearchState, ConfigChange, RichDocumentEvent, RichDocumentView, ThemeSource, ViewConfig,
     ViewConfigPatch,
 };
 use gpui_rich::gpui_kit::{App, AppContext, Context, Entity, Focusable, Subscription, Window};
-use gpui_rich::model::block::Document as RichDocument;
+use gpui_rich::model::block::{BlockId, ColumnSpec, Document as RichDocument, ListKind};
 use gpui_rich::model::command::{
     CommandOutcome, InteractionPolicy, MarkKind, MoveDirection, MoveUnit, RichCommand,
 };
+use gpui_rich::model::inline::InlineObjectId;
 use gpui_rich::model::navigation::{NavigationCommand, SearchOptions, SearchState};
 use gpui_rich::model::selection::DocumentSelection;
+use gpui_rich::model::style::{InlineStyle, LinkTarget, TextAlign};
 
 use super::builder::build_document;
 use crate::bridge::rich_to_core;
@@ -323,6 +326,267 @@ impl EditablePane {
     /// Adjust the font size by `delta` (positive grows, negative shrinks).
     pub fn adjust_font_size(&mut self, delta: f32, cx: &mut Context<Self>) -> CommandOutcome {
         self.dispatch_rich(RichCommand::AdjustFontSize(delta), cx)
+    }
+
+    // --- Table wrappers (M10) ----------------------------------------------
+
+    /// Build the command for inserting a new table. Pure helper kept beside the
+    /// dispatching wrapper so headless tests can assert the variant/fields.
+    #[must_use]
+    pub fn table_insert_command(rows: usize, columns: usize, with_header: bool) -> RichCommand {
+        RichCommand::InsertTable {
+            rows,
+            columns,
+            with_header,
+        }
+    }
+
+    /// Insert a new `rows × columns` table; `with_header` adds a header row.
+    ///
+    /// Boundary values (zero rows/columns) are passed through to gpui-rich,
+    /// which rejects or no-ops them; this layer never fabricates an `Executed`.
+    pub fn table_insert(
+        &mut self,
+        rows: usize,
+        columns: usize,
+        with_header: bool,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(Self::table_insert_command(rows, columns, with_header), cx)
+    }
+
+    /// Block-level alias for [`Self::table_insert`].
+    pub fn insert_table(
+        &mut self,
+        rows: usize,
+        columns: usize,
+        with_header: bool,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.table_insert(rows, columns, with_header, cx)
+    }
+
+    /// Insert a row after (`after = true`) or before (`false`) the active row.
+    pub fn table_insert_row(&mut self, after: bool, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::InsertTableRow { after }, cx)
+    }
+
+    /// Delete the active row.
+    pub fn table_delete_row(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::DeleteTableRow, cx)
+    }
+
+    /// Insert a column after (`after = true`) or before (`false`) the active column.
+    pub fn table_insert_column(&mut self, after: bool, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::InsertTableColumn { after }, cx)
+    }
+
+    /// Delete the active column.
+    pub fn table_delete_column(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::DeleteTableColumn, cx)
+    }
+
+    /// Replace the column width specs of the table identified by `table_id`.
+    pub fn table_set_columns(
+        &mut self,
+        table_id: BlockId,
+        columns: Vec<ColumnSpec>,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SetTableColumns { table_id, columns }, cx)
+    }
+
+    /// Move the cell selection forward (`true`) or backward (`false`) in the grid.
+    pub fn table_navigate_cell(&mut self, forward: bool, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::NavigateTableCell { forward }, cx)
+    }
+
+    /// Merge the selected rectangular range of cells.
+    pub fn table_merge_cells(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::MergeTableCells, cx)
+    }
+
+    /// Split the active cell back into its constituent cells.
+    pub fn table_split_cell(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SplitTableCell, cx)
+    }
+
+    /// Read-only snapshot of the active table cell/grid selection, if any.
+    #[must_use]
+    pub fn active_table_context(&self, cx: &App) -> Option<ActiveTableContext> {
+        self.view.read(cx).active_table_context()
+    }
+
+    // --- Code block wrappers (M10) -----------------------------------------
+
+    /// Toggle a code block at the active block/caret.
+    pub fn toggle_code_block(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ToggleCodeBlock, cx)
+    }
+
+    /// Set the language tag of the active code block; `None` clears it.
+    pub fn set_code_block_language(
+        &mut self,
+        language: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(
+            RichCommand::SetCodeBlockLanguage(language.map(str::to_owned)),
+            cx,
+        )
+    }
+
+    /// Copy the contents of the code block identified by `block_id`.
+    pub fn copy_code_block(&mut self, block_id: BlockId, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::CopyCodeBlock(block_id), cx)
+    }
+
+    /// Open the language picker for the code block identified by `block_id`.
+    pub fn activate_code_block_language(
+        &mut self,
+        block_id: BlockId,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ActivateCodeBlockLanguage { block_id }, cx)
+    }
+
+    // --- List / checklist wrappers (M10) -----------------------------------
+
+    /// Toggle the active block between plain paragraph and the given list kind.
+    pub fn toggle_list(&mut self, kind: ListKind, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ToggleList(kind), cx)
+    }
+
+    /// Toggle the checklist box of the item identified by `block_id`.
+    pub fn toggle_checklist_item(
+        &mut self,
+        block_id: BlockId,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ToggleChecklistItem(block_id), cx)
+    }
+
+    /// Increase the list/indent level of the active block.
+    pub fn indent(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::Indent, cx)
+    }
+
+    /// Decrease the list/indent level of the active block.
+    pub fn outdent(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::Outdent, cx)
+    }
+
+    // --- Object / link wrappers (M10) --------------------------------------
+
+    /// Resize the inline image identified by `block_id`/`object_id` to the
+    /// given point size dimensions.
+    pub fn resize_inline_image(
+        &mut self,
+        block_id: BlockId,
+        object_id: InlineObjectId,
+        width_pt: f32,
+        height_pt: f32,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(
+            RichCommand::ResizeInlineImage {
+                block_id,
+                object_id,
+                width_pt,
+                height_pt,
+            },
+            cx,
+        )
+    }
+
+    /// Attach a link to the active selection; `None` removes the link.
+    pub fn set_link(
+        &mut self,
+        target: Option<LinkTarget>,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SetLink(target), cx)
+    }
+
+    /// Open the given link href. External process dispatch remains gated by the
+    /// shell; this only routes the activation through the user-gated command path.
+    pub fn open_link(&mut self, url: String, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::OpenLink(url), cx)
+    }
+
+    /// Activate the smart chip identified by `block_id`/`object_id`.
+    pub fn activate_smart_chip(
+        &mut self,
+        block_id: BlockId,
+        object_id: InlineObjectId,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(
+            RichCommand::ActivateSmartChip {
+                block_id,
+                object_id,
+            },
+            cx,
+        )
+    }
+
+    // --- Block / paragraph wrappers (M10) ----------------------------------
+
+    /// Set the active block's heading level; `None` demotes it to plain text.
+    pub fn set_heading(&mut self, level: Option<u8>, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SetHeading(level), cx)
+    }
+
+    /// Set the active paragraph's horizontal alignment.
+    pub fn set_text_align(&mut self, align: TextAlign, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SetTextAlign(align), cx)
+    }
+
+    /// Toggle the active block between blockquote and plain paragraph.
+    pub fn toggle_blockquote(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ToggleBlockquote, cx)
+    }
+
+    /// Insert a soft line break at the caret without splitting the block.
+    pub fn insert_soft_break(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::InsertSoftBreak, cx)
+    }
+
+    /// Split the active block at the caret into two sibling blocks.
+    pub fn split_block(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SplitBlock, cx)
+    }
+
+    /// Exit the current special block (list item, code block, quote, table cell)
+    /// back to a plain paragraph.
+    pub fn exit_block(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::ExitBlock, cx)
+    }
+
+    /// Insert a horizontal rule at the caret.
+    pub fn insert_horizontal_rule(&mut self, cx: &mut Context<Self>) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::InsertHorizontalRule, cx)
+    }
+
+    /// Apply an inline style override to the active selection/caret.
+    pub fn set_inline_style(
+        &mut self,
+        style: InlineStyle,
+        cx: &mut Context<Self>,
+    ) -> CommandOutcome {
+        self.dispatch_rich(RichCommand::SetInlineStyle(style), cx)
+    }
+
+    /// Read-only count of top-level blocks in the hosted document.
+    #[must_use]
+    pub fn block_count(&self, cx: &App) -> usize {
+        self.view.read(cx).document().blocks().len()
+    }
+
+    /// Read-only snapshot of the active interaction policy.
+    #[must_use]
+    pub fn policy(&self, cx: &App) -> InteractionPolicy {
+        self.view.read(cx).policy()
     }
 
     // --- History / selection / clipboard wrappers ---------------------------
