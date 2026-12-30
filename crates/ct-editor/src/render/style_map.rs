@@ -191,6 +191,28 @@ pub fn object_link_style(raw: &str) -> InlineStyle {
     out
 }
 
+/// Monospace inline style for code-block contents and degraded LaTeX placeholders.
+///
+/// The code-block named style already supplies the code background/frame; this
+/// inline style keeps the body text in a monospace family and marks it as
+/// inline code so theme rules apply consistently.
+#[must_use]
+pub fn monospace_inline() -> InlineStyle {
+    let mut style = InlineStyle::default();
+    style.font_family = Some(Arc::from("monospace"));
+    style.inline_code = Some(true);
+    style
+}
+
+/// Header-row background for heavy tables (theme-neutral light gray).
+///
+/// Upstream `CtTableHeavy` emphasizes the first row; light tables render without
+/// a header row, so this background is only applied to heavy-table header cells.
+#[must_use]
+pub fn table_header_background() -> RgbaColor {
+    RgbaColor::rgb(0xec, 0xef, 0xf2)
+}
+
 /// Upstream four-type link colors, 48-bit constants truncated to 24-bit.
 ///
 /// `Webs #00008989ffff`, `Node #071c838e071c`, `File #8b8b69691414`,
