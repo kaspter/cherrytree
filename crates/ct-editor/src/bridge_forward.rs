@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use ct_core::{AnchoredObject, NodeContent};
+use ct_core::{AnchoredObject, Block, NodeContent, TextSpan};
 use gpui_rich::model::block::{
     BlockKind, BlockNode, ColumnSpec, Document as RichDocument, ListId, ListKind, NumberStyle,
     TableBlock, TableBorderStyle, TableCell, TableRow,
@@ -21,7 +21,7 @@ use super::{
     KIND_EMB_FILE, KIND_LATEX, align_of, encode_anchor_label, encode_emb_file,
     normalize_codebox_language,
 };
-use crate::list_edit::{ListType, parse_list_info};
+use crate::list_edit::{ListType, SPACES_PER_LEVEL, leading_chars_num, parse_list_info};
 use crate::render::style_map::{block_style, map_span, object_link_style};
 use crate::render::table_grid::{Grid, parse_table};
 
@@ -30,7 +30,7 @@ use crate::render::table_grid::{Grid, parse_table};
 pub fn core_to_rich(content: &NodeContent) -> RichDocument {
     let mut rich = RichDocument::new();
 
-    let block_lengths: Vec<usize> = content.blocks.iter().map(block_char_len).collect();
+    let block_lengths: Vec<usize> = content.blocks.iter().map(stripped_block_len).collect();
     let total: usize = block_lengths.iter().sum();
     let (inline_by_block, block_by_block, tail) =
         partition(&content.anchors, &block_lengths, total);
@@ -39,15 +39,6 @@ pub fn core_to_rich(content: &NodeContent) -> RichDocument {
     let mut previous_was_list = false;
 
     for (index, block) in content.blocks.iter().enumerate() {
-        let mut inline = InlineContent::empty();
-        for span in &block.spans {
-            let style = map_span(&InlineStyle::default(), &span.style);
-            inline.push_text(&span.text, style);
-        }
-        for object in &inline_by_block[index] {
-            push_inline_object(&mut inline, object);
-        }
-
         let info = parse_list_info(&block.plain_text());
         let indent = info.level.clamp(0, u8::MAX as u32) as u8;
         let list_meta: Option<(ListId, ListKind, u8, Option<bool>)> = match info.r#type {
@@ -73,6 +64,23 @@ pub fn core_to_rich(content: &NodeContent) -> RichDocument {
         };
         previous_was_list = list_meta.is_some();
 
+        // The list kind / level / checked state live in the rich list-item
+        // metadata; the line-head prefix must not remain in the inline text,
+        // otherwise the view paints the symbol twice (own marker + glyph text).
+        let body_runs: Vec<TextSpan> = match list_meta.is_some() {
+            true => strip_prefix_runs(block, &info),
+            false => block.spans.clone(),
+        };
+
+        let mut inline = InlineContent::empty();
+        for span in &body_runs {
+            let style = map_span(&InlineStyle::default(), &span.style);
+            inline.push_text(&span.text, style);
+        }
+        for object in &inline_by_block[index] {
+            push_inline_object(&mut inline, object);
+        }
+
         match list_meta {
             Some((group, kind, level, checked)) => {
                 let block_kind = BlockKind::list_item(group, kind, level, checked, inline);
@@ -80,7 +88,7 @@ pub fn core_to_rich(content: &NodeContent) -> RichDocument {
                 rich.push_block(BlockNode::new(
                     id,
                     block_kind,
-                    block_style(block.justification, &block.spans),
+                    block_style(block.justification, &body_runs),
                 ));
             }
             None => {
@@ -111,6 +119,43 @@ fn block_char_len(block: &ct_core::Block) -> usize {
         .iter()
         .map(|span| span.text.chars().count())
         .sum()
+}
+
+/// Inline text length carried into the rich document: list items drop the
+/// line-head prefix, so anchor offsets are partitioned against the body text.
+fn stripped_block_len(block: &ct_core::Block) -> usize {
+    let info = parse_list_info(&block.plain_text());
+    if info.r#type == ListType::None {
+        return block_char_len(block);
+    }
+    strip_prefix_runs(block, &info)
+        .iter()
+        .map(|span| span.text.chars().count())
+        .sum()
+}
+
+/// Drop the persisted line-head prefix (level spaces + marker) from a list
+/// item's styled runs, preserving body formatting. Mirrors
+/// [`crate::list_edit::strip_body_runs`] at the bridge boundary.
+fn strip_prefix_runs(block: &Block, info: &crate::list_edit::ListInfo) -> Vec<TextSpan> {
+    let mut drop =
+        info.level as usize * SPACES_PER_LEVEL + leading_chars_num(info.r#type, info.num_seq);
+    let mut body: Vec<TextSpan> = Vec::new();
+    for span in &block.spans {
+        if drop == 0 {
+            body.push(span.clone());
+            continue;
+        }
+        let run_len = span.text.chars().count();
+        if run_len <= drop {
+            drop -= run_len;
+        } else {
+            let rest: String = span.text.chars().skip(drop).collect();
+            body.push(TextSpan::new(rest, span.style.clone()));
+            drop = 0;
+        }
+    }
+    body
 }
 
 /// Split anchors into inline objects attached to a paragraph, block objects
