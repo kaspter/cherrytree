@@ -442,8 +442,13 @@ impl ShellApp {
                     activate_root.update(cx, |app, cx| app.dispatch(id, cx));
                 }));
                 let close_root = palette_root.clone();
-                view.set_on_close(Arc::new(move |_window, cx: &mut App| {
-                    close_root.update(cx, |app, _cx| app.palette_open = false);
+                view.set_on_close(Arc::new(move |window, cx: &mut App| {
+                    close_root.update(cx, |app, cx| {
+                        app.palette_open = false;
+                        // Hand keyboard focus back to the tree / editor pane:
+                        // while the overlay is open the shell root owns focus.
+                        app.apply_focus_target(Some(window), cx);
+                    });
                 }));
             });
         }
@@ -664,7 +669,29 @@ impl ShellApp {
             "command_palette" => {
                 self.palette_open = true;
                 if let Some(palette) = &self.palette {
-                    palette.update(cx, |view, cx| view.reset(cx));
+                    // Re-project availability from the live router: the
+                    // construction-time closure captured a startup sensitivity
+                    // snapshot (no document open), which left every document /
+                    // editable command permanently disabled in the palette.
+                    let palette_router = self.router.clone();
+                    palette.update(cx, |view, cx| {
+                        view.set_availability(Arc::new(move |id: &str| {
+                            match palette_router.availability(id) {
+                                Availability::Enabled => PaletteRowState::Enabled,
+                                Availability::Disabled => PaletteRowState::Disabled,
+                                Availability::Pending => PaletteRowState::Pending,
+                                Availability::Unknown => PaletteRowState::Unknown,
+                            }
+                        }));
+                        view.reset(cx);
+                    });
+                }
+                // Move keyboard focus onto the shell root while the overlay is
+                // open: a focused editable pane keeps its gpui-rich key context
+                // active and would swallow Enter/Backspace/Escape as editor
+                // actions before the palette forwarder sees them.
+                if let Some(window) = window {
+                    self.focus_handle.focus(window, cx);
                 }
                 cx.notify();
             }

@@ -241,17 +241,29 @@ bar_counter() {
 }
 
 # Rich commands below are dispatched through their registered upstream
-# accelerator chords (the same registry path as the M9 keyboard actions). The
-# command palette overlay is intentionally not driven here: in this headless
-# build the overlay does not close after Enter/Escape, so a parked overlay would
-# swallow subsequent keystrokes; the palette open/close path is recorded as a
-# known limitation in the report.
-#   Add Row        -> Ctrl+,   (table_row_add)
+# accelerator chords (the same registry path as the M9 keyboard actions).
+#   Insert Table   -> Shift+Alt+H (handle_table)
+#   Add Row        -> Ctrl+,     (table_row_add; GPUI reports the key as "," and
+#                                  keys::normalize_key_name maps it to `comma`)
 #   To-Do list     -> Shift+Alt+T (handle_todo_list)
 run_command_chord() {
     local chord="$1"
     key "$chord"
     sleep 0.8
+}
+
+# Commands without a registered accelerator (Add Column / table_column_add)
+# are dispatched through the T8.7 command palette: Ctrl+Shift+P opens the
+# overlay with a refreshed availability projection, the filter narrows to
+# the command, and Enter activates + closes it (focus returns to the editor).
+run_palette_command() {
+    local query="$1"
+    key ctrl+shift+p
+    sleep 1.0
+    type_text "$query"
+    sleep 0.8
+    key Return
+    sleep 1.2
 }
 
 # Locate a node by name through the tree locate strip (Ctrl+T). The strip
@@ -308,10 +320,14 @@ run_zh_phase() {
     # command; the T10.2b reverse bridge projects the resulting Grid/row/column
     # back into the core NodeContent. Each action is persisted with Ctrl+S and
     # the on-disk structural count is re-read; PASS only when the count grows.
+    # Count occurrences, not matching lines: the ctd writer emits each table on
+    # one line (`<table><row><cell>...</cell></row>...</table>`), so `grep -c`
+    # would collapse rows/cells to the table count after the first save.
+    count_doc() { grep -o "$1" "$doc" | wc -l | tr -d ' '; }
     local base_tables base_rows base_cells
-    base_tables="$(grep -c '<table' "$doc")"
-    base_rows="$(grep -c '<row>' "$doc")"
-    base_cells="$(grep -c '<cell>' "$doc")"
+    base_tables="$(count_doc '<table')"
+    base_rows="$(count_doc '<row>')"
+    base_cells="$(count_doc '<cell>')"
     log "baseline tables=$base_tables rows=$base_rows cells=$base_cells"
 
     # Move the caret to the document start (top-level first paragraph) before
@@ -320,39 +336,43 @@ run_zh_phase() {
     # cell; gpui-rich then nests the new Grid in that cell instead of appending
     # a top-level sibling, and the reverse bridge (top-level Grid only) would
     # not project it to the core model. ctrl+Home maps to MoveDocStart.
+    click_at 640 400
     key ctrl+Home
-    run_command_chord "shift+alt+h"   # InsertTable
+    sleep 0.3
+    run_command_chord "shift+alt+h"   # InsertTable (top-level 2x2)
     shot "$FRAME2"
     key ctrl+s
     sleep 1.5
     local after_tables
-    after_tables="$(grep -c '<table' "$doc")"
+    after_tables="$(count_doc '<table')"
     if [ "$after_tables" -gt "$base_tables" ]; then
-        step "table-insert" PASS "tables $base_tables -> $after_tables on disk after InsertTable"
+        step "table-insert" PASS "tables $base_tables -> $after_tables on disk after InsertTable (rows $base_rows -> $(count_doc '<row>'), cells $base_cells -> $(count_doc '<cell>'))"
     else
         step "table-insert" RESTRICTED "tables stayed $after_tables after InsertTable; pane grid rendered in $FRAME2 but no structural write-back to core on disk"
     fi
 
     # The caret stays in the freshly inserted table; no pointer refocus between
     # row/column commands (XTest clicks do not produce an XI2 ButtonPress here).
+    local after_rows
     run_command_chord "ctrl+comma"    # InsertTableRow
     key ctrl+s
     sleep 1.5
-    local after_rows
-    after_rows="$(grep -c '<row>' "$doc")"
+    after_rows="$(count_doc '<row>')"
     if [ "$after_rows" -gt "$base_rows" ]; then
-        step "table-add-row" PASS "rows $base_rows -> $after_rows on disk after Add Row"
+        step "table-add-row" PASS "rows $base_rows -> $after_rows on disk after Add Row (cells $(count_doc '<cell>'))"
     else
         step "table-add-row" RESTRICTED "rows stayed $after_rows after Add Row; row-insert executes in pane but does not persist to core on disk"
     fi
 
-    run_command_chord "ctrl+shift+b"  # InsertTableColumn
+    # Add Column has no upstream accelerator (table_column_add binding is None);
+    # the command palette is the keyboard entry point for it.
+    local after_cells
+    run_palette_command "Add Column"
     key ctrl+s
     sleep 1.5
-    local after_cells
-    after_cells="$(grep -c '<cell>' "$doc")"
+    after_cells="$(count_doc '<cell>')"
     if [ "$after_cells" -gt "$base_cells" ]; then
-        step "table-add-column" PASS "cells $base_cells -> $after_cells on disk after Add Column"
+        step "table-add-column" PASS "cells $base_cells -> $after_cells on disk after Add Column (rows $(count_doc '<row>'))"
     else
         step "table-add-column" RESTRICTED "cells stayed $after_cells after Add Column; column-insert executes in pane but does not persist to core on disk"
     fi
@@ -440,6 +460,15 @@ run_zh_phase() {
         step "reopen-list-persist" PASS "checklist prefix and uppercase transform survive reload"
     else
         step "reopen-list-persist" RESTRICTED "list prefix or uppercase transform missing after reload"
+    fi
+    local re_tables re_rows re_cells
+    re_tables="$(grep -o '<table' "$doc" | wc -l | tr -d ' ')"
+    re_rows="$(grep -o '<row>' "$doc" | wc -l | tr -d ' ')"
+    re_cells="$(grep -o '<cell>' "$doc" | wc -l | tr -d ' ')"
+    if [ "$re_tables" -eq 3 ] && [ "$re_rows" -eq 9 ] && [ "$re_cells" -eq 21 ]; then
+        step "reopen-table-persist" PASS "inserted table structure survives reload: tables=3 rows=9 cells=21 (2 tables -> +2x2 -> 3x2 -> 3x3)"
+    else
+        step "reopen-table-persist" RESTRICTED "table structure after reload tables=$re_tables rows=$re_rows cells=$re_cells (expected 3/9/21)"
     fi
     close_phase || return 1
 }
