@@ -9,7 +9,7 @@ use ct_core::{
     AnchoredObject, Block, CodeBox, EmbeddedFile, FontFamily, ImageAnchor, ImageLatex, ImagePng,
     Justification, NodeContent, SpanStyle, Table, TextScale, TextSpan, Weight,
 };
-use gpui_rich::model::block::{BlockKind, TableBlock, block_kinds};
+use gpui_rich::model::block::{BlockKind, ColumnSpec, TableBlock, block_kinds};
 use gpui_rich::model::inline::InlineObject;
 use gpui_rich::model::style::{BlockStyle, FontWeight};
 
@@ -17,6 +17,7 @@ use super::{
     BASE_FONT_PT, INDENT_PT_PER_LEVEL, KIND_EMB_FILE, KIND_LATEX, SMALL_PT_TOLERANCE, SMALL_SCALE,
     decode_anchor_label, decode_emb_file, justification_of,
 };
+use crate::render::table_grid::serialize_table;
 
 const OBJECT_SENTINEL: char = '\u{FFFC}';
 
@@ -40,6 +41,18 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
                         if let Some(object) = build_emb_file(content, node.style(), cursor) {
                             anchors.push(object);
                         }
+                    }
+                    k if k == block_kinds::LIST_ITEM => {
+                        // Core keeps the list kind/level/checked state in the
+                        // line-head text prefix (spec paragraph-list-edit.md
+                        // §2.1); the rich list-item metadata has no dedicated
+                        // core field, so the text is reconstructed as a plain
+                        // block. Bullet glyph / number separator variants and
+                        // explicit sequence numbers are irreversible here.
+                        let (block, inline_anchors) = build_block(content, node.style(), cursor);
+                        cursor += block.plain_text().chars().count();
+                        blocks.push(block);
+                        anchors.extend(inline_anchors);
                     }
                     _ => {
                         let (block, inline_anchors) = build_block(content, node.style(), cursor);
@@ -205,7 +218,15 @@ fn build_table(table: &TableBlock, cursor: usize) -> Option<AnchoredObject> {
         return None;
     }
     let light = table.border_style.width_pt <= 0.5;
-    let text = canonical_table_snippet(&rows);
+    let widths: Vec<Option<f32>> = table
+        .columns
+        .iter()
+        .map(|spec| match spec {
+            ColumnSpec::FixedPt(width) => Some(*width),
+            ColumnSpec::Ratio(_) | ColumnSpec::Auto => None,
+        })
+        .collect();
+    let text = serialize_table(&rows, &widths, light);
     let table_inner = Table {
         char_offset: cursor,
         justification: Justification::Left,
@@ -228,29 +249,6 @@ fn cell_text(cell: &gpui_rich::model::block::TableCell) -> String {
             _ => None,
         })
         .collect()
-}
-
-fn canonical_table_snippet(rows: &[Vec<String>]) -> String {
-    let mut out = String::from("<table col_min=\"0\" col_max=\"0\">");
-    for row in rows {
-        out.push_str("<row>");
-        for cell in row {
-            out.push_str("<cell>");
-            out.push_str(&xml_escape(cell));
-            out.push_str("</cell>");
-        }
-        out.push_str("</row>");
-    }
-    out.push_str("</table>");
-    out
-}
-
-fn xml_escape(input: &str) -> String {
-    input
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// Map an inline style back to the core span style.

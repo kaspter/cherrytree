@@ -31,6 +31,17 @@ pub(crate) const KIND_LATEX: &str = "ct:latex";
 /// Block kind carrying an encoded embedded-file block (spec §3.3).
 pub(crate) const KIND_EMB_FILE: &str = "ct:embfile";
 
+/// Normalize an upstream code-box syntax tag to the gpui-rich optional
+/// language tag. Empty / plain-text / custom-colors carry no language
+/// (spec §2.3, CodeBox row); everything else is preserved verbatim.
+#[must_use]
+pub(crate) fn normalize_codebox_language(syntax: &str) -> Option<String> {
+    match syntax {
+        "" | "plain-text" | "custom-colors" => None,
+        other => Some(other.to_owned()),
+    }
+}
+
 /// SmartChip label prefix encoding a header anchor (spec §3.1).
 const ANCHOR_PREFIX: &str = "ct:anchor|";
 /// Embedded-file block text prefix (spec §3.2).
@@ -112,11 +123,13 @@ pub(crate) fn decode_emb_file(text: &str) -> Option<(i64, String, Vec<u8>)> {
         .chars()
         .filter(|ch| !ch.is_ascii_whitespace())
         .collect::<String>();
-    let mut fields = header.strip_prefix(EMBFILE_PREFIX)?.splitn(3, '|');
-    let time = fields.next()?.parse::<i64>().ok()?;
-    let file_name = fields.next()?.to_owned();
+    let after_prefix = header.strip_prefix(EMBFILE_PREFIX)?;
+    // The first `|` separates the timestamp; every later `|` belongs to the
+    // file name (names may themselves contain `|`).
+    let (time, file_name) = after_prefix.split_once('|')?;
+    let time = time.parse::<i64>().ok()?;
     let blob = BASE64.decode(body.as_bytes()).ok()?;
-    Some((time, file_name, blob))
+    Some((time, file_name.to_owned(), blob))
 }
 
 /// Project a core node's content into a gpui-rich document snapshot.
