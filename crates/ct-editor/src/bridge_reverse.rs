@@ -9,7 +9,7 @@ use ct_core::{
     AnchoredObject, Block, CodeBox, EmbeddedFile, FontFamily, ImageAnchor, ImageLatex, ImagePng,
     Justification, NodeContent, SpanStyle, Table, TextScale, TextSpan, Weight,
 };
-use gpui_rich::model::block::{BlockKind, ColumnSpec, TableBlock, block_kinds};
+use gpui_rich::model::block::{BlockKind, ColumnSpec, ListKind, TableBlock, block_kinds};
 use gpui_rich::model::inline::InlineObject;
 use gpui_rich::model::style::{BlockStyle, FontWeight};
 
@@ -27,6 +27,10 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
     let mut blocks = Vec::new();
     let mut anchors = Vec::new();
     let mut cursor = 0usize;
+    // Running ordered-list numbering per indent level, mirroring the upstream
+    // level stack (`renumber`). Explicit sequence numbers and restarts are not
+    // carried by the rich list-item metadata and are rebuilt 1..n here.
+    let mut num_stack: Vec<(u32, i32)> = Vec::new();
 
     for node in document.blocks() {
         match node.kind() {
@@ -34,27 +38,43 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
                 let kind = kind.as_ref();
                 match kind {
                     k if k == block_kinds::CODE_BLOCK => {
+                        num_stack.clear();
                         anchors.push(build_codebox(node, content, cursor));
                     }
-                    KIND_LATEX => anchors.push(build_latex(content, node.style(), cursor)),
+                    KIND_LATEX => {
+                        num_stack.clear();
+                        anchors.push(build_latex(content, node.style(), cursor));
+                    }
                     KIND_EMB_FILE => {
+                        num_stack.clear();
                         if let Some(object) = build_emb_file(content, node.style(), cursor) {
                             anchors.push(object);
                         }
                     }
                     k if k == block_kinds::LIST_ITEM => {
-                        // Core keeps the list kind/level/checked state in the
-                        // line-head text prefix (spec paragraph-list-edit.md
-                        // §2.1); the rich list-item metadata has no dedicated
-                        // core field, so the text is reconstructed as a plain
-                        // block. Bullet glyph / number separator variants and
-                        // explicit sequence numbers are irreversible here.
-                        let (block, inline_anchors) = build_block(content, node.style(), cursor);
+                        let Some(data) = node.kind().list_item_data() else {
+                            num_stack.clear();
+                            let (block, inline_anchors) =
+                                build_block(content, node.style(), cursor);
+                            cursor += block.plain_text().chars().count();
+                            blocks.push(block);
+                            anchors.extend(inline_anchors);
+                            continue;
+                        };
+                        let level = data.indent_level as u32;
+                        let num = match data.kind {
+                            ListKind::Ordered(_) => next_ordered_number(&mut num_stack, level),
+                            ListKind::Bullet | ListKind::Checklist => -1,
+                        };
+                        let prefix = render_list_prefix(data.kind, level, data.checked, num);
+                        let (block, inline_anchors) =
+                            build_list_block(content, node.style(), &prefix, cursor);
                         cursor += block.plain_text().chars().count();
                         blocks.push(block);
                         anchors.extend(inline_anchors);
                     }
                     _ => {
+                        num_stack.clear();
                         let (block, inline_anchors) = build_block(content, node.style(), cursor);
                         cursor += block.plain_text().chars().count();
                         blocks.push(block);
@@ -63,6 +83,7 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
                 }
             }
             BlockKind::Grid { table, .. } => {
+                num_stack.clear();
                 if let Some(object) = build_table(table, cursor) {
                     anchors.push(object);
                 }
@@ -101,6 +122,80 @@ fn build_block(
 
     let inline_anchors = build_inline_anchors(content, cursor);
     (Block::new(Some(justification), spans), inline_anchors)
+}
+
+/// Rebuild one list item as a core block whose line-head prefix encodes the
+/// rich metadata: level spaces + canonical marker. The rich content text
+/// already has the prefix stripped by the forward bridge (or is a bare text
+/// created by ToggleList), so only the body is mapped here.
+fn build_list_block(
+    content: &gpui_rich::model::inline::InlineContent,
+    style: &BlockStyle,
+    prefix: &str,
+    cursor: usize,
+) -> (Block, Vec<AnchoredObject>) {
+    let heading = heading_level(style);
+    let indent = indent_level(style);
+    let justification = justification_of(style.align);
+
+    let body_style = content
+        .spans
+        .first()
+        .map(|span| map_style(&span.style, heading, indent))
+        .unwrap_or_else(SpanStyle::plain);
+    let mut spans = vec![TextSpan::new(prefix.to_owned(), body_style)];
+
+    for span in &content.spans {
+        let text = &content.text
+            [span.range.start.min(content.text.len())..span.range.end.min(content.text.len())];
+        let text = text.replace(OBJECT_SENTINEL, "");
+        if text.is_empty() {
+            continue;
+        }
+        let mut span_style = map_style(&span.style, heading, indent);
+        span_style.link = span.style.link.as_ref().map(|link| link.href.clone());
+        spans.push(TextSpan::new(text, span_style));
+    }
+
+    let anchor_cursor = cursor + prefix.chars().count();
+    let inline_anchors = build_inline_anchors(content, anchor_cursor);
+    (Block::new(Some(justification), spans), inline_anchors)
+}
+
+/// Canonical line-head prefix for a rich list item, aligned with
+/// `list_edit::render_prefix`: three spaces per level, `• ` bullet,
+/// `n. ` decimal marker, `☑ ` / `☐ ` checklist marker.
+fn render_list_prefix(kind: ListKind, level: u32, checked: Option<bool>, num: i32) -> String {
+    let spaces = "   ".repeat(level as usize);
+    let marker = match kind {
+        ListKind::Bullet => "• ".to_owned(),
+        ListKind::Ordered(_) => format!("{num}. "),
+        ListKind::Checklist => match checked {
+            Some(true) => "☑ ".to_owned(),
+            _ => "☐ ".to_owned(),
+        },
+    };
+    format!("{spaces}{marker}")
+}
+
+/// Advance the running ordered-list number at `level` (per-level counter;
+/// deeper levels pop back, matching the upstream level stack).
+fn next_ordered_number(stack: &mut Vec<(u32, i32)>, level: u32) -> i32 {
+    while let Some(&(last, _)) = stack.last() {
+        if last < level {
+            break;
+        }
+        if last == level {
+            let Some(entry) = stack.last_mut() else {
+                break;
+            };
+            entry.1 += 1;
+            return entry.1;
+        }
+        stack.pop();
+    }
+    stack.push((level, 1));
+    1
 }
 
 /// Rebuild inline anchors attached to a paragraph.

@@ -18,11 +18,13 @@ use ct_core::{
 use ct_editor::render::table_grid::parse_table;
 use ct_editor::{core_to_rich, rich_to_core};
 use gpui_rich::model::block::{
-    BlockKind, BlockNode, ColumnSpec, Document as RichDocument, ListKind, NumberStyle, TableBlock,
-    block_kinds,
+    BlockKind, BlockNode, ColumnSpec, Document as RichDocument, ListId, ListKind, NumberStyle,
+    TableBlock, block_kinds,
 };
+use gpui_rich::model::edit::{GridCommand, TableTarget};
 use gpui_rich::model::inline::InlineContent;
 use gpui_rich::model::payload::CustomPayload;
+use gpui_rich::model::selection::DocPos;
 use gpui_rich::model::style::BlockStyle;
 
 // ---------------------------------------------------------------------------
@@ -367,13 +369,19 @@ fn bullet_list_maps_to_list_item() {
     let src = content(vec![block(vec![plain("• first item")])], Vec::new());
 
     let rich = core_to_rich(&src);
-    let item = rich
+    let (node, item) = rich
         .blocks()
         .iter()
         .find_map(|node| node.kind().list_item_data().map(|data| (node, data)))
         .expect("list item present");
-    assert_eq!(item.1.kind, ListKind::Bullet);
-    assert_eq!(item.1.checked, None);
+    assert_eq!(item.kind, ListKind::Bullet);
+    assert_eq!(item.checked, None);
+    // The prefix glyph stays in metadata; the inline text carries body only,
+    // so the editable view never paints a second symbol.
+    assert_eq!(
+        node.kind().inline_content().expect("text").text,
+        "first item"
+    );
 
     let back = rich_to_core(&rich);
     assert_eq!(back.plain_text(), "• first item");
@@ -381,7 +389,10 @@ fn bullet_list_maps_to_list_item() {
 
 #[test]
 fn todo_checked_states_roundtrip() {
-    for (glyph, expected) in [("☐", false), ("☑", true), ("☒", true)] {
+    // ☒ (third-state) maps to checked=true like ☑; the reverse canonical
+    // checklist glyph is ☑ for checked, ☐ for unchecked.
+    for (glyph, checked, back_glyph) in [("☐", false, "☐"), ("☑", true, "☑"), ("☒", true, "☑")]
+    {
         let src = content(
             vec![block(vec![plain(&format!("{glyph} task"))])],
             Vec::new(),
@@ -395,12 +406,12 @@ fn todo_checked_states_roundtrip() {
         assert_eq!(item.kind, ListKind::Checklist);
         assert_eq!(
             item.checked,
-            Some(expected),
-            "glyph {glyph} maps to checked {expected}"
+            Some(checked),
+            "glyph {glyph} maps to checked {checked}"
         );
 
         let back = rich_to_core(&rich);
-        assert_eq!(back.plain_text(), format!("{glyph} task"));
+        assert_eq!(back.plain_text(), format!("{back_glyph} task"));
     }
 }
 
@@ -442,6 +453,213 @@ fn indented_list_level_carried() {
 
     let back = rich_to_core(&rich);
     assert_eq!(back.plain_text(), "   • nested");
+}
+
+#[test]
+fn bare_toggle_list_item_restores_prefix_on_reverse() {
+    // Items created by ToggleList carry bare body text in the rich model; the
+    // reverse bridge must synthesize the canonical line-head prefix from the
+    // metadata, otherwise the list type is lost on save.
+    let cases = [
+        (ListKind::Bullet, 0u8, None, "bullet body", "• bullet body"),
+        (ListKind::Checklist, 0, Some(true), "done", "☑ done"),
+        (ListKind::Checklist, 0, None, "todo", "☐ todo"),
+        (
+            ListKind::Ordered(NumberStyle::Decimal),
+            0,
+            None,
+            "ordered body",
+            "1. ordered body",
+        ),
+        (ListKind::Bullet, 1, None, "nested body", "   • nested body"),
+    ];
+    for (kind, level, checked, text, expected) in cases {
+        let mut doc = RichDocument::new();
+        let id = doc.alloc_block_id();
+        doc.push_block(BlockNode::new(
+            id,
+            BlockKind::list_item(ListId(1), kind, level, checked, InlineContent::plain(text)),
+            BlockStyle::default(),
+        ));
+        let back = rich_to_core(&doc);
+        assert_eq!(back.plain_text(), expected);
+    }
+}
+
+#[test]
+fn ordered_items_renumber_per_indent_level() {
+    let mut doc = RichDocument::new();
+    let items = [
+        (ListId(1), ListKind::Ordered(NumberStyle::Decimal), 0u8, "a"),
+        (ListId(1), ListKind::Ordered(NumberStyle::Decimal), 0, "b"),
+        (ListId(2), ListKind::Ordered(NumberStyle::Decimal), 1, "c"),
+        (ListId(2), ListKind::Ordered(NumberStyle::Decimal), 1, "d"),
+        (ListId(1), ListKind::Ordered(NumberStyle::Decimal), 0, "e"),
+    ];
+    for (list_id, kind, level, text) in items {
+        let id = doc.alloc_block_id();
+        doc.push_block(BlockNode::new(
+            id,
+            BlockKind::list_item(list_id, kind, level, None, InlineContent::plain(text)),
+            BlockStyle::default(),
+        ));
+    }
+
+    let back = rich_to_core(&doc);
+    assert_eq!(back.plain_text(), "1. a2. b   1. c   2. d3. e");
+}
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+
+fn first_table(back: &NodeContent) -> &Table {
+    back.anchors
+        .iter()
+        .find_map(|object| match object {
+            AnchoredObject::TableHeavy(table) | AnchoredObject::TableLight(table) => Some(table),
+            _ => None,
+        })
+        .expect("expected a table anchor")
+}
+
+#[test]
+fn inserted_table_command_transaction_roundtrips() {
+    // Real gpui-rich command transaction (InsertTable) applied to a model
+    // document; the reverse bridge must surface the new grid as a table anchor.
+    let mut doc = core_to_rich(&NodeContent::from_plain_text("hello"));
+    let block = doc.blocks()[0].id();
+    let pos = DocPos::top_level(block, 5);
+    let txn = doc
+        .build_insert_table_transaction(&pos, 2, 2, false, None)
+        .expect("insert table transaction");
+    doc.apply(txn);
+
+    let back = rich_to_core(&doc);
+    let table = first_table(&back);
+    let parsed = parse_table(&table.text, table.col_min, table.col_max);
+    assert_eq!(parsed.rows.len(), 2, "inserted table keeps two rows");
+    assert_eq!(parsed.rows[0].len(), 2, "inserted table keeps two columns");
+}
+
+#[test]
+fn inserted_table_coexists_with_existing_block_anchors() {
+    // Field node e already carries baseline block-level anchors (codebox,
+    // tables, image); a newly inserted table must not displace or hide them.
+    let src = content(
+        vec![block(vec![plain("before")])],
+        vec![AnchoredObject::CodeBox(CodeBox {
+            char_offset: 6,
+            justification: Justification::Left,
+            text: "code".to_owned(),
+            syntax: "".to_owned(),
+            width: 0,
+            height: 0,
+            width_in_pixels: false,
+            highlight_brackets: false,
+            show_line_numbers: false,
+        })],
+    );
+    let mut doc = core_to_rich(&src);
+    let caret = doc.blocks()[0].id();
+    let pos = DocPos::top_level(caret, 6);
+    let txn = doc
+        .build_insert_table_transaction(&pos, 2, 2, false, None)
+        .expect("insert table transaction");
+    doc.apply(txn);
+
+    let back = rich_to_core(&doc);
+    let kinds: Vec<_> = back.anchors.iter().map(|a| a.kind()).collect();
+    assert!(
+        kinds.contains(&ct_core::AnchorKind::CodeBox),
+        "baseline codebox anchor survives: {kinds:?}"
+    );
+    assert!(
+        kinds.contains(&ct_core::AnchorKind::TableHeavy)
+            || kinds.contains(&ct_core::AnchorKind::TableLight),
+        "new table anchor survives: {kinds:?}"
+    );
+}
+
+#[test]
+fn table_row_column_inserts_and_deletes_roundtrip() {
+    let mut doc = core_to_rich(&NodeContent::from_plain_text("hello"));
+    let block = doc.blocks()[0].id();
+    let pos = DocPos::top_level(block, 5);
+    let txn = doc
+        .build_insert_table_transaction(&pos, 2, 2, false, None)
+        .expect("insert table transaction");
+    doc.apply(txn);
+
+    let table_id = doc
+        .blocks()
+        .iter()
+        .find_map(|node| match node.kind() {
+            BlockKind::Grid { .. } => Some(node.id()),
+            _ => None,
+        })
+        .expect("grid block");
+
+    let shape = |doc: &RichDocument| {
+        let back = rich_to_core(doc);
+        let parsed = parse_table(&first_table(&back).text, 0, 0);
+        (parsed.rows.len(), parsed.rows[0].len())
+    };
+    assert_eq!(shape(&doc), (2, 2));
+
+    let insert_row = doc
+        .build_grid_transaction(
+            &GridCommand::InsertRow {
+                target: TableTarget::Table { table_id },
+                after: true,
+            },
+            None,
+        )
+        .expect("insert row transaction");
+    doc.apply(insert_row);
+    assert_eq!(shape(&doc), (3, 2));
+
+    let insert_col = doc
+        .build_grid_transaction(
+            &GridCommand::InsertColumn {
+                target: TableTarget::Table { table_id },
+                after: true,
+            },
+            None,
+        )
+        .expect("insert column transaction");
+    doc.apply(insert_col);
+    assert_eq!(shape(&doc), (3, 3));
+
+    let delete_row = doc
+        .build_grid_transaction(
+            &GridCommand::DeleteRows {
+                target: TableTarget::Rows {
+                    table_id,
+                    start: 0,
+                    end: 1,
+                },
+            },
+            None,
+        )
+        .expect("delete row transaction");
+    doc.apply(delete_row);
+    assert_eq!(shape(&doc), (2, 3));
+
+    let delete_col = doc
+        .build_grid_transaction(
+            &GridCommand::DeleteColumns {
+                target: TableTarget::Columns {
+                    table_id,
+                    start: 0,
+                    end: 1,
+                },
+            },
+            None,
+        )
+        .expect("delete column transaction");
+    doc.apply(delete_col);
+    assert_eq!(shape(&doc), (2, 2));
 }
 
 // ---------------------------------------------------------------------------
