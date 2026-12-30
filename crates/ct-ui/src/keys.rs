@@ -89,10 +89,11 @@ impl KeyBinding {
             }
         }
 
-        let key = key_parts.concat().trim().to_ascii_lowercase();
-        if key.is_empty() {
+        let key_raw = key_parts.concat();
+        if key_raw.trim().is_empty() {
             return Err(parse_error(raw, "accelerator has no key"));
         }
+        let key = normalize_key_name(&key_raw);
 
         Ok(Self { modifiers, key })
     }
@@ -106,8 +107,9 @@ impl KeyBinding {
 
     /// Build a binding from already-normalized components.
     ///
-    /// The key name is lowercased to match [`Self::parse`]; the shell maps a
-    /// GPUI [`Keystroke`](gpui_kit::Keystroke) into this constructor.
+    /// The key name is normalized exactly like [`Self::parse`] (GTK keysym
+    /// names, see [`normalize_key_name`]); the shell maps a GPUI
+    /// [`Keystroke`](gpui_kit::Keystroke) into this constructor.
     pub fn from_parts(
         control: bool,
         shift: bool,
@@ -122,7 +124,7 @@ impl KeyBinding {
                 alt,
                 meta,
             },
-            key: key.into().to_ascii_lowercase(),
+            key: normalize_key_name(&key.into()),
         }
     }
 
@@ -172,6 +174,55 @@ impl KeyBinding {
 /// lookups that need the original upstream label.
 pub type SharedAccel = Arc<str>;
 
+/// Normalize a raw key token onto the canonical GTK keysym name used by the
+/// command registry.
+///
+/// Upstream accelerators are GTK strings (`<control>comma`, `<control>greater`,
+/// `<control>less`, `parenleft` ...), while GPUI on Linux reports punctuation
+/// by its printable character (`","`, `">"`, `"<"`, `"("` ...). Both
+/// [`KeyBinding::parse`] and [`KeyBinding::from_parts`] funnel through this
+/// helper so a real keyboard `Ctrl+,` resolves to the registered
+/// `table_row_add` accelerator instead of falling through as unbound.
+fn normalize_key_name(raw: &str) -> String {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    let mapped = match trimmed.as_str() {
+        "," => "comma",
+        "." => "period",
+        "<" => "less",
+        ">" => "greater",
+        "/" => "slash",
+        "?" => "question",
+        ";" => "semicolon",
+        ":" => "colon",
+        "'" => "apostrophe",
+        "\"" => "quotedbl",
+        "[" => "bracketleft",
+        "{" => "braceleft",
+        "]" => "bracketright",
+        "}" => "braceright",
+        "\\" => "backslash",
+        "|" => "bar",
+        "`" => "grave",
+        "~" => "asciitilde",
+        "-" => "minus",
+        "_" => "underscore",
+        "=" => "equal",
+        "+" => "plus",
+        "(" => "parenleft",
+        ")" => "parenright",
+        "!" => "exclam",
+        "@" => "at",
+        "#" => "numbersign",
+        "$" => "dollar",
+        "%" => "percent",
+        "^" => "asciicircum",
+        "&" => "ampersand",
+        "*" => "asterisk",
+        other => return other.to_string(),
+    };
+    mapped.to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,6 +267,31 @@ mod tests {
         assert!(KeyBinding::parse("<control>").is_err());
         assert!(KeyBinding::parse("<bogus>x").is_err());
         assert!(KeyBinding::parse("<control><shift>").is_err());
+    }
+
+    #[test]
+    fn punctuation_matches_gtk_keysym_names() {
+        for (char_key, gtk_name) in [
+            (",", "comma"),
+            (">", "greater"),
+            ("<", "less"),
+            ("(", "parenleft"),
+            (")", "parenright"),
+        ] {
+            let from_gpui = KeyBinding::from_parts(true, false, false, false, char_key);
+            let from_registry = KeyBinding::parse(&format!("<control>{gtk_name}")).unwrap();
+            assert_eq!(from_gpui, from_registry, "{char_key} -> {gtk_name}");
+        }
+        // The GTK spelling also normalizes when written as a raw accelerator.
+        assert_eq!(
+            KeyBinding::parse("<control>,").unwrap(),
+            KeyBinding::parse("<control>comma").unwrap()
+        );
+        // Display keeps the human label for the registry spelling.
+        assert_eq!(
+            KeyBinding::parse("<control>comma").unwrap().display(),
+            "Ctrl+,"
+        );
     }
 
     #[test]
