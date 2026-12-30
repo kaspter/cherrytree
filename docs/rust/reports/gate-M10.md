@@ -89,5 +89,5 @@
 ## 8. 门禁与放行记录
 
 - 放行前集成提交 `f3c97225`（T10.6 merge）；T10.2–T10.6（含 T10.2b）已合并 `reimpl`；`status.json` T10.1–T10.6 全 `done`、`last_check.exit=0`、`gates.M10.state=pending / approved_by=null`；`known-diffs.md` §4.15、`ui-parity-matrix.md`、`gate-M10.md`、`verify-T10.6.md` 已入库。
-- `bash scripts/gate.sh M10` 结果见文末追加（文档收口提交后在 clean worktree 运行）。
+- `bash scripts/gate.sh M10`（文档收口提交后在 clean worktree 运行）：`PASS M10: 6 个任务均 done 且检查通过` / `GATE M10: PASS`（exit 0）。
 - **AH 决定**：待北仑/AH 确认；放行后补记 `status.json` `gates.M10 = passed / approved_by: AH`、合并 `RustCT`、tag `m10`、推送与 `ls-remote` 复核记录。
