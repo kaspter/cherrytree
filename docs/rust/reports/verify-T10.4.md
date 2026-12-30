@@ -26,7 +26,7 @@
 ## 3. 观察项（非阻断，带入 T10.6/后续）
 
 1. **只读 vs 可编辑列表差异**：T10.4 只读渲染剥离了行首前缀并由列表块自绘符号（避免双符号）；T10.2 正向桥在可编辑路径保留块文本前缀以满足 core 纯文本往返。因此**可编辑视图**中 `list_item` 文本仍带前缀，可能在 gpui-rich 自绘列表符号之外再显示原前缀（双符号）。T10.6 端到端必须实测并修正（如可编辑路径渲染前剥离、或 T10.2 桥正向前缀与文本分离方案需回炉），未解决前不得把 parity 10.1/10.2 直接标 implemented 而不留证据；若保留差异须登记 known-diffs。
-2. **测试计数口径**：T10.2 报 276（+23）、T10.4 报 277（+24）、T10.3 报 350；前两者与 M9 基线 253 自洽，T10.3 的 350 不自洽（疑 KD-ENV-06 共享 target 串扰）。A0 在四个分支全部合并后的主仓库 clean 状态重跑 `cargo test -p ct-editor` 定最终计数。
+2. **测试计数口径（已由 A0 实测定案）**：T10.2 报 276（+23）、T10.4 报 277（+24）与 M9 基线 253 自洽；T10.3 的 350 为共享 target 串扰（KD-ENV-06）。A0 在四分支全部合并后的主仓库 clean 状态重跑 `cargo test -p ct-editor --offline --locked`：exit 0，**316 passed / 0 failed**（253 + 23 + 16 + 24），主仓库 clean 合并态无回退。
 3. 候选 known-diffs 带入 `known-diffs.md` §4.15：格内富文本未投影（KD-RO-07/KD-BR-08）、代码框语法高亮/行号/括号/固定宽高（KD-RO-01/11、KD-BR-04、B4 blocked）、LaTeX 仅占位（KD-RO-02、B6 blocked）、嵌入文件仅 chip 不打开/另存（KD-RO-03）、`col_min/col_max` 未落列规格（KD-BR-05/KD-RO-12）、PNG 尺寸/alt 元数据缺载体（KD-BR-06）、只读单一 ListId、锚点 chip 无折叠跳转（KD-RO-08）、表格 justification 未投影（KD-BR-09）、外链图片未验证（KD-HTML-02）。
 4. T10.4 报告 §2 出现 `0xec eff2` 排版笔误（应为 `0xeceff2`），不影响代码；在 Gate 汇总时不再重复。
 

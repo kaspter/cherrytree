@@ -22,7 +22,7 @@
 
 ## 3. 观察项（非阻断，带入 T10.6/后续）
 
-1. 报告 §3.2 列出的集成二进制计数与“269 集成 passed”逐项相加不吻合（列出的 13 个名称合计 162），应为报告列表遗漏/笔误；以 cargo 实际输出 `350 passed / 0 failed` 为准，由 A0 在合并后复跑确认一次。
+1. 报告 §3.2 列出的集成二进制计数与“269 集成 passed”逐项相加不吻合；A0 在 T10.2–T10.5 全部合并后的主仓库 clean 状态（flock 内仅清 `ct-editor` 旧产物后）独立重跑 `cargo test -p ct-editor --offline --locked`：**exit 0，316 passed / 0 failed**（lib 81 + 19 个集成目标合计 235：23+5+21+25+4+6+24+19+6+8+5+24+16+5+23+7+14 = 235）；与 M9 基线 253 + T10.2(23) + T10.3(16) + T10.4(24) = 316 一致。T10.3 报告的 350 为共享 target 跨 worktree 串扰所致，已修正以 A0 实测 316 为准。
 2. 本轮为 headless 命令映射/策略门控/编译断言；真实窗口的表格格内编辑与 Tab 导航、代码框语言选择器、图片缩放、待办勾选、真实 `Executed/Rejected` 结果由 T10.6 `m10_e2e.sh` 端到端取证；未取证前 parity 7.3/8.4/9.5/10.2/10.3 不得标 implemented。
 3. `activate_code_block_language`（`ActivateCodeBlockLanguage { block_id }`）为实际 gpui-rich 变体补充；保留。
 4. 鼠标点击/拖拽/右键/tooltip 受 KD-ENV-04 限制记 NOT VERIFIED；属性对话框/右键菜单/查找对话框归 M11；主题/i18n 视觉归 M12；B1–B8 保持 blocked。

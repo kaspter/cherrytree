@@ -25,7 +25,7 @@
 ## 3. 观察项（非阻断，带入 T10.6/后续）
 
 1. **列表双重符号风险（须 T10.6 真实窗口检查）**：正向桥生成的 `list_item` 块文本仍携带 core 原始前缀字形（如 `•`、`1.`、`☐`），gpui-rich 渲染列表块时自绘项目符号/复选框，可能在可编辑/只读视图中出现“双符号”。T10.2 选择保留前缀文本以保证 core 纯文本事实来源与往返；T10.4/T10.6 需二选一处理（剥离前缀并以元数据渲染，或在渲染/文本层避免重绘）并留下 e2e 视觉证据；若保留现状须登记 known-diffs。
-2. **测试计数口径**：T10.3 报告称 `-p ct-editor` 350 passed（81 lib + 269 集成），T10.2 报告称 276 passed（81 lib + 195 集成）；两者相加关系不符。疑为共享 target 污染/交叉 worktree 运行导致计数串扰（KD-ENV-06）。A0 在合并后主仓库 clean 状态下重跑 `cargo test -p ct-editor` 以最终计数为准，并在 `verify-T10.6.md`/Gate 证据中记录。
+2. **测试计数口径（已由 A0 实测定案）**：T10.3 报告称 `-p ct-editor` 350 passed 与 M9 基线 253 + 新增用例不自洽（共享 target 跨 worktree 串扰，KD-ENV-06）。A0 在四分支全部合并后的主仓库 clean 状态重跑 `cargo test -p ct-editor --offline --locked`：exit 0，**316 passed / 0 failed**（lib 81 + 集成 235 = 253 + T10.2 23 + T10.3 16 + T10.4 24）。T10.2 的 276 与 T10.4 的 277 均为各自分支单测口径，自洽。
 3. 本轮新增不可逆候选（带入 `known-diffs.md` §4.15 汇总）：列表细粒度元信息（bullet 字形/数字分隔符/显式序号/字母罗马编号/跨非连续分组）、尾部无宿主块内联对象、单元格多段落拼接无分隔符、链接 title/瞬态 Link 对象；格内富文本/列比例宽度/PNG alt/尺寸按 KD-BR-05/06/08 沿用。
 4. 代码框宽高/行号/括号高亮/逐 token 配色 KD-BR-04；Table/PNG/Anchor 对象 justification KD-BR-09；均登记不冒充。
 
