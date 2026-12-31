@@ -24,6 +24,7 @@ use gpui_kit::{
     Styled, Window, deferred, div, point, px,
 };
 
+use crate::click_id::clickable;
 use crate::commands::CommandRegistry;
 use crate::i18n::I18n;
 use crate::theme::{Color, ShellColors};
@@ -1527,6 +1528,7 @@ impl MenuBarView {
             button = button.bg(Self::rgba(self.colors.background, 1.0));
         }
         let entity = entity.clone();
+        let mut button = clickable(button, ("menu-top", index));
         button
             .interactivity()
             .on_click(move |_event, _window, app_cx| {
@@ -1538,6 +1540,8 @@ impl MenuBarView {
     fn render_panel(&self, children: &[ResolvedNode], entity: &Entity<Self>) -> Div {
         let bg = Self::rgba(self.colors.background, 1.0);
         let border = Self::rgba(self.colors.foreground, 0.25);
+        let mut next_id = 0usize;
+        let rows = self.render_nodes(children, 0, entity, &mut next_id);
         div()
             .absolute()
             .top(px(TOP_BUTTON_HEIGHT))
@@ -1550,7 +1554,7 @@ impl MenuBarView {
             .occlude()
             .flex()
             .flex_col()
-            .children(self.render_nodes(children, 0, entity))
+            .children(rows)
     }
 
     fn render_nodes(
@@ -1558,6 +1562,7 @@ impl MenuBarView {
         nodes: &[ResolvedNode],
         depth: usize,
         entity: &Entity<Self>,
+        next_id: &mut usize,
     ) -> Vec<Div> {
         nodes
             .iter()
@@ -1571,7 +1576,11 @@ impl MenuBarView {
                         .child(div().flex().w_full().h(px(1.0)));
                     vec![rule]
                 }
-                ResolvedNode::Action(action) => self.render_action_row(action, depth, entity),
+                ResolvedNode::Action(action) => {
+                    let index = *next_id;
+                    *next_id += 1;
+                    self.render_action_row(action, depth, entity, index)
+                }
                 ResolvedNode::Submenu(submenu) => {
                     let mut row = div()
                         .flex()
@@ -1583,7 +1592,12 @@ impl MenuBarView {
                     let fg = Self::rgba(self.colors.foreground, 1.0);
                     row = row.text_color(fg).child(submenu.label.clone());
                     let mut children = vec![row];
-                    children.extend(self.render_nodes(&submenu.children, depth + 1, entity));
+                    children.extend(self.render_nodes(
+                        &submenu.children,
+                        depth + 1,
+                        entity,
+                        next_id,
+                    ));
                     children
                 }
             })
@@ -1595,6 +1609,7 @@ impl MenuBarView {
         action: &ResolvedAction,
         depth: usize,
         entity: &Entity<Self>,
+        index: usize,
     ) -> Vec<Div> {
         let disabled = action.is_disabled(self.availability.as_ref());
         let alpha = if disabled { DISABLED_ALPHA } else { 1.0 };
@@ -1611,6 +1626,7 @@ impl MenuBarView {
             .text_color(fg);
         if !disabled {
             let entity = entity.clone();
+            row = clickable(row, ("menu-action", index));
             row.interactivity()
                 .on_click(move |_event, _window, app_cx| {
                     entity.update(app_cx, |view, cx| view.dispatch(action_id, cx));

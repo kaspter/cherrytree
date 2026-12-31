@@ -24,6 +24,7 @@ use gpui_kit::{
     Render, Rgba, Styled, Window, div, px,
 };
 
+use crate::click_id::clickable;
 use crate::command_palette::{AvailabilityCheck, PaletteEntry, PaletteModel};
 use crate::i18n::I18n;
 use crate::theme::{Color, ShellColors};
@@ -281,15 +282,18 @@ impl PaletteView {
         let category = self.i18n.tr(&entry.category);
         let accelerator = entry.accelerator.clone();
 
-        let mut row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap(px(12.0))
-            .px(px(ROW_PADDING_X))
-            .py(px(ROW_PADDING_Y))
-            .text_color(fg);
+        let mut row = clickable(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap(px(12.0))
+                .px(px(ROW_PADDING_X))
+                .py(px(ROW_PADDING_Y))
+                .text_color(fg),
+            format!("palette-row:{}", entry.id),
+        );
         if selected {
             row = row.bg(Self::rgba(self.colors.foreground, SELECTED_ALPHA));
         }

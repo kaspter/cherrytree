@@ -27,6 +27,7 @@
 
 pub mod app;
 pub mod bookmarks;
+mod click_id;
 pub mod command_palette;
 pub mod commands;
 pub mod config;

@@ -27,6 +27,7 @@ use gpui_kit::{
     Rgba, Styled, Svg, Window, div, px, svg,
 };
 
+use crate::click_id::clickable;
 use crate::commands::{ActionContext, CommandDef, CommandRegistry};
 use crate::i18n::I18n;
 use crate::theme::ShellColors;
@@ -650,15 +651,18 @@ fn button_element(
             .text_color(fg)
     });
 
-    let mut el = div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .gap(px(4.0))
-        .min_w(px(ICON_PX + 8.0))
-        .px(px(4.0))
-        .py(px(3.0))
-        .text_color(fg);
+    let mut el = clickable(
+        div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(4.0))
+            .min_w(px(ICON_PX + 8.0))
+            .px(px(4.0))
+            .py(px(3.0))
+            .text_color(fg),
+        format!("toolbar-button:{}", button.command_id),
+    );
 
     if enabled {
         let command_id = button.command_id;

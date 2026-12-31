@@ -35,6 +35,7 @@ use gpui_kit::{
     Rgba, Styled, Window, div, px,
 };
 
+use crate::click_id::clickable;
 use crate::find_dialog::FindAction;
 use crate::i18n::I18n;
 use crate::navigation::UiMessage;
@@ -914,9 +915,16 @@ impl FindBarView {
     ) -> Div {
         let alpha = if enabled { 1.0 } else { 0.45 };
         let fg = rgba(self.colors.foreground, alpha);
-        let label = self.i18n.tr(label);
+        let label_text = self.i18n.tr(label);
         let entity = entity.clone();
-        let mut button = div().px(px(6.0)).py(px(3.0)).text_color(fg).child(label);
+        let mut button = clickable(
+            div()
+                .px(px(6.0))
+                .py(px(3.0))
+                .text_color(fg)
+                .child(label_text),
+            format!("find-bar-button:{label}"),
+        );
         button.interactivity().on_click(move |_event, _window, cx| {
             entity.update(cx, on_click);
         });

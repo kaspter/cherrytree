@@ -22,6 +22,7 @@ use gpui_kit::{
     Styled, Svg, UniformListScrollHandle, Window, div, px, svg, uniform_list,
 };
 
+use crate::click_id::clickable;
 use crate::theme::{Color, ShellColors};
 
 use super::dnd::{DropIntent, DropPosition};
@@ -675,12 +676,15 @@ fn row_element(
     let is_drop_target = pending.is_some_and(|intent| intent.target == id);
     let drop_position = pending.map(|intent| intent.position);
 
-    let mut el = div()
-        .flex()
-        .items_center()
-        .pl(px(row.depth as f32 * ROW_INDENT_PX))
-        .px(px(6.0))
-        .text_color(fg);
+    let mut el = clickable(
+        div()
+            .flex()
+            .items_center()
+            .pl(px(row.depth as f32 * ROW_INDENT_PX))
+            .px(px(6.0))
+            .text_color(fg),
+        ("tree-row", id.raw() as u64),
+    );
     if is_selected || is_drop_target {
         el = el.bg(highlight_bg());
     }
@@ -699,11 +703,14 @@ fn row_element(
     let arrow_entity = entity.clone();
     let arrow_el = match arrow {
         Some(glyph) => {
-            let mut arrow_el = div()
-                .w(px(ICON_SIZE_PX))
-                .items_center()
-                .justify_center()
-                .child(glyph);
+            let mut arrow_el = clickable(
+                div()
+                    .w(px(ICON_SIZE_PX))
+                    .items_center()
+                    .justify_center()
+                    .child(glyph),
+                ("tree-arrow", id.raw() as u64),
+            );
             arrow_el
                 .interactivity()
                 .on_click(move |_event, window, cx| {

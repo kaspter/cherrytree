@@ -28,6 +28,7 @@ use gpui_kit::{
     Rgba, Styled, Window, div, px,
 };
 
+use crate::click_id::clickable;
 use crate::dialogs::frame::{
     DialogButton, DialogButtonRole, DialogFrameShell, DialogFrameSpec, DialogKey, DialogOutcome,
     FocusCycle, FrameAction, FrameOutcomeCallback, classify_frame_key,
@@ -845,17 +846,20 @@ impl PrefsDialog {
             let label = self.i18n.tr(page.label);
             let is_active = index == active;
             let entity_clone = entity.clone();
-            let mut row = div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .px(px(8.0))
-                .py(px(5.0))
-                .child(
-                    div()
-                        .child(label)
-                        .text_color(if is_active { fg } else { dimmed }),
-                );
+            let mut row = clickable(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .px(px(8.0))
+                    .py(px(5.0))
+                    .child(
+                        div()
+                            .child(label)
+                            .text_color(if is_active { fg } else { dimmed }),
+                    ),
+                ("prefs-tab", index),
+            );
             row.interactivity().on_click(move |_event, _window, cx| {
                 entity_clone.update(cx, |view, cx| {
                     let _ = view.state.select_tab(index);
@@ -938,7 +942,10 @@ impl PrefsDialog {
         let glyph = if checked { "☑" } else { "☐" };
         let entity_clone = entity.clone();
         let item_id = item.id.to_string();
-        let mut inner = div().child(glyph).text_color(fg);
+        let mut inner = clickable(
+            div().child(glyph).text_color(fg),
+            format!("prefs-bool:{item_id}"),
+        );
         inner.interactivity().on_click(move |_event, _window, cx| {
             entity_clone.update(cx, |view, cx| {
                 let next = !current.unwrap_or(false);
@@ -966,10 +973,13 @@ impl PrefsDialog {
             let item_id = item.id.to_string();
             let value_owned = (*value).to_string();
             let label_text = self.i18n.tr(label);
-            let mut option = div().px(px(6.0)).py(px(3.0)).child(
-                div()
-                    .child(label_text)
-                    .text_color(if selected { fg } else { dimmed }),
+            let mut option = clickable(
+                div().px(px(6.0)).py(px(3.0)).child(
+                    div()
+                        .child(label_text)
+                        .text_color(if selected { fg } else { dimmed }),
+                ),
+                format!("prefs-enum:{item_id}:{value}"),
             );
             option.interactivity().on_click(move |_event, _window, cx| {
                 entity_clone.update(cx, |view, cx| {

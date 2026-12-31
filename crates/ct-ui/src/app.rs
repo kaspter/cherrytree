@@ -1077,10 +1077,12 @@ impl ShellApp {
             | TreeAction::MoveCursor { cursor: id, .. } => {
                 self.handle_tree_select(window, id, cx);
             }
-            TreeAction::ToggleExpand(id) => {
-                if let Some(tree) = &self.tree {
-                    tree.update(cx, |view, cx| view.toggle_expand(id, cx));
-                }
+            TreeAction::ToggleExpand(_id) => {
+                // The tree view toggles its expansion state before emitting
+                // this notification. Updating the tree synchronously here
+                // would re-enter the entity while its own update is still on
+                // the stack (`cannot update TreeView while it is already
+                // being updated`), so the shell only acknowledges the event.
             }
             TreeAction::CommitRename { id, name } => {
                 self.tree_command(TreeOp::Rename { id, name }, cx);

@@ -321,6 +321,13 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 
 **AH/北仑确认（2026-12-31）**：接受 §4.15 M10 全部非阻断差异（KD-T10.2-01/02、KD-BR-04..09、KD-T10.4-01、KD-T10.5-01、KD-T10.6-01..07、KD-ENV-06），含文本转换/字符格式整节点粒度、无原生命令的行列移动/删表/重复行、嵌套表不落盘、对象/代码框属性对话框与 B5 归 M11、Xvfb 鼠标 NOT VERIFIED、列表细粒度元信息不可逆等；确认 `ui-parity-matrix.md` M10 统计（implemented 36 / logic-only 44 / missing 56 / blocked 7，合计 143）；确认沿用 B2/B3/B4/B6/B7/B8、终端 blocked 分级，M10 未新增三方依赖、无 unsafe；确认共享节点「渲染 master、写回 master」作为 M10 实现口径（原版只读语义差异如需区分留后续单列决策）；批准 M10 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m10`、推送与 `ls-remote` 复核）。
 
+### 4.16 指针点击链路闭环更正（2026-12-31，KD-ENV-04 纠偏）
+
+| 编号 | 来源 | 摘要 | 处置 |
+| --- | --- | --- | --- |
+| KD-ENV-04-CORR | A0/主 agent 现场复验 | 原“Xvfb XTest 不投递 XI2 ButtonPress”诊断有误：XI2 事件可达 GPUI，真实根因是 ct-ui 的匿名 `div` 未设置 GPUI `ElementId`，而 `on_click`/`on_drag`/tooltip 只在 `with_optional_element_state` 内注册，导致左键点击与悬停监听从未挂载；右键 `on_mouse_down` 不依赖 element state，故曾可触发。已新增 `crates/ct-ui/src/click_id.rs` 并在菜单顶层/动作行、工具栏、树行/箭头、命令面板、查找条、对话框按钮/首选项控件补齐稳定唯一 ID；同时修复 `TreeAction::ToggleExpand` 回调在 TreeView 更新栈内同步 `tree.update` 导致的重入 panic（`crates/ct-ui/src/app.rs`） | 闭环；2026-12-31 实测 Xvfb 1280×800 + openbox 下 `xdotool` 左键：文件菜单展开、视图→显示/隐藏工具栏生效、树节点选择/富文本切换、树箭头展开、工具栏按钮与悬停提示、中文界面均正常，见 `docs/rust/reports/evidence/mouse-click-fix-zh-{menu,tree,tooltip}.png`；§4.13/§4.14/§4.15 中引用 KD-ENV-04 的历史 NOT VERIFIED 仅代表当时状态，不改写历史记录，后续 Gate 以真实鼠标走查为准 |
+
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。

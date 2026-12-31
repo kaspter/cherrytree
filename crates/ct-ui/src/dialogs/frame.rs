@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use gpui_kit::{App, Div, InteractiveElement, ParentElement, Rgba, Styled, Window, div, px};
 
+use crate::click_id::clickable;
 use crate::i18n::I18n;
 use crate::theme::{Color, ShellColors};
 
@@ -333,20 +334,23 @@ impl DialogFrameShell {
         &self.spec
     }
 
-    fn render_button(&self, button: &DialogButton) -> Div {
+    fn render_button(&self, button: &DialogButton, index: usize) -> Div {
         let fg = rgba(self.colors.foreground, 1.0);
         let border = rgba(self.colors.foreground, 0.30);
         let label = self.i18n.tr(&button.label);
         let outcome = DialogFrameSpec::outcome_for(button);
         let callback = self.on_outcome.clone();
 
-        let mut element = div()
-            .px(px(10.0))
-            .py(px(5.0))
-            .border_1()
-            .border_color(border)
-            .text_color(fg)
-            .child(label);
+        let mut element = clickable(
+            div()
+                .px(px(10.0))
+                .py(px(5.0))
+                .border_1()
+                .border_color(border)
+                .text_color(fg)
+                .child(label),
+            ("dialog-frame-button", index),
+        );
         if button.is_default {
             element = element.bg(rgba(self.colors.foreground, DEFAULT_BG_ALPHA));
         }
@@ -367,8 +371,8 @@ impl DialogFrameShell {
             .gap(px(8.0))
             .px(px(BODY_PADDING_X))
             .py(px(BODY_PADDING_Y));
-        for button in &self.spec.buttons {
-            row = row.child(self.render_button(button));
+        for (index, button) in self.spec.buttons.iter().enumerate() {
+            row = row.child(self.render_button(button, index));
         }
         row
     }
