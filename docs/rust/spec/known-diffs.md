@@ -319,6 +319,8 @@ M7 未新增产品行为类 known-diff；发布审计新增/确认项如下并�
 | KD-ENV-06 | M10 构建过程 | 共享 `CARGO_TARGET_DIR` 跨 worktree 污染沿用既有处置（flock 内仅清 `ct-editor` 旧产物）；最终集成态 `f3c97225` 门禁：ct-ui 438 passed、ct-editor 321 passed、workspace 1279 passed、fmt/clippy 0、smoke OK、m10_e2e 40 PASS | 闭环；`cargo test -p ct-ui` 单二进制 LTO 链接慢沿用 KD-ENV-05 口径（最终态已实跑） |
 
 
+**AH/北仑确认（2026-12-31）**：接受 §4.15 M10 全部非阻断差异（KD-T10.2-01/02、KD-BR-04..09、KD-T10.4-01、KD-T10.5-01、KD-T10.6-01..07、KD-ENV-06），含文本转换/字符格式整节点粒度、无原生命令的行列移动/删表/重复行、嵌套表不落盘、对象/代码框属性对话框与 B5 归 M11、Xvfb 鼠标 NOT VERIFIED、列表细粒度元信息不可逆等；确认 `ui-parity-matrix.md` M10 统计（implemented 36 / logic-only 44 / missing 56 / blocked 7，合计 143）；确认沿用 B2/B3/B4/B6/B7/B8、终端 blocked 分级，M10 未新增三方依赖、无 unsafe；确认共享节点「渲染 master、写回 master」作为 M10 实现口径（原版只读语义差异如需区分留后续单列决策）；批准 M10 Gate 放行与发布存档（`reimpl → RustCT` `--no-ff`、annotated tag `m10`、推送与 `ls-remote` 复核）。
+
 ## UI 差异基线（v3.0 / P0.3，2026-12-28 冻结）
 
 - 逐项矩阵：`docs/rust/spec/ui-parity-matrix.md`（143 行 / 24 区域）；当前 implemented 13（9.09%）、logic-only 60（41.96%）、missing 63（44.06%）、blocked 7（4.90%）。注册表数据/headless 服务/占位文本均不计 implemented。

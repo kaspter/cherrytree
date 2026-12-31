@@ -1,7 +1,7 @@
-# Gate M10 记录（富内容编辑界面）— 自动判定 PASS / 待 AH/北仑确认放行（2026-12-31）
+# Gate M10 记录（富内容编辑界面）— 自动判定 PASS / AH/北仑已确认放行（2026-12-31）
 
 - 时间：2026-12-31（UTC+8）；阶段：M10（T10.1–T10.6）；计划：`docs/rust/REIMPLEMENTATION_PLAN.md` v3.0 与 `docs/rust/spec/m10-rich-edit.md` v1.0。
-- 结论：**M10 自动门禁 PASS，待北仑/AH 确认放行**——`status.json` 中 T10.1–T10.6 均 `done`、`last_check.exit = 0`、`gates.M10 = pending / approved_by: null`；`known-diffs.md` §4.15 与 `ui-parity-matrix.md` M10 更新已落库待确认。**未**合并 `RustCT`、**未**创建 tag `m10`（待 AH 批准后按 M9 先例执行）。
+- 结论：**M10 Gate PASS，AH/北仑已确认放行（2026-12-31）**——`status.json` 中 T10.1–T10.6 均 `done`、`last_check.exit = 0`、`gates.M10 = passed / approved_by: AH`；`known-diffs.md` §4.15 与 `ui-parity-matrix.md` M10 更新已确认落库。放行后执行 `reimpl → RustCT` `--no-ff` 合并、annotated tag `m10` 与推送（实际 SHA 与 `ls-remote` 复核结果见 §8 及飞书在线计划文档 §51–§52）。
 - 集成分支：`reimpl`，最终集成提交 `f3c97225`（T10.6 merge）；基线 `1fba7f32`（T10.1 规格冻结）；T10.2b 修复 merge `ab3406eb`；放行前文档收口提交见 §8。
 - 任务卡/报告：`docs/rust/plan/tasks/T10.1–T10.6.md`、`docs/rust/plan/handoff/T10.1–T10.6.md`、`docs/rust/reports/T10.1–T10.6.md`（含 `T10.2b.md`）、`docs/rust/reports/verify-T10.1–T10.6.md`（含 `verify-T10.2b.md`）、规格 `docs/rust/spec/m10-rich-edit.md`。
 
@@ -65,13 +65,13 @@
 
 ## 5. 已知差异与 AH/北仑待确认事项
 
-`docs/rust/spec/known-diffs.md` §4.15 汇总 M10 非阻断差异（KD-T10.2-01/02、KD-BR-04..09、KD-T10.4-01、KD-T10.5-01、KD-T10.6-01..07、KD-ENV-06），`ui-parity-matrix.md` M10 更新为 **implemented 36 / logic-only 44 / missing 56 / blocked 7（合计 143）**（变更行 6.5/6.6/6.11/6.12/7.2/7.3/8.4/10.1/10.2 → implemented；10.3 → logic-only）。**待北仑/AH 确认**：
+`docs/rust/spec/known-diffs.md` §4.15 汇总 M10 非阻断差异（KD-T10.2-01/02、KD-BR-04..09、KD-T10.4-01、KD-T10.5-01、KD-T10.6-01..07、KD-ENV-06），`ui-parity-matrix.md` M10 更新为 **implemented 36 / logic-only 44 / missing 56 / blocked 7（合计 143）**（变更行 6.5/6.6/6.11/6.12/7.2/7.3/8.4/10.1/10.2 → implemented；10.3 → logic-only）。**AH/北仑确认（2026-12-31）**：接受 §4.15 M10 全部非阻断差异并批准 M10 Gate 放行，确认事项见下：
 
 1. 接受 §4.15 M10 全部非阻断差异，重点：文本转换/字符格式按整节点非选区（选区→核心偏移访问器缺 API，KD-T10.6-01）；表格行列移动/删表/重复行无 gpui-rich 原生命令（KD-T10.6-02）；嵌套表不落盘（KD-T10.6-03，非验收路径）；对象/代码框属性对话框、B5 文件选择器归 M11（KD-T10.6-04）；Xvfb 鼠标交互 NOT VERIFIED（KD-T10.6-06）；列表细粒度元信息与字形变体不可逆（KD-T10.2-01/02）；桥保真不可逆项 KD-BR-04..09；预留意图与 `rich_ops.rs` `#![allow(dead_code)]` 豁免（KD-T10.5-01）。
 2. 确认 `ui-parity-matrix.md` M10 更新统计（implemented 36 / logic-only 44 / missing 56 / blocked 7，合计 143）。
 3. 确认沿用 blocked 分级：终端/PTY、B2 `arboard`、B3 拼写、B4 语法高亮、B5 文件选择器（rfd）、B6 LaTeX 后端、B7 真实 IME、B8 Wayland；M10 未新增三方依赖。
 4. 确认共享节点策略：当前实现为「渲染 master、写回 master」自洽，原版只读语义如需区分由 AH 决策（不阻断）。
-5. 批准 M10 Gate 放行后，授权按 M9 先例执行 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m10`、推送并 `git ls-remote` 复核（本次尚未执行）。
+5. 批准 M10 Gate 放行，授权按 M9 先例执行 `reimpl → RustCT` `--no-ff` 合并、创建 annotated tag `m10`、推送并 `git ls-remote` 复核。
 
 ## 6. 未决 / 后续波次
 
@@ -90,4 +90,5 @@
 
 - 放行前集成提交 `f3c97225`（T10.6 merge）；T10.2–T10.6（含 T10.2b）已合并 `reimpl`；`status.json` T10.1–T10.6 全 `done`、`last_check.exit=0`、`gates.M10.state=pending / approved_by=null`；`known-diffs.md` §4.15、`ui-parity-matrix.md`、`gate-M10.md`、`verify-T10.6.md` 已入库。
 - `bash scripts/gate.sh M10`（文档收口提交后在 clean worktree 运行）：`PASS M10: 6 个任务均 done 且检查通过` / `GATE M10: PASS`（exit 0）。
-- **AH 决定**：待北仑/AH 确认；放行后补记 `status.json` `gates.M10 = passed / approved_by: AH`、合并 `RustCT`、tag `m10`、推送与 `ls-remote` 复核记录。
+- **AH 决定（2026-12-31）**：北仑/AH 确认放行 M10 Gate——1）接受 `known-diffs.md` §4.15 全部 M10 非阻断差异（含文本转换/字符格式整节点粒度、无原生命令的行列移动/删表/重复行、嵌套表不落盘、对象/代码框属性对话框与 B5 归 M11、Xvfb 鼠标 NOT VERIFIED、列表细粒度元信息不可逆、KD-ENV-06 等）；2）确认 parity 统计 implemented 36 / logic-only 44 / missing 56 / blocked 7；3）确认沿用 B2/B3/B4/B6/B7/B8、终端 blocked 分级，M10 未新增三方依赖、无 unsafe；4）确认共享节点「渲染 master、写回 master」策略作为 M10 实现口径，原版只读语义差异如需区分留后续单列决策。`status.json` `gates.M10 = passed / approved_by: AH`。
+- **发布动作**：放行记录提交 `reimpl`（`docs(m10): record AH approval and release of M10 gate`）后，`reimpl` 以 `--no-ff` 合并入 `RustCT`；在合并提交创建 annotated tag `m10`；推送 `RustCT`、`reimpl`、tag `m10` 并 `git ls-remote` 复核一致；既有 `m6`/`m7`/`m7-release`/`m8`/`m9` 未移动。实际 SHA 见 §8 追加记录与飞书 §52。
