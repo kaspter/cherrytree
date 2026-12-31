@@ -30,6 +30,7 @@ pub mod bookmarks;
 pub mod command_palette;
 pub mod commands;
 pub mod config;
+pub mod dialogs;
 pub mod doc_session;
 pub mod error;
 pub mod find_bar;
