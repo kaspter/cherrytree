@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated_at": "2026-12-31T19:10+08:00",
+  "updated_at": "2026-12-31T21:20+08:00",
   "plan": "docs/rust/REIMPLEMENTATION_PLAN.md",
   "plan_version": "v3.0",
   "integration_branch": "reimpl",
@@ -1287,21 +1287,21 @@
     },
     "T11.3": {
       "milestone": "M11",
-      "state": "todo",
+      "state": "done",
       "owner": "W2",
       "branch": "agent/T11.3",
       "au_planned": 5,
-      "au_spent": 0,
-      "attempts": 0,
+      "au_spent": 5,
+      "attempts": 1,
       "handoff": "docs/rust/plan/handoff/T11.3.md",
       "report": "docs/rust/reports/T11.3.md",
       "last_check": {
-        "cmd": null,
-        "exit": null,
+        "cmd": "cargo test -p ct-ui --test dialogs_prefs && cargo test -p ct-ui && cargo fmt --check -p ct-ui && cargo clippy -p ct-ui --all-targets -- -D warnings",
+        "exit": 0,
         "report": "docs/rust/reports/T11.3.md"
       },
       "blocker": null,
-      "verify": null
+      "verify": "docs/rust/reports/verify-T11.3.md"
     },
     "T11.4": {
       "milestone": "M11",
