@@ -9,7 +9,7 @@ use ct_core::{
     AnchoredObject, Block, CodeBox, EmbeddedFile, FontFamily, ImageAnchor, ImageLatex, ImagePng,
     Justification, NodeContent, SpanStyle, Table, TextScale, TextSpan, Weight,
 };
-use gpui_rich::model::block::{BlockKind, TableBlock, block_kinds};
+use gpui_rich::model::block::{BlockKind, ColumnSpec, ListKind, TableBlock, block_kinds};
 use gpui_rich::model::inline::InlineObject;
 use gpui_rich::model::style::{BlockStyle, FontWeight};
 
@@ -17,6 +17,7 @@ use super::{
     BASE_FONT_PT, INDENT_PT_PER_LEVEL, KIND_EMB_FILE, KIND_LATEX, SMALL_PT_TOLERANCE, SMALL_SCALE,
     decode_anchor_label, decode_emb_file, justification_of,
 };
+use crate::render::table_grid::serialize_table;
 
 const OBJECT_SENTINEL: char = '\u{FFFC}';
 
@@ -26,6 +27,10 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
     let mut blocks = Vec::new();
     let mut anchors = Vec::new();
     let mut cursor = 0usize;
+    // Running ordered-list numbering per indent level, mirroring the upstream
+    // level stack (`renumber`). Explicit sequence numbers and restarts are not
+    // carried by the rich list-item metadata and are rebuilt 1..n here.
+    let mut num_stack: Vec<(u32, i32)> = Vec::new();
 
     for node in document.blocks() {
         match node.kind() {
@@ -33,15 +38,43 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
                 let kind = kind.as_ref();
                 match kind {
                     k if k == block_kinds::CODE_BLOCK => {
+                        num_stack.clear();
                         anchors.push(build_codebox(node, content, cursor));
                     }
-                    KIND_LATEX => anchors.push(build_latex(content, node.style(), cursor)),
+                    KIND_LATEX => {
+                        num_stack.clear();
+                        anchors.push(build_latex(content, node.style(), cursor));
+                    }
                     KIND_EMB_FILE => {
+                        num_stack.clear();
                         if let Some(object) = build_emb_file(content, node.style(), cursor) {
                             anchors.push(object);
                         }
                     }
+                    k if k == block_kinds::LIST_ITEM => {
+                        let Some(data) = node.kind().list_item_data() else {
+                            num_stack.clear();
+                            let (block, inline_anchors) =
+                                build_block(content, node.style(), cursor);
+                            cursor += block.plain_text().chars().count();
+                            blocks.push(block);
+                            anchors.extend(inline_anchors);
+                            continue;
+                        };
+                        let level = data.indent_level as u32;
+                        let num = match data.kind {
+                            ListKind::Ordered(_) => next_ordered_number(&mut num_stack, level),
+                            ListKind::Bullet | ListKind::Checklist => -1,
+                        };
+                        let prefix = render_list_prefix(data.kind, level, data.checked, num);
+                        let (block, inline_anchors) =
+                            build_list_block(content, node.style(), &prefix, cursor);
+                        cursor += block.plain_text().chars().count();
+                        blocks.push(block);
+                        anchors.extend(inline_anchors);
+                    }
                     _ => {
+                        num_stack.clear();
                         let (block, inline_anchors) = build_block(content, node.style(), cursor);
                         cursor += block.plain_text().chars().count();
                         blocks.push(block);
@@ -50,6 +83,7 @@ pub fn rich_to_core(document: &gpui_rich::model::block::Document) -> NodeContent
                 }
             }
             BlockKind::Grid { table, .. } => {
+                num_stack.clear();
                 if let Some(object) = build_table(table, cursor) {
                     anchors.push(object);
                 }
@@ -88,6 +122,80 @@ fn build_block(
 
     let inline_anchors = build_inline_anchors(content, cursor);
     (Block::new(Some(justification), spans), inline_anchors)
+}
+
+/// Rebuild one list item as a core block whose line-head prefix encodes the
+/// rich metadata: level spaces + canonical marker. The rich content text
+/// already has the prefix stripped by the forward bridge (or is a bare text
+/// created by ToggleList), so only the body is mapped here.
+fn build_list_block(
+    content: &gpui_rich::model::inline::InlineContent,
+    style: &BlockStyle,
+    prefix: &str,
+    cursor: usize,
+) -> (Block, Vec<AnchoredObject>) {
+    let heading = heading_level(style);
+    let indent = indent_level(style);
+    let justification = justification_of(style.align);
+
+    let body_style = content
+        .spans
+        .first()
+        .map(|span| map_style(&span.style, heading, indent))
+        .unwrap_or_else(SpanStyle::plain);
+    let mut spans = vec![TextSpan::new(prefix.to_owned(), body_style)];
+
+    for span in &content.spans {
+        let text = &content.text
+            [span.range.start.min(content.text.len())..span.range.end.min(content.text.len())];
+        let text = text.replace(OBJECT_SENTINEL, "");
+        if text.is_empty() {
+            continue;
+        }
+        let mut span_style = map_style(&span.style, heading, indent);
+        span_style.link = span.style.link.as_ref().map(|link| link.href.clone());
+        spans.push(TextSpan::new(text, span_style));
+    }
+
+    let anchor_cursor = cursor + prefix.chars().count();
+    let inline_anchors = build_inline_anchors(content, anchor_cursor);
+    (Block::new(Some(justification), spans), inline_anchors)
+}
+
+/// Canonical line-head prefix for a rich list item, aligned with
+/// `list_edit::render_prefix`: three spaces per level, `• ` bullet,
+/// `n. ` decimal marker, `☑ ` / `☐ ` checklist marker.
+fn render_list_prefix(kind: ListKind, level: u32, checked: Option<bool>, num: i32) -> String {
+    let spaces = "   ".repeat(level as usize);
+    let marker = match kind {
+        ListKind::Bullet => "• ".to_owned(),
+        ListKind::Ordered(_) => format!("{num}. "),
+        ListKind::Checklist => match checked {
+            Some(true) => "☑ ".to_owned(),
+            _ => "☐ ".to_owned(),
+        },
+    };
+    format!("{spaces}{marker}")
+}
+
+/// Advance the running ordered-list number at `level` (per-level counter;
+/// deeper levels pop back, matching the upstream level stack).
+fn next_ordered_number(stack: &mut Vec<(u32, i32)>, level: u32) -> i32 {
+    while let Some(&(last, _)) = stack.last() {
+        if last < level {
+            break;
+        }
+        if last == level {
+            let Some(entry) = stack.last_mut() else {
+                break;
+            };
+            entry.1 += 1;
+            return entry.1;
+        }
+        stack.pop();
+    }
+    stack.push((level, 1));
+    1
 }
 
 /// Rebuild inline anchors attached to a paragraph.
@@ -205,7 +313,15 @@ fn build_table(table: &TableBlock, cursor: usize) -> Option<AnchoredObject> {
         return None;
     }
     let light = table.border_style.width_pt <= 0.5;
-    let text = canonical_table_snippet(&rows);
+    let widths: Vec<Option<f32>> = table
+        .columns
+        .iter()
+        .map(|spec| match spec {
+            ColumnSpec::FixedPt(width) => Some(*width),
+            ColumnSpec::Ratio(_) | ColumnSpec::Auto => None,
+        })
+        .collect();
+    let text = serialize_table(&rows, &widths, light);
     let table_inner = Table {
         char_offset: cursor,
         justification: Justification::Left,
@@ -228,29 +344,6 @@ fn cell_text(cell: &gpui_rich::model::block::TableCell) -> String {
             _ => None,
         })
         .collect()
-}
-
-fn canonical_table_snippet(rows: &[Vec<String>]) -> String {
-    let mut out = String::from("<table col_min=\"0\" col_max=\"0\">");
-    for row in rows {
-        out.push_str("<row>");
-        for cell in row {
-            out.push_str("<cell>");
-            out.push_str(&xml_escape(cell));
-            out.push_str("</cell>");
-        }
-        out.push_str("</row>");
-    }
-    out.push_str("</table>");
-    out
-}
-
-fn xml_escape(input: &str) -> String {
-    input
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
 }
 
 /// Map an inline style back to the core span style.

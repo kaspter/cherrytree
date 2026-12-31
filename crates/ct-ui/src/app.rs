@@ -27,8 +27,8 @@ use std::sync::Arc;
 
 use ct_core::{Document, NodeContent, NodeId};
 use ct_editor::{
-    CommandOutcome, EditablePane, MarkKind, MoveDirection, MoveUnit, ReadonlyPane, RichCommand,
-    install_editor_keybindings,
+    CommandOutcome, EditablePane, ListKind, MarkKind, MoveDirection, MoveUnit, NumberStyle,
+    ReadonlyPane, RichCommand, TextAlign, install_editor_keybindings,
 };
 use ct_format::LinkTarget;
 use gpui_kit::{
@@ -55,6 +55,10 @@ use crate::navigation::{
 };
 use crate::palette_view::PaletteView;
 use crate::readonly::HeaderMarkers;
+use crate::rich_ops::{
+    self, CharFormatAction, CodeboxAction, ListAction, ObjectAction, ParagraphAction,
+    ParagraphAlign, RichAction, RichIntent, RichOpError, TableAction, TextTransform,
+};
 use crate::shell_state::{ShellState, Slot, ViewSlots};
 use crate::statusbar::{
     StatusBarViewModel, StatusbarConfig, cursor_label, header_title, node_info_text_localized,
@@ -438,8 +442,13 @@ impl ShellApp {
                     activate_root.update(cx, |app, cx| app.dispatch(id, cx));
                 }));
                 let close_root = palette_root.clone();
-                view.set_on_close(Arc::new(move |_window, cx: &mut App| {
-                    close_root.update(cx, |app, _cx| app.palette_open = false);
+                view.set_on_close(Arc::new(move |window, cx: &mut App| {
+                    close_root.update(cx, |app, cx| {
+                        app.palette_open = false;
+                        // Hand keyboard focus back to the tree / editor pane:
+                        // while the overlay is open the shell root owns focus.
+                        app.apply_focus_target(Some(window), cx);
+                    });
                 }));
             });
         }
@@ -660,7 +669,29 @@ impl ShellApp {
             "command_palette" => {
                 self.palette_open = true;
                 if let Some(palette) = &self.palette {
-                    palette.update(cx, |view, cx| view.reset(cx));
+                    // Re-project availability from the live router: the
+                    // construction-time closure captured a startup sensitivity
+                    // snapshot (no document open), which left every document /
+                    // editable command permanently disabled in the palette.
+                    let palette_router = self.router.clone();
+                    palette.update(cx, |view, cx| {
+                        view.set_availability(Arc::new(move |id: &str| {
+                            match palette_router.availability(id) {
+                                Availability::Enabled => PaletteRowState::Enabled,
+                                Availability::Disabled => PaletteRowState::Disabled,
+                                Availability::Pending => PaletteRowState::Pending,
+                                Availability::Unknown => PaletteRowState::Unknown,
+                            }
+                        }));
+                        view.reset(cx);
+                    });
+                }
+                // Move keyboard focus onto the shell root while the overlay is
+                // open: a focused editable pane keeps its gpui-rich key context
+                // active and would swallow Enter/Backspace/Escape as editor
+                // actions before the palette forwarder sees them.
+                if let Some(window) = window {
+                    self.focus_handle.focus(window, cx);
                 }
                 cx.notify();
             }
@@ -728,6 +759,9 @@ impl ShellApp {
             "fmt_monospace" => self.editor_mark(MarkKind::InlineCode, cx),
             "fmt_rm" => self.editor_command(|pane, cx| pane.clear_formatting(cx), cx),
             other => {
+                if self.dispatch_rich_command(other, None, cx) {
+                    return;
+                }
                 if let Some(action) = find_dialog::action_for_command(other) {
                     self.dispatch_find_action(action, cx);
                 } else {
@@ -1176,6 +1210,256 @@ impl ShellApp {
             |pane, cx| pane.dispatch_rich(RichCommand::ToggleMark(mark), cx),
             cx,
         );
+    }
+
+    /// Classify a command id through the T10.5 rich-action layer and execute it.
+    ///
+    /// Returns `false` when the id does not belong to the rich-content layer
+    /// (`Ok(None)`), so the caller can fall through to the find / tree paths.
+    /// Blocked and invalid-argument ids record a status-bar message and count
+    /// as handled.
+    fn dispatch_rich_command(
+        &mut self,
+        id: &str,
+        arg: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match rich_ops::classify_command_id(id, arg) {
+            Ok(None) => false,
+            Ok(Some(action)) => {
+                self.execute_rich_action(&action, cx);
+                true
+            }
+            Err(RichOpError::Blocked(dep)) => {
+                self.messages.push(UiMessage::warning(
+                    rich_ops::describe_blocked(&dep).to_string(),
+                ));
+                cx.notify();
+                true
+            }
+            Err(err) => {
+                self.messages.push(UiMessage::warning(err.to_string()));
+                cx.notify();
+                true
+            }
+        }
+    }
+
+    /// Execute a classified rich action against the active editor pane (or the
+    /// core session for text transforms).
+    fn execute_rich_action(&mut self, action: &RichAction, cx: &mut Context<Self>) {
+        match &action.intent {
+            RichIntent::Char(kind) => self.dispatch_char_format(kind, cx),
+            RichIntent::Paragraph(para) => self.dispatch_paragraph(para, cx),
+            RichIntent::List(list) => self.dispatch_list(list, cx),
+            RichIntent::Table(table) => self.dispatch_table(table, cx),
+            RichIntent::Codebox(box_) => self.dispatch_codebox(box_, cx),
+            RichIntent::Object(object) => self.dispatch_object(object, cx),
+            RichIntent::TextTransform(op) => self.dispatch_text_transform(*op, cx),
+            RichIntent::Dispatch(_) => self.messages.push(UiMessage::info(
+                "The routed command carries no shell-level target; M11 property dialogs will drive it."
+                    .to_string(),
+            )),
+        }
+    }
+
+    /// Character-format dispatch: marks reach the pane; properties that need a
+    /// dialog (size / color / clone / repeat) record an M11 hint.
+    fn dispatch_char_format(&mut self, kind: &CharFormatAction, cx: &mut Context<Self>) {
+        match kind {
+            CharFormatAction::Bold => self.editor_mark(MarkKind::Bold, cx),
+            CharFormatAction::Italic => self.editor_mark(MarkKind::Italic, cx),
+            CharFormatAction::Underline => self.editor_mark(MarkKind::Underline, cx),
+            CharFormatAction::Strikethrough => self.editor_mark(MarkKind::Strikethrough, cx),
+            CharFormatAction::Monospace => self.editor_mark(MarkKind::InlineCode, cx),
+            CharFormatAction::Subscript => self.editor_mark(MarkKind::Subscript, cx),
+            CharFormatAction::Superscript => self.editor_mark(MarkKind::Superscript, cx),
+            CharFormatAction::ClearFormatting => {
+                self.editor_command(|pane, cx| pane.clear_formatting(cx), cx);
+            }
+            CharFormatAction::Small
+            | CharFormatAction::TextColorFg
+            | CharFormatAction::TextColorBg
+            | CharFormatAction::CloneFormat
+            | CharFormatAction::RepeatFormat => {
+                self.messages.push(UiMessage::info(
+                    "Font size/color and clone/repeat-format actions open the format properties dialog (M11)."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Paragraph-format dispatch: headings, alignment, indent, quote, break and
+    /// rule go through the pane's block-level commands.
+    fn dispatch_paragraph(&mut self, para: &ParagraphAction, cx: &mut Context<Self>) {
+        match para {
+            ParagraphAction::Heading(level) => {
+                self.editor_command(|pane, cx| pane.set_heading(*level, cx), cx)
+            }
+            ParagraphAction::Align(align) => {
+                let target = match align {
+                    ParagraphAlign::Left => TextAlign::Left,
+                    ParagraphAlign::Center => TextAlign::Center,
+                    ParagraphAlign::Right => TextAlign::Right,
+                    ParagraphAlign::Justify => TextAlign::Justify,
+                };
+                self.editor_command(|pane, cx| pane.set_text_align(target, cx), cx)
+            }
+            ParagraphAction::Indent => self.editor_command(|pane, cx| pane.indent(cx), cx),
+            ParagraphAction::Outdent => self.editor_command(|pane, cx| pane.outdent(cx), cx),
+            ParagraphAction::Blockquote => {
+                self.editor_command(|pane, cx| pane.toggle_blockquote(cx), cx)
+            }
+            ParagraphAction::InsertSoftBreak => {
+                self.editor_command(|pane, cx| pane.insert_soft_break(cx), cx)
+            }
+            ParagraphAction::SplitBlock => self.editor_command(|pane, cx| pane.split_block(cx), cx),
+            ParagraphAction::HorizontalRule => {
+                self.editor_command(|pane, cx| pane.insert_horizontal_rule(cx), cx)
+            }
+        }
+    }
+
+    /// List / checklist dispatch: toggle the current block's list kind or
+    /// adjust its indent level.
+    fn dispatch_list(&mut self, list: &ListAction, cx: &mut Context<Self>) {
+        match list {
+            ListAction::Bullet => {
+                self.editor_command(|pane, cx| pane.toggle_list(ListKind::Bullet, cx), cx)
+            }
+            ListAction::Ordered => self.editor_command(
+                |pane, cx| pane.toggle_list(ListKind::Ordered(NumberStyle::Decimal), cx),
+                cx,
+            ),
+            ListAction::Checklist => {
+                self.editor_command(|pane, cx| pane.toggle_list(ListKind::Checklist, cx), cx)
+            }
+            ListAction::Indent => self.editor_command(|pane, cx| pane.indent(cx), cx),
+            ListAction::Outdent => self.editor_command(|pane, cx| pane.outdent(cx), cx),
+        }
+    }
+
+    /// Table dispatch: insert / row / column commands reach the pane; actions
+    /// without a native gpui-rich 0.1.0-pre.3 command record an M11 hint.
+    fn dispatch_table(&mut self, table: &TableAction, cx: &mut Context<Self>) {
+        match table {
+            TableAction::InsertTable {
+                rows,
+                cols,
+                with_header,
+            } => self.editor_command(
+                |pane, cx| pane.table_insert(*rows, *cols, *with_header, cx),
+                cx,
+            ),
+            TableAction::InsertRow { after } => {
+                self.editor_command(|pane, cx| pane.table_insert_row(*after, cx), cx)
+            }
+            TableAction::DeleteRow => self.editor_command(|pane, cx| pane.table_delete_row(cx), cx),
+            TableAction::InsertColumn { after } => {
+                self.editor_command(|pane, cx| pane.table_insert_column(*after, cx), cx)
+            }
+            TableAction::DeleteColumn => {
+                self.editor_command(|pane, cx| pane.table_delete_column(cx), cx)
+            }
+            TableAction::MoveRow { .. }
+            | TableAction::MoveColumn { .. }
+            | TableAction::DeleteTable
+            | TableAction::DuplicateRow => {
+                self.messages.push(UiMessage::info(
+                    "Row/column move, delete-table and duplicate-row have no native command in gpui-rich 0.1.0-pre.3; deferred to M11."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Codebox dispatch: insert/toggle reaches the pane; properties, language
+    /// picker and deletion wait for the M11 codebox dialog.
+    fn dispatch_codebox(&mut self, codebox: &CodeboxAction, cx: &mut Context<Self>) {
+        match codebox {
+            CodeboxAction::Insert => self.editor_command(|pane, cx| pane.toggle_code_block(cx), cx),
+            CodeboxAction::ChangeProperties
+            | CodeboxAction::Delete
+            | CodeboxAction::DeleteKeepingText
+            | CodeboxAction::SetLanguage => {
+                self.messages.push(UiMessage::info(
+                    "Codebox properties/language/delete actions open the codebox dialog (M11)."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Object / link dispatch: insertion and property edits wait for the M11
+    /// dialogs (B5 file picker is not introduced); activation rides the
+    /// editor's link-activation event instead.
+    fn dispatch_object(&mut self, object: &ObjectAction, cx: &mut Context<Self>) {
+        match object {
+            ObjectAction::InsertImage
+            | ObjectAction::InsertLatex
+            | ObjectAction::InsertEmbFile
+            | ObjectAction::InsertAnchor
+            | ObjectAction::InsertToc
+            | ObjectAction::InsertTimestamp
+            | ObjectAction::InsertSpecialChar => {
+                self.messages.push(UiMessage::info(
+                    "Object insertion opens the file/object properties dialog (M11; B5 file picker not introduced)."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+            ObjectAction::InsertLink => {
+                self.messages.push(UiMessage::info(
+                    "Link editing opens the link properties dialog (M11); existing links activate through the editor."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+            ObjectAction::OpenLink
+            | ObjectAction::ResizeImage
+            | ObjectAction::ToggleChecklistItem => {
+                self.messages.push(UiMessage::info(
+                    "The target object is selected from the editor context; direct command-id targeting lands in M11."
+                        .to_string(),
+                ));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Text transform dispatch: apply the display-free transform over the
+    /// selected node's core content, write it back, mark the session dirty and
+    /// re-render the pane so the change is visible and persists on save.
+    fn dispatch_text_transform(&mut self, op: TextTransform, cx: &mut Context<Self>) {
+        let Some(id) = self.session.selected() else {
+            self.messages.push(UiMessage::warning(
+                "No node selected for the text transform.".to_string(),
+            ));
+            cx.notify();
+            return;
+        };
+        let Some(entry) = self.session.node_content(id) else {
+            self.messages.push(UiMessage::warning(
+                "No document open for the text transform.".to_string(),
+            ));
+            cx.notify();
+            return;
+        };
+        let transformed =
+            DocSession::transform_node_content(entry, op, rich_ops::DEFAULT_TAB_WIDTH);
+        match self.session.write_back_content(id, transformed) {
+            Ok(()) => {
+                self.state.lifecycle.mark_modified();
+                self.render_node(id, cx);
+                self.refresh_sensitivity();
+                cx.notify();
+            }
+            Err(err) => self.messages.push(UiMessage::warning(err)),
+        }
     }
 
     /// Dispatch a find/replace action through the find bar.
